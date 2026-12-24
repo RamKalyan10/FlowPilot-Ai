@@ -21,9 +21,15 @@ export function createApp() {
   const app = express();
 
   app.use(helmet());
+  const allowedOrigins = [
+    ...(config.appUrl ? config.appUrl.split(',').map((u) => u.trim().replace(/\/$/, '')) : []),
+    'http://127.0.0.1:5173',
+    'http://localhost:5173',
+  ].filter(Boolean);
+
   app.use(
     cors({
-      origin: [config.appUrl, 'http://127.0.0.1:5173', 'http://localhost:5173'],
+      origin: allowedOrigins,
       credentials: true,
     })
   );

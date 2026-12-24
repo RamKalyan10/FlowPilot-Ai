@@ -43,7 +43,13 @@ export function AppLayout() {
   const navigate = useNavigate();
   const { user, activeWorkspaceId, setActiveWorkspaceId, theme, toggleTheme } = useAppStore();
 
-  const { data: wsData, isLoading: wsLoading } = useQuery({
+  const {
+    data: wsData,
+    isLoading: wsLoading,
+    isError: wsError,
+    error: wsErrObj,
+    refetch: refetchWs,
+  } = useQuery({
     queryKey: ['workspaces'],
     queryFn: () => apiRequest('/me/workspaces'),
     enabled: Boolean(user),
@@ -52,12 +58,14 @@ export function AppLayout() {
   const workspaces = wsData?.workspaces || [];
 
   useEffect(() => {
-    if (!wsLoading && workspaces.length > 0 && !activeWorkspaceId) {
-      setActiveWorkspaceId(workspaces[0].id);
-    } else if (!wsLoading && workspaces.length === 0 && location.pathname !== '/onboarding') {
-      navigate('/onboarding', { replace: true });
+    if (!wsLoading && !wsError && wsData) {
+      if (workspaces.length > 0 && !activeWorkspaceId) {
+        setActiveWorkspaceId(workspaces[0].id);
+      } else if (workspaces.length === 0 && location.pathname !== '/onboarding') {
+        navigate('/onboarding', { replace: true });
+      }
     }
-  }, [wsLoading, workspaces, activeWorkspaceId, setActiveWorkspaceId, navigate, location.pathname]);
+  }, [wsLoading, wsError, wsData, workspaces, activeWorkspaceId, setActiveWorkspaceId, navigate, location.pathname]);
 
   async function handleLogout() {
     const auth = getFirebaseClientAuth();
@@ -129,6 +137,12 @@ export function AppLayout() {
 
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-7xl p-4 md:p-6">
+          {wsError && (
+            <div className="mb-4 flex items-center justify-between rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+              <span>Could not load workspaces: {wsErrObj?.message || 'API unreachable'}</span>
+              <Button size="sm" variant="outline" onClick={() => refetchWs()}>Retry</Button>
+            </div>
+          )}
           <Outlet />
         </div>
       </main>
