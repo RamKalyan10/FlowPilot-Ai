@@ -1,0 +1,29 @@
+{
+  "name": "flowpilot-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FlowPilot AI - Natural-language AI workflow automation SaaS platform",
+  "workspaces": [
+    "apps/*",
+    "services/api",
+    "services/worker",
+    "services/browser-worker",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@flowpilot/api",
+    "dev:worker": "npm run dev --workspace=@flowpilot/worker",
+    "dev:browser": "npm run dev --workspace=@flowpilot/browser-worker",
+    "dev:web": "npm run dev --workspace=@flowpilot/web",
+    "build:web": "npm run build --workspace=@flowpilot/web",
+    "db:migrate": "npm run db:migrate --workspace=@flowpilot/api",
+    "test": "npm test --workspaces --if-present",
+    "test:contracts": "npm test --workspace=@flowpilot/contracts",
+    "test:api": "npm test --workspace=@flowpilot/api",
+    "test:worker": "npm test --workspace=@flowpilot/worker",
+    "test:web": "npm test --workspace=@flowpilot/web"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

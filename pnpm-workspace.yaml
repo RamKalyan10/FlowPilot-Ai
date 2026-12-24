@@ -1,0 +1,6 @@
+packages:
+  - 'apps/*'
+  - 'services/api'
+  - 'services/worker'
+  - 'services/browser-worker'
+  - 'packages/*'

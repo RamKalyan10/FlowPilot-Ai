@@ -1,0 +1,47 @@
+import { AppError, ERROR_CODES } from '@flowpilot/contracts';
+import { config } from '../config/env.js';
+
+async function callAiService(path, body, correlationId) {
+  const url = `${config.aiServiceUrl}${path}`;
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Service-Token': config.internalServiceToken,
+        ...(correlationId ? { 'X-Correlation-Id': correlationId } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(45000),
+    });
+  } catch (err) {
+    throw new AppError(ERROR_CODES.AI_SERVICE_ERROR, `AI service unreachable: ${err.message}`, 503);
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new AppError(
+      ERROR_CODES.AI_SERVICE_ERROR,
+      data?.detail || data?.message || `AI service returned ${res.status}`,
+      res.status >= 500 ? 502 : res.status
+    );
+  }
+  return data;
+}
+
+export function generateWorkflowWithAi(payload, correlationId) {
+  return callAiService('/internal/v1/workflows/generate', payload, correlationId);
+}
+
+export function analyzeIntentWithAi(payload, correlationId) {
+  return callAiService('/internal/v1/intent/analyze', payload, correlationId);
+}
+
+export function diagnoseRunWithAi(payload, correlationId) {
+  return callAiService('/internal/v1/agents/diagnose', payload, correlationId);
+}
+
+export function proposeRepairWithAi(payload, correlationId) {
+  return callAiService('/internal/v1/workflows/repair-proposal', payload, correlationId);
+}

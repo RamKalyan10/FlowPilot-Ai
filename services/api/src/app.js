@@ -1,0 +1,89 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import { config } from './config/env.js';
+import { getTidbPool, getMongoDb, getRedis } from './config/databases.js';
+import { correlationIdMiddleware } from './middleware/correlationId.js';
+import { errorHandler } from './middleware/errorHandler.js';
+
+import meRoutes from './routes/me.js';
+import workspaceRoutes from './routes/workspaces.js';
+import workflowRoutes from './routes/workflows.js';
+import runRoutes from './routes/runs.js';
+import integrationRoutes from './routes/integrations.js';
+import approvalRoutes from './routes/approvals.js';
+import scheduleRoutes from './routes/schedules.js';
+import webhookRoutes from './routes/webhooks.js';
+import dashboardRoutes from './routes/dashboard.js';
+
+export function createApp() {
+  const app = express();
+
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: [config.appUrl, 'http://127.0.0.1:5173', 'http://localhost:5173'],
+      credentials: true,
+    })
+  );
+  app.use(correlationIdMiddleware);
+  app.use(
+    express.json({
+      limit: '2mb',
+      verify: (req, _res, buf) => {
+        req.rawBody = buf.toString('utf8');
+      },
+    })
+  );
+
+  app.use(
+    '/api/v1',
+    rateLimit({
+      windowMs: 60 * 1000,
+      max: 240,
+      standardHeaders: true,
+      legacyHeaders: false,
+    })
+  );
+
+  app.get('/health', async (_req, res) => {
+    const checks = { tidb: 'unknown', mongodb: 'unknown', redis: 'unknown' };
+    try {
+      await getTidbPool().query('SELECT 1');
+      checks.tidb = 'ok';
+    } catch (e) {
+      checks.tidb = `error: ${e.message}`;
+    }
+    try {
+      const db = await getMongoDb();
+      await db.command({ ping: 1 });
+      checks.mongodb = 'ok';
+    } catch (e) {
+      checks.mongodb = `error: ${e.message}`;
+    }
+    try {
+      const redis = getRedis();
+      await redis.ping();
+      checks.redis = 'ok';
+    } catch (e) {
+      checks.redis = `error: ${e.message}`;
+    }
+
+    const healthy = Object.values(checks).every((v) => v === 'ok');
+    res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : 'degraded', checks });
+  });
+
+  app.use('/api/v1/me', meRoutes);
+  app.use('/api/v1/workspaces', workspaceRoutes);
+  app.use('/api/v1/workflows', workflowRoutes);
+  app.use('/api/v1/runs', runRoutes);
+  app.use('/api/v1/integrations', integrationRoutes);
+  app.use('/api/v1/approvals', approvalRoutes);
+  app.use('/api/v1/schedules', scheduleRoutes);
+  app.use('/api/v1/webhooks', webhookRoutes);
+  app.use('/api/v1/dashboard', dashboardRoutes);
+
+  app.use(errorHandler);
+  return app;
+}

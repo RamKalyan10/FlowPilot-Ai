@@ -1,0 +1,24 @@
+{
+  "name": "@flowpilot/worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@flowpilot/contracts": "*",
+    "bullmq": "^5.45.1",
+    "cron-parser": "^4.9.0",
+    "dotenv": "^16.4.7",
+    "ioredis": "^5.5.0",
+    "json-logic-js": "^2.0.5",
+    "mongodb": "^6.13.0",
+    "mysql2": "^3.12.0",
+    "pg": "^8.23.1",
+    "pino": "^9.6.0"
+  }
+}

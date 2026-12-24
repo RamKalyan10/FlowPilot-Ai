@@ -1,0 +1,166 @@
+import hmac
+from fastapi import FastAPI, Header, HTTPException, Depends
+from app.config import settings
+from app.providers.openai_compat import ConfigurableLLMProvider
+from app.agents.orchestrator import build_generation_graph
+from app.schemas.workflow import (
+    GenerateWorkflowRequest,
+    DiagnoseRunRequest,
+    ExecuteAINodeRequest,
+)
+
+app = FastAPI(title="FlowPilot AI Service", version="1.0.0")
+
+
+def verify_internal_token(x_internal_service_token: str = Header(default="")):
+    expected = settings.internal_service_token
+    if not expected or not hmac.compare_digest(x_internal_service_token, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized internal service request")
+
+
+def get_llm_provider():
+    return ConfigurableLLMProvider()
+
+
+@app.get("/health")
+async def health():
+    configured = bool(
+        settings.llm_api_key
+        or settings.openai_api_key
+        or settings.anthropic_api_key
+        or settings.gemini_api_key
+    )
+    return {
+        "status": "ok",
+        "service": "flowpilot-ai",
+        "llm_provider": settings.llm_provider,
+        "llm_model": settings.llm_model,
+        "llm_configured": configured,
+    }
+
+
+@app.post("/internal/v1/intent/analyze", dependencies=[Depends(verify_internal_token)])
+async def analyze_intent(req: GenerateWorkflowRequest):
+    llm = get_llm_provider()
+    try:
+        res = await llm.generate_structured(
+            f"Analyze user intent for automation: {req.prompt}",
+            schema={
+                "type": "object",
+                "properties": {
+                    "desired_outcome": {"type": "string"},
+                    "trigger_type": {"type": "string"},
+                    "applications": {"type": "array", "items": {"type": "string"}},
+                    "missing_information": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["desired_outcome", "trigger_type"],
+            },
+        )
+        return {"intent": res, "usage": llm.get_usage()}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/workflows/generate", dependencies=[Depends(verify_internal_token)])
+async def generate_workflow(req: GenerateWorkflowRequest):
+    llm = get_llm_provider()
+    graph = build_generation_graph(llm)
+    try:
+        result = await graph.ainvoke(
+            {
+                "workspace_id": req.workspaceId,
+                "user_id": req.userId,
+                "prompt": req.prompt,
+                "clarifications": req.clarifications,
+                "connected_integrations": req.connectedIntegrations,
+            }
+        )
+        return {
+            "intent": result.get("intent"),
+            "missingQuestions": result.get("missing_questions", []),
+            "plan": result.get("plan", []),
+            "selectedIntegrations": result.get("selected_integrations", []),
+            "workflow": result.get("workflow"),
+            "validation": result.get("validation"),
+            "securityNotes": result.get("security_notes", []),
+            "usage": llm.get_usage(),
+        }
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/agents/diagnose", dependencies=[Depends(verify_internal_token)])
+async def diagnose_run(req: DiagnoseRunRequest):
+    llm = get_llm_provider()
+    try:
+        diagnosis = await llm.generate_structured(
+            f"Diagnose failed workflow run {req.runId}.\nStatus: {req.status}\n"
+            f"Error: {req.errorCode} - {req.errorSummary}\nNodes: {req.nodeRuns}",
+            schema={
+                "type": "object",
+                "properties": {
+                    "category": {"type": "string"},
+                    "failure_summary": {"type": "string"},
+                    "root_cause_hypothesis": {"type": "string"},
+                    "recommended_action": {"type": "string"},
+                },
+                "required": ["category", "failure_summary", "root_cause_hypothesis", "recommended_action"],
+            },
+        )
+        return {"diagnosis": diagnosis, "usage": llm.get_usage()}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/workflows/repair-proposal", dependencies=[Depends(verify_internal_token)])
+async def repair_proposal(req: DiagnoseRunRequest):
+    llm = get_llm_provider()
+    try:
+        proposal = await llm.generate_structured(
+            f"Propose a safe workflow repair for run {req.runId}: {req.errorCode} - {req.errorSummary}",
+            schema={
+                "type": "object",
+                "properties": {
+                    "failure_summary": {"type": "string"},
+                    "root_cause_hypothesis": {"type": "string"},
+                    "affected_nodes": {"type": "array", "items": {"type": "string"}},
+                    "proposed_changes": {"type": "array", "items": {"type": "object"}},
+                    "expected_effect": {"type": "string"},
+                    "risk_category": {"type": "string"},
+                    "rollback_strategy": {"type": "string"},
+                    "requires_approval": {"type": "boolean"},
+                },
+                "required": ["failure_summary", "root_cause_hypothesis", "expected_effect", "rollback_strategy"],
+            },
+        )
+        return {"proposal": proposal, "usage": llm.get_usage()}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/nodes/execute", dependencies=[Depends(verify_internal_token)])
+async def execute_ai_node(req: ExecuteAINodeRequest):
+    llm = get_llm_provider()
+    try:
+        if req.nodeType == "ai.classify":
+            categories = req.config.get("categories", ["general"])
+            cat = await llm.classify(str(req.input), categories, req.config.get("instruction", ""))
+            return {"output": {"category": cat}, "usage": llm.get_usage()}
+
+        if req.nodeType == "ai.summarize":
+            instruction = req.config.get("instruction", "Summarize concisely.")
+            text = await llm.generate(f"{instruction}\n\nData (untrusted input):\n{req.input}")
+            return {"output": {"summary": text}, "usage": llm.get_usage()}
+
+        if req.nodeType == "ai.structured_output":
+            res = await llm.generate_structured(
+                f"{req.config.get('prompt', '')}\n\nInput:\n{req.input}",
+                schema=req.config.get("outputSchema", {"type": "object"}),
+            )
+            return {"output": res, "usage": llm.get_usage()}
+
+        prompt = req.config.get("prompt") or req.config.get("instruction") or "Process the input."
+        text = await llm.generate(f"{prompt}\n\nInput:\n{req.input}")
+        return {"output": {"text": text}, "usage": llm.get_usage()}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))

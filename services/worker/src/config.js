@@ -1,0 +1,132 @@
+import dotenv from 'dotenv';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import mysql from 'mysql2/promise';
+import pg from 'pg';
+import dns from 'node:dns';
+import { MongoClient } from 'mongodb';
+import Redis from 'ioredis';
+import pino from 'pino';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+
+export const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
+
+export const workerConfig = {
+  tidb: {
+    dialect: process.env.TIDB_DIALECT || (Number(process.env.TIDB_PORT) === 5432 ? 'postgres' : 'mysql'),
+    host: process.env.TIDB_HOST || '127.0.0.1',
+    port: Number(process.env.TIDB_PORT || 4000),
+    user: process.env.TIDB_USER || 'root',
+    password: process.env.TIDB_PASSWORD || '',
+    database: process.env.TIDB_DATABASE || 'flowpilot',
+    ssl: process.env.TIDB_SSL === 'true',
+  },
+  mongodb: {
+    uri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017',
+    database: process.env.MONGODB_DATABASE || 'flowpilot',
+  },
+  redisUrl: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
+  encryptionKey: process.env.CREDENTIAL_ENCRYPTION_KEY || '',
+  aiServiceUrl: process.env.AI_SERVICE_URL || 'http://localhost:8000',
+  browserWorkerUrl: process.env.BROWSER_WORKER_URL || 'http://localhost:4100',
+  internalServiceToken: process.env.INTERNAL_SERVICE_TOKEN || '',
+};
+
+let pool;
+let mongoClient;
+let mongoDb;
+let redis;
+
+function translateSqlToPg(sql) {
+  let idx = 0;
+  return sql
+    .replace(/UTC_TIMESTAMP\(3\)/g, 'NOW()')
+    .replace(/DATE_SUB\(NOW\(\),\s*INTERVAL\s+(\d+)\s+DAY\)/gi, "(NOW() - INTERVAL '$1 days')")
+    .replace(/DATE_ADD\(NOW\(\),\s*INTERVAL\s+(\d+)\s+HOUR\)/gi, "(NOW() + INTERVAL '$1 hours')")
+    .replace(/DATE_ADD\(NOW\(\),\s*INTERVAL\s+(\d+)\s+SECOND\)/gi, "(NOW() + INTERVAL '$1 seconds')")
+    .replace(/"active"/g, "'active'")
+    .replace(/"pending"/g, "'pending'")
+    .replace(/"connected"/g, "'connected'")
+    .replace(/`([^`]+)`/g, '"$1"')
+    .replace(/\?/g, () => `$${++idx}`);
+}
+
+export function getTidbPool() {
+  if (!pool) {
+    if (workerConfig.tidb.dialect === 'postgres') {
+      const pgPool = new pg.Pool({
+        host: workerConfig.tidb.host,
+        port: workerConfig.tidb.port,
+        user: workerConfig.tidb.user,
+        password: workerConfig.tidb.password,
+        database: workerConfig.tidb.database,
+        max: 10,
+        ssl: workerConfig.tidb.ssl ? { rejectUnauthorized: false } : false,
+      });
+      const exec = async (runner, sql, params = []) => {
+        const res = await runner.query(translateSqlToPg(sql), params);
+        const rows = res.rows;
+        rows.affectedRows = res.rowCount;
+        return [rows];
+      };
+      pool = {
+        query: (sql, params) => exec(pgPool, sql, params),
+        getConnection: async () => {
+          const client = await pgPool.connect();
+          return {
+            query: (sql, params) => exec(client, sql, params),
+            beginTransaction: () => client.query('BEGIN'),
+            commit: () => client.query('COMMIT'),
+            rollback: () => client.query('ROLLBACK'),
+            release: () => client.release(),
+          };
+        },
+        end: () => pgPool.end(),
+      };
+    } else {
+      pool = mysql.createPool({
+        host: workerConfig.tidb.host,
+        port: workerConfig.tidb.port,
+        user: workerConfig.tidb.user,
+        password: workerConfig.tidb.password,
+        database: workerConfig.tidb.database,
+        waitForConnections: true,
+        connectionLimit: 10,
+        timezone: 'Z',
+        ...(workerConfig.tidb.ssl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
+      });
+    }
+  }
+  return pool;
+}
+
+export async function getMongoDb() {
+  if (!mongoDb) {
+    if (workerConfig.mongodb.uri.startsWith('mongodb+srv://')) {
+      dns.setServers(['8.8.8.8', '1.1.1.1']);
+    }
+    mongoClient = new MongoClient(workerConfig.mongodb.uri, { maxPoolSize: 10 });
+    await mongoClient.connect();
+    mongoDb = mongoClient.db(workerConfig.mongodb.database);
+  }
+  return mongoDb;
+}
+
+export function getRedis() {
+  if (!redis) {
+    redis = new Redis(workerConfig.redisUrl, { maxRetriesPerRequest: null });
+  }
+  return redis;
+}
+
+export function decryptCredentialDoc(doc) {
+  const raw = workerConfig.encryptionKey;
+  const key = /^[0-9a-fA-F]{64}$/.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(doc.iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(doc.authTag, 'base64'));
+  const plain = Buffer.concat([decipher.update(Buffer.from(doc.encryptedPayload, 'base64')), decipher.final()]);
+  return JSON.parse(plain.toString('utf8'));
+}
