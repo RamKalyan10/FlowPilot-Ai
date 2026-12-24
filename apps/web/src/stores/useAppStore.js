@@ -1,12 +1,18 @@
 import { create } from 'zustand';
 
 const savedWsId = typeof window !== 'undefined' ? window.sessionStorage.getItem('fp_workspace_id') : null;
+const savedTheme = typeof window !== 'undefined' ? window.localStorage.getItem('fp_theme') : null;
+const initialTheme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
+
+if (typeof document !== 'undefined') {
+  document.documentElement.classList.toggle('dark', initialTheme === 'dark');
+}
 
 export const useAppStore = create((set) => ({
   user: null,
   authLoading: true,
   activeWorkspaceId: savedWsId,
-  theme: 'light',
+  theme: initialTheme,
   setUser: (user) => set({ user, authLoading: false }),
   setAuthLoading: (authLoading) => set({ authLoading }),
   setActiveWorkspaceId: (activeWorkspaceId) => {
@@ -21,6 +27,9 @@ export const useAppStore = create((set) => ({
       const next = state.theme === 'dark' ? 'light' : 'dark';
       if (typeof document !== 'undefined') {
         document.documentElement.classList.toggle('dark', next === 'dark');
+      }
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('fp_theme', next);
       }
       return { theme: next };
     }),

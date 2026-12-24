@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, CheckCircle2, AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
+import { Sparkles, CheckCircle2, AlertTriangle, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Textarea, Input } from '@/components/ui/input';
@@ -57,83 +57,112 @@ export function AIGeneratorPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">AI Workflow Generator</h1>
-        <p className="text-sm text-muted-foreground">
+    <div className="space-y-8">
+      <div className="border-b pb-6">
+        <span className="verity-section-pill">Multi-Agent Studio</span>
+        <h1 className="mt-3 text-3xl font-medium tracking-[-0.03em] sm:text-4xl">AI Workflow Generator</h1>
+        <p className="mt-1.5 max-w-2xl text-[15px] text-muted-foreground">
           Describe your automation in natural language. FlowPilot analyzes intent, checks connected integrations, and generates a validated workflow.
         </p>
       </div>
 
-      <Card>
+      <Card className="overflow-hidden">
+        <div aria-hidden="true" className="verity-glow-line h-px w-full opacity-60" />
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" />
+            <Sparkles className="h-4 w-4 text-accent" />
             Describe your workflow
           </CardTitle>
-          <CardDescription>Be specific about triggers, services, and desired outputs.</CardDescription>
+          <CardDescription>Be specific about triggers, connected services, and desired outputs.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form onSubmit={handleGenerate} className="space-y-3">
+          <form onSubmit={handleGenerate} className="space-y-4">
             <Textarea
               rows={4}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="e.g., Every morning at 9am, list open GitHub issues, summarize them, and email the summary..."
               required
+              className="text-[15px]"
             />
-            <div className="flex flex-wrap gap-2">
-              {EXAMPLE_PROMPTS.map((ex, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setPrompt(ex)}
-                  className="rounded-md border bg-muted/40 px-2.5 py-1 text-left text-xs text-muted-foreground hover:bg-muted"
-                >
-                  {ex}
-                </button>
-              ))}
+
+            <div>
+              <div className="verity-eyebrow mb-2">Starter prompts</div>
+              <div className="grid gap-2 md:grid-cols-3">
+                {EXAMPLE_PROMPTS.map((ex, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setPrompt(ex)}
+                    className="rounded-xl border border-[var(--hairline)] bg-background/60 p-3 text-left text-xs leading-relaxed text-muted-foreground transition-colors hover:border-[var(--hairline-strong)] hover:bg-foreground/[0.03] hover:text-foreground"
+                  >
+                    {ex}
+                  </button>
+                ))}
+              </div>
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" disabled={loading} className="gap-2">
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {loading ? 'Generating with LangGraph...' : 'Generate Workflow'}
-            </Button>
+
+            {error && (
+              <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+                {error}
+              </p>
+            )}
+
+            <div className="flex items-center justify-between pt-1">
+              <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+                LangGraph planner · JSON Schema v1.0
+              </span>
+              <Button type="submit" disabled={loading} pill size="lg" className="gap-2">
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {loading ? 'Generating with LangGraph...' : 'Generate Workflow'}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
 
       {result && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
           <Card>
-            <CardHeader>
-              <CardTitle>AI Analysis & Plan</CardTitle>
+            <CardHeader className="border-b pb-4">
+              <div className="verity-eyebrow text-accent">Agent Output</div>
+              <CardTitle className="mt-1">AI Analysis & Plan</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4 text-sm">
+            <CardContent className="space-y-5 p-5 text-sm">
               {result.intent && (
                 <div>
-                  <div className="font-medium">Desired Outcome</div>
-                  <p className="text-muted-foreground">{result.intent.desired_outcome}</p>
+                  <div className="verity-eyebrow mb-1">Desired Outcome</div>
+                  <p className="text-foreground-secondary">{result.intent.desired_outcome}</p>
                 </div>
               )}
 
               {result.plan?.length > 0 && (
                 <div>
-                  <div className="font-medium">Execution Plan</div>
-                  <ol className="mt-1 list-inside list-decimal space-y-1 text-muted-foreground">
+                  <div className="verity-eyebrow mb-2">Execution Plan</div>
+                  <ol className="space-y-2">
                     {result.plan.map((step, i) => (
-                      <li key={i}>{step}</li>
+                      <li
+                        key={i}
+                        className="flex items-start gap-3 rounded-lg border border-[var(--hairline)] bg-background/60 px-3 py-2 text-xs text-foreground-secondary"
+                      >
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-accent/10 font-mono text-[10px] text-accent">
+                          {i + 1}
+                        </span>
+                        <span className="pt-0.5 leading-relaxed">{step}</span>
+                      </li>
                     ))}
                   </ol>
                 </div>
               )}
 
               {result.missingQuestions?.length > 0 && (
-                <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
-                  <div className="font-medium text-amber-600 dark:text-amber-400">Clarifications Needed</div>
+                <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-4">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-amber-500">
+                    Clarifications Needed
+                  </div>
                   {result.missingQuestions.map((q) => (
-                    <div key={q} className="space-y-1">
-                      <label className="text-xs font-medium">{q}</label>
+                    <div key={q} className="space-y-1.5">
+                      <label className="block text-xs font-medium text-foreground">{q}</label>
                       <Input
                         value={clarifications[q] || ''}
                         onChange={(e) => setClarifications((c) => ({ ...c, [q]: e.target.value }))}
@@ -141,58 +170,72 @@ export function AIGeneratorPage() {
                       />
                     </div>
                   ))}
-                  <Button size="sm" variant="outline" onClick={handleGenerate} disabled={loading}>
+                  <Button size="sm" variant="outline" pill onClick={handleGenerate} disabled={loading}>
                     Regenerate with Clarifications
                   </Button>
                 </div>
               )}
 
               {result.securityNotes?.length > 0 && (
-                <div className="space-y-1">
-                  <div className="font-medium">Security Review</div>
+                <div className="space-y-1.5 rounded-xl border border-[var(--hairline)] bg-background/50 p-4">
+                  <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+                    <ShieldCheck className="h-3.5 w-3.5 text-accent" />
+                    Security Review
+                  </div>
                   {result.securityNotes.map((n, i) => (
-                    <p key={i} className="text-xs text-muted-foreground">• {n}</p>
+                    <p key={i} className="text-xs leading-relaxed text-muted-foreground">• {n}</p>
                   ))}
                 </div>
               )}
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+          <Card className="flex flex-col">
+            <CardHeader className="flex flex-row items-start justify-between gap-3 border-b pb-4">
               <div>
-                <CardTitle>{result.workflow?.name || 'Generated Workflow'}</CardTitle>
-                <CardDescription>{result.workflow?.nodes?.length || 0} nodes · {result.workflow?.edges?.length || 0} edges</CardDescription>
+                <div className="verity-eyebrow">Generated Graph</div>
+                <CardTitle className="mt-1">{result.workflow?.name || 'Generated Workflow'}</CardTitle>
+                <CardDescription className="mt-0.5 font-mono text-[11px]">
+                  {result.workflow?.nodes?.length || 0} nodes · {result.workflow?.edges?.length || 0} edges
+                </CardDescription>
               </div>
               {result.validation?.valid ? (
-                <Badge variant="success" className="gap-1">
+                <Badge variant="success" mono className="gap-1">
                   <CheckCircle2 className="h-3 w-3" /> Validated
                 </Badge>
               ) : (
-                <Badge variant="warning" className="gap-1">
+                <Badge variant="warning" mono className="gap-1">
                   <AlertTriangle className="h-3 w-3" /> Needs Review
                 </Badge>
               )}
             </CardHeader>
-            <CardContent className="space-y-4">
-              {result.validation?.errors?.length > 0 && (
-                <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-                  {result.validation.errors.map((err, i) => (
-                    <div key={i}>• {err.message}</div>
+            <CardContent className="flex flex-1 flex-col justify-between gap-5 p-5">
+              <div className="space-y-3">
+                {result.validation?.errors?.length > 0 && (
+                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+                    {result.validation.errors.map((err, i) => (
+                      <div key={i}>• {err.message}</div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {(result.workflow?.nodes || []).map((n, idx) => (
+                    <div
+                      key={n.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-[var(--hairline)] bg-background/60 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono text-[10px] text-muted-foreground">0{idx + 1}</span>
+                        <span className="truncate font-medium text-foreground">{n.label || n.id}</span>
+                      </div>
+                      <Badge variant="secondary" mono>{n.type}</Badge>
+                    </div>
                   ))}
                 </div>
-              )}
-
-              <div className="space-y-1.5">
-                {(result.workflow?.nodes || []).map((n) => (
-                  <div key={n.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-xs">
-                    <span className="font-medium">{n.label || n.id}</span>
-                    <Badge variant="secondary">{n.type}</Badge>
-                  </div>
-                ))}
               </div>
 
-              <Button onClick={handleOpenInEditor} disabled={saving || !result.workflow} className="w-full gap-2">
+              <Button onClick={handleOpenInEditor} disabled={saving || !result.workflow} size="lg" pill className="w-full gap-2">
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {saving ? 'Saving...' : 'Open in Visual Editor'}
                 {!saving && <ArrowRight className="h-4 w-4" />}

@@ -3,49 +3,210 @@
 @tailwind utilities;
 
 @layer base {
+  /* Light Theme — clean monochrome zinc with surgical cyan accent */
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --primary: 221 83% 53%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 221 83% 53%;
-    --radius: 0.5rem;
+    --background: 0 0% 98%;            /* #fafafa */
+    --surface: 0 0% 100%;              /* #ffffff */
+    --surface-elevated: 240 5% 96%;    /* #f4f4f5 */
+    --foreground: 240 10% 4%;          /* #09090b */
+    --foreground-secondary: 240 4% 32%;
+    --card: 0 0% 100%;                 /* #ffffff */
+    --card-foreground: 240 10% 4%;
+    --primary: 240 10% 4%;             /* crisp dark button */
+    --primary-foreground: 0 0% 98%;
+    --secondary: 240 5% 96%;           /* #f4f4f5 */
+    --secondary-foreground: 240 6% 10%;
+    --accent: 189 94% 37%;             /* #0694b4 accessible cyan on light */
+    --accent-foreground: 0 0% 100%;
+    --muted: 240 5% 94%;
+    --muted-foreground: 240 4% 44%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 160 84% 34%;
+    --warning: 38 92% 44%;
+    --border: 240 6% 90%;
+    --border-strong: 240 5% 82%;
+    --input: 240 6% 88%;
+    --ring: 189 94% 43%;
+    --radius: 0.75rem;
+    --grid-line: rgba(9, 9, 11, 0.045);
+    --hairline: rgba(9, 9, 11, 0.08);
+    --hairline-strong: rgba(9, 9, 11, 0.14);
+    --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 40%);
   }
 
+  /* Default Dark Theme — Verity cinematic obsidian palette (#09090b / #0d0d0f / #21d2ed) */
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
-    --card: 222 47% 8%;
-    --card-foreground: 210 40% 98%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 217 33% 14%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 33% 14%;
-    --muted-foreground: 215 20% 65%;
-    --destructive: 0 63% 45%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 224 76% 48%;
+    --background: 210 20% 4%;          /* #080a0c pure Verity obsidian */
+    --surface: 220 14% 6%;             /* #0d0f12 */
+    --surface-elevated: 216 10% 10%;   /* #171a1d */
+    --foreground: 0 0% 98%;            /* #fafafa */
+    --foreground-secondary: 240 5% 70%;
+    --card: 240 6% 7%;                 /* #111113 */
+    --card-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;               /* crisp white Verity CTA */
+    --primary-foreground: 240 10% 4%;
+    --secondary: 240 6% 11%;           /* #18181b */
+    --secondary-foreground: 0 0% 98%;
+    --accent: 188 85% 53%;             /* #21d2ed Verity cyan */
+    --accent-foreground: 240 10% 4%;
+    --muted: 240 6% 11%;               /* #18181b */
+    --muted-foreground: 222 12% 65%;   /* #99a0b0 */
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 160 84% 45%;
+    --warning: 38 92% 55%;
+    --border: 240 5% 16%;              /* zinc-800 fallback */
+    --border-strong: 240 5% 24%;
+    --input: 240 5% 18%;
+    --ring: 188 85% 53%;
+    --radius: 0.75rem;
+    --grid-line: rgba(255, 255, 255, 0.032);
+    --hairline: rgba(255, 255, 255, 0.07);
+    --hairline-strong: rgba(255, 255, 255, 0.14);
+    --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 45%);
+  }
+
+  * {
+    border-color: var(--hairline);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans text-[15px] leading-relaxed;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 }
 
-@layer base {
-  * {
-    @apply border-border;
+@layer components {
+  .verity-card {
+    background-color: hsl(var(--card) / 0.9);
+    background-image: var(--card-sheen);
+    border: 1px solid var(--hairline);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
-  body {
-    @apply bg-background text-foreground font-sans;
+
+  .verity-card-hover {
+    @apply transition-all duration-200;
+  }
+  .verity-card-hover:hover {
+    border-color: var(--hairline-strong);
+    background-color: hsl(var(--surface-elevated) / 0.94);
+  }
+
+  .verity-eyebrow {
+    @apply font-mono text-[11.5px] uppercase tracking-[0.09em] text-muted-foreground;
+  }
+
+  .verity-section-pill {
+    @apply inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.03] px-3.5 py-1 text-[12px] font-medium tracking-[-0.01em] text-accent;
+  }
+
+  .verity-glass {
+    background-color: hsl(var(--background) / 0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--hairline);
+  }
+
+  .verity-horizon {
+    background:
+      radial-gradient(62% 52% at 50% 0%, hsl(var(--accent) / 0.22) 0%, hsl(var(--accent) / 0.05) 38%, transparent 72%),
+      radial-gradient(85% 48% at 50% -6%, hsl(217 65% 28% / 0.28) 0%, transparent 65%);
+  }
+
+  .verity-grid-mask {
+    background-size: 56px 56px;
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    mask-image: radial-gradient(ellipse 80% 65% at 50% 0%, #000 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 65% at 50% 0%, #000 35%, transparent 100%);
+  }
+
+  .verity-glow-line {
+    background: linear-gradient(90deg, transparent 0%, hsl(var(--accent) / 0.55) 50%, transparent 100%);
+  }
+}
+
+/* Custom dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--hairline-strong);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.45);
+}
+
+/* React Flow polish matching Verity obsidian tokens */
+.react-flow__controls {
+  border: 1px solid var(--hairline) !important;
+  border-radius: 0.75rem !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+.react-flow__controls-button {
+  background-color: hsl(var(--card)) !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  color: hsl(var(--foreground)) !important;
+  fill: hsl(var(--foreground)) !important;
+}
+.react-flow__controls-button:hover {
+  background-color: hsl(var(--surface-elevated)) !important;
+}
+.react-flow__minimap {
+  background-color: hsl(var(--surface)) !important;
+  border: 1px solid var(--hairline) !important;
+  border-radius: 0.75rem !important;
+  overflow: hidden;
+}
+.react-flow__attribution {
+  display: none !important;
+}
+
+@keyframes bands-drift {
+  0%, 100% {
+    background-position: 0% 50%, 50% 100%;
+  }
+  50% {
+    background-position: 120px 50%, 42% 88%;
+  }
+}
+
+.verity-bands-fallback {
+  background-color: #080a0c;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(33, 210, 237, 0) 0px,
+      rgba(33, 210, 237, 0.04) 2px,
+      rgba(33, 210, 237, 0.55) 7px,
+      rgba(33, 210, 237, 0.14) 11px,
+      rgba(5, 6, 8, 0.92) 16px,
+      rgba(33, 210, 237, 0) 20px
+    ),
+    radial-gradient(68% 60% at 50% 100%, rgba(33, 210, 237, 0.42) 0%, rgba(16, 120, 140, 0.22) 45%, rgba(8, 10, 12, 0) 80%);
+  background-size: 240px 100%, 100% 100%;
+  background-blend-mode: screen, normal;
+  animation: bands-drift 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-marquee,
+  .animate-pulse-subtle,
+  .verity-bands-fallback {
+    animation: none !important;
   }
 }

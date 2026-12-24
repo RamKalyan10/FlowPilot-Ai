@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Activity, Clock, Loader2, Sparkles } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
 import { useAppStore } from '@/stores/useAppStore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -87,62 +87,93 @@ export function ExecutionsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Execution History</h1>
-        <p className="text-sm text-muted-foreground">Inspect workflow runs, approve paused actions, and view AI diagnostics</p>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
+        <div>
+          <span className="verity-section-pill">Observability</span>
+          <h1 className="mt-3 text-3xl font-medium tracking-[-0.03em] sm:text-4xl">Execution History</h1>
+          <p className="mt-1.5 text-[15px] text-muted-foreground">Inspect workflow runs, approve paused actions, and view AI diagnostics</p>
+        </div>
+        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline)] bg-surface px-3 py-1 font-mono text-[11px] text-muted-foreground">
+          <span className="h-1.5 w-1.5 animate-pulse-subtle rounded-full bg-accent" />
+          Live polling (4s)
+        </span>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-        <Card>
-          <CardHeader><CardTitle>Runs</CardTitle></CardHeader>
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.35fr]">
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b pb-3.5">
+            <CardTitle>Runs</CardTitle>
+          </CardHeader>
           <CardContent className="divide-y p-0">
             {runs.length === 0 ? (
-              <p className="p-5 text-sm text-muted-foreground">No executions recorded yet.</p>
+              <div className="flex flex-col items-center justify-center px-5 py-14 text-center">
+                <Activity className="h-5 w-5 text-muted-foreground" />
+                <p className="mt-3 text-sm text-muted-foreground">No executions recorded yet.</p>
+              </div>
             ) : (
-              runs.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => {
-                    setDiagnosis(null);
-                    setSearchParams({ runId: r.id });
-                  }}
-                  className={`flex w-full items-center justify-between p-4 text-left text-sm hover:bg-muted/50 ${
-                    selectedRunId === r.id ? 'bg-muted/70' : ''
-                  }`}
-                >
-                  <div>
-                    <div className="font-medium">{r.workflow_name || r.workflow_id}</div>
-                    <div className="text-xs text-muted-foreground">
-                      v{r.workflow_version} · {r.trigger_type} · {r.execution_mode}
+              runs.map((r) => {
+                const selected = selectedRunId === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      setDiagnosis(null);
+                      setSearchParams({ runId: r.id });
+                    }}
+                    className={`relative flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left text-sm transition-colors hover:bg-foreground/[0.03] ${
+                      selected ? 'bg-foreground/[0.05]' : ''
+                    }`}
+                  >
+                    {selected && <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-[2px] bg-accent" />}
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-foreground">{r.workflow_name || r.workflow_id}</div>
+                      <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                        v{r.workflow_version} · {r.trigger_type} · {r.execution_mode}
+                      </div>
                     </div>
-                  </div>
-                  <Badge variant={r.status === 'completed' ? 'success' : r.status === 'failed' ? 'destructive' : r.status === 'waiting_approval' ? 'warning' : 'secondary'}>
-                    {r.status}
-                  </Badge>
-                </button>
-              ))
+                    <Badge
+                      dot
+                      mono
+                      variant={
+                        r.status === 'completed'
+                          ? 'success'
+                          : r.status === 'failed'
+                            ? 'destructive'
+                            : r.status === 'waiting_approval'
+                              ? 'warning'
+                              : 'secondary'
+                      }
+                    >
+                      {r.status}
+                    </Badge>
+                  </button>
+                );
+              })
             )}
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Run Details</CardTitle></CardHeader>
-          <CardContent className="space-y-4 text-sm">
+          <CardHeader className="border-b pb-3.5">
+            <CardTitle>Run Details</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5 p-5 text-sm">
             {!selectedRun ? (
-              <p className="text-muted-foreground">Select a run to inspect its node timeline or approve pending actions.</p>
+              <p className="py-10 text-center text-muted-foreground">Select a run from the left to inspect its node timeline or approve pending actions.</p>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="font-semibold">{selectedRun.workflow_name}</div>
-                    <div className="text-xs text-muted-foreground">Run ID: {selectedRun.id}</div>
+                    <div className="text-base font-semibold tracking-[-0.02em]">{selectedRun.workflow_name}</div>
+                    <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">Run ID: {selectedRun.id}</div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {['queued', 'running', 'waiting', 'waiting_approval'].includes(selectedRun.status) && (
                       <Button
                         size="sm"
                         variant="destructive"
+                        pill
                         disabled={cancelMutation.isPending}
                         className="gap-1.5"
                         onClick={() => cancelMutation.mutate(selectedRun.id)}
@@ -154,6 +185,7 @@ export function ExecutionsPage() {
                     <Button
                       size="sm"
                       variant="outline"
+                      pill
                       disabled={retryMutation.isPending}
                       className="gap-1.5"
                       onClick={() => retryMutation.mutate(selectedRun.id)}
@@ -164,11 +196,12 @@ export function ExecutionsPage() {
                     {selectedRun.status === 'failed' && (
                       <Button
                         size="sm"
+                        pill
                         disabled={diagnosing}
                         className="gap-1.5"
                         onClick={() => handleDiagnose(selectedRun.id)}
                       >
-                        {diagnosing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        {diagnosing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                         Diagnose with AI
                       </Button>
                     )}
@@ -214,30 +247,46 @@ export function ExecutionsPage() {
                 )}
 
                 {selectedRun.error_summary && (
-                  <div className="rounded border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-400">
                     {selectedRun.error_summary}
                   </div>
                 )}
 
                 {diagnosis && (
-                  <div className="rounded border bg-muted/40 p-3 text-xs">
-                    <div className="font-semibold">AI Diagnosis ({diagnosis.category})</div>
-                    <p className="mt-1">{diagnosis.root_cause_hypothesis}</p>
-                    <p className="mt-1 text-muted-foreground">Recommended: {diagnosis.recommended_action}</p>
+                  <div className="rounded-xl border border-accent/25 bg-accent/[0.06] p-4 text-xs">
+                    <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-accent">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      AI Diagnosis ({diagnosis.category})
+                    </div>
+                    <p className="mt-2 leading-relaxed text-foreground">{diagnosis.root_cause_hypothesis}</p>
+                    <p className="mt-1.5 text-muted-foreground">Recommended: {diagnosis.recommended_action}</p>
                   </div>
                 )}
 
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold uppercase text-muted-foreground">Node Executions</div>
-                  {nodeRuns.map((nr) => (
-                    <div key={nr.id} className="flex items-center justify-between rounded border px-3 py-2 text-xs">
-                      <div>
-                        <span className="font-medium">{nr.node_id}</span>
-                        <span className="ml-2 text-muted-foreground">({nr.node_type})</span>
+                <div className="space-y-2.5">
+                  <div className="verity-eyebrow">Node Executions</div>
+                  {nodeRuns.map((nr, idx) => (
+                    <div
+                      key={nr.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--hairline)] bg-background/60 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono text-[10px] text-muted-foreground">0{idx + 1}</span>
+                        <span className="font-medium text-foreground">{nr.node_id}</span>
+                        <span className="font-mono text-[11px] text-muted-foreground">({nr.node_type})</span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {nr.duration_ms != null && <span className="text-muted-foreground">{nr.duration_ms}ms</span>}
-                        <Badge variant={nr.status === 'completed' ? 'success' : nr.status === 'failed' ? 'destructive' : 'secondary'}>
+                      <div className="flex items-center gap-2.5">
+                        {nr.duration_ms != null && (
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+                            <Clock className="h-3 w-3 opacity-60" />
+                            {nr.duration_ms}ms
+                          </span>
+                        )}
+                        <Badge
+                          dot
+                          mono
+                          variant={nr.status === 'completed' ? 'success' : nr.status === 'failed' ? 'destructive' : 'secondary'}
+                        >
                           {nr.status}
                         </Badge>
                       </div>
