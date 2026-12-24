@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { Queue, Worker } from 'bullmq';
 import { getRedis, logger } from './config.js';
 import { processWorkflowRunJob } from './engine/workflowEngine.js';
@@ -30,11 +31,27 @@ const schedulerTimer = setInterval(() => {
   processDueSchedules().catch((err) => logger.error({ err: err.message }, 'Scheduler loop error'));
 }, 15000);
 
+const healthPort =
+  process.env.WORKER_PORT || process.env.NODE_ENV === 'production'
+    ? Number(process.env.WORKER_PORT || process.env.PORT || 10000)
+    : null;
+const healthServer = healthPort
+  ? http
+      .createServer((_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ status: 'ok', service: 'flowpilot-worker' }));
+      })
+      .listen(healthPort, () => {
+        logger.info({ port: healthPort }, 'Worker health endpoint listening');
+      })
+  : null;
+
 logger.info('FlowPilot Execution Worker & Scheduler started');
 
 async function shutdown() {
   clearInterval(outboxTimer);
   clearInterval(schedulerTimer);
+  if (healthServer) await new Promise((r) => healthServer.close(r));
   await worker.close();
   await runQueue.close();
   await connection.quit();
