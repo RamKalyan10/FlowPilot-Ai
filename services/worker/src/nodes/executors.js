@@ -1,11 +1,46 @@
 import { AppError, ERROR_CODES, getNodeDefinition } from '@flowpilot/contracts';
-import { getMongoDb, getTidbPool, decryptCredentialDoc, workerConfig } from '../config.js';
+import { getMongoDb, getTidbPool, decryptCredentialDoc, encryptCredentialDoc, workerConfig } from '../config.js';
 import { interpolateTemplates, evaluateCondition, resolvePath } from '../engine/expression.js';
 import { assertSafeOutboundUrl } from '../engine/ssrfGuard.js';
 
+async function refreshGoogleAccessToken(workspaceId, integrationId, creds) {
+  if (!creds?.refreshToken || !workerConfig.google.clientId || !workerConfig.google.clientSecret) {
+    return null;
+  }
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: workerConfig.google.clientId,
+      client_secret: workerConfig.google.clientSecret,
+      refresh_token: creds.refreshToken,
+      grant_type: 'refresh_token',
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    return null;
+  }
+
+  const updatedCreds = { ...creds, accessToken: data.access_token };
+  const encrypted = encryptCredentialDoc(updatedCreds);
+  const db = await getMongoDb();
+  await db.collection('credential_vault').updateOne(
+    { integrationId, workspaceId },
+    { $set: { ...encrypted, updatedAt: new Date() } }
+  );
+  const expiresAt = data.expires_in ? new Date(Date.now() + data.expires_in * 1000) : null;
+  const pool = getTidbPool();
+  await pool.query(
+    'UPDATE integrations SET token_expires_at = ?, last_synced_at = UTC_TIMESTAMP(3), last_error = NULL, updated_at = UTC_TIMESTAMP(3) WHERE id = ?',
+    [expiresAt, integrationId]
+  );
+  return updatedCreds;
+}
+
 async function resolveIntegrationToken(workspaceId, provider, integrationId, nodeType) {
   const pool = getTidbPool();
-  let query = 'SELECT id, connection_status, access_mode FROM integrations WHERE workspace_id = ? AND connection_status = "connected"';
+  let query = 'SELECT id, connection_status, access_mode, token_expires_at FROM integrations WHERE workspace_id = ? AND connection_status = "connected"';
   const params = [workspaceId];
 
   if (integrationId) {
@@ -47,7 +82,16 @@ async function resolveIntegrationToken(workspaceId, provider, integrationId, nod
   if (!doc) {
     throw new AppError(ERROR_CODES.INTEGRATION_AUTH_ERROR, 'Stored credentials missing for integration', 400);
   }
-  return decryptCredentialDoc(doc);
+  let creds = decryptCredentialDoc(doc);
+
+  if (provider === 'google' && creds.refreshToken) {
+    const exp = integration.token_expires_at ? new Date(integration.token_expires_at).getTime() : 0;
+    if (!exp || exp - Date.now() < 120000) {
+      const refreshed = await refreshGoogleAccessToken(workspaceId, integration.id, creds);
+      if (refreshed) creds = refreshed;
+    }
+  }
+  return creds;
 }
 
 async function callGoogleApi(url, accessToken, options = {}) {
@@ -258,12 +302,57 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     });
     const repos = await res.json();
     if (!res.ok) throw new Error(repos.message || `GitHub API error (${res.status})`);
-    return { output: { repositories: repos }, selectedPort: 'output' };
+    const summaryRepos = Array.isArray(repos)
+      ? repos.map((r) => ({
+          name: r.name,
+          full_name: r.full_name,
+          description: r.description,
+          language: r.language,
+          private: r.private,
+          stars: r.stargazers_count,
+          forks: r.forks_count,
+          open_issues: r.open_issues_count,
+          url: r.html_url,
+          updated_at: r.updated_at,
+        }))
+      : repos;
+    return { output: { count: summaryRepos.length, repositories: summaryRepos }, selectedPort: 'output' };
   }
 
   if (node.type === 'drive.upload_file') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
     const metadata = { name: config.name || 'FlowPilot-Report', mimeType: config.mimeType || 'text/plain' };
+    const folderRef = config.folderId || config.folderName;
+    if (folderRef && typeof folderRef === 'string') {
+      if (/^[a-zA-Z0-9_-]{20,}$/.test(folderRef) && !folderRef.includes(' ')) {
+        metadata.parents = [folderRef];
+      } else {
+        const q = encodeURIComponent(`name='${folderRef.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+          headers: { Authorization: `Bearer ${creds.accessToken}` },
+          signal: AbortSignal.timeout(10000),
+        });
+        const searchData = await searchRes.json().catch(() => ({}));
+        if (searchData.files?.length > 0) {
+          metadata.parents = [searchData.files[0].id];
+        } else {
+          const createFolderRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${creds.accessToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: folderRef, mimeType: 'application/vnd.google-apps.folder' }),
+            signal: AbortSignal.timeout(10000),
+          });
+          const folderData = await createFolderRes.json().catch(() => ({}));
+          if (createFolderRes.ok && folderData.id) {
+            metadata.parents = [folderData.id];
+          }
+        }
+      }
+    }
+    const rawContent =
+      typeof config.content === 'string'
+        ? config.content
+        : config.content?.summary || config.content?.text || JSON.stringify(config.content || '', null, 2);
     const boundary = `flowpilot_${Date.now()}`;
     const multipartBody = [
       `--${boundary}`,
@@ -273,7 +362,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
       `--${boundary}`,
       'Content-Type: text/plain; charset=UTF-8',
       '',
-      typeof config.content === 'string' ? config.content : JSON.stringify(config.content || '', null, 2),
+      rawContent,
       `--${boundary}--`,
     ].join('\r\n');
     const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {

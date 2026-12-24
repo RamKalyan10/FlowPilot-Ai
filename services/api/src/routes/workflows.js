@@ -20,6 +20,7 @@ import {
 } from '../repositories/workflowRepo.js';
 import { createWorkflowRunWithOutbox } from '../repositories/runRepo.js';
 import { listWorkspaceIntegrations } from '../repositories/integrationRepo.js';
+import { syncScheduleForWorkflow } from '../repositories/scheduleRepo.js';
 import { generateWorkflowWithAi } from '../services/aiClient.js';
 import { simulateWorkflow } from '../services/simulationService.js';
 
@@ -237,6 +238,12 @@ router.post('/:workflowId/activate', requireWorkspaceRole('editor'), async (req,
       throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Cannot activate invalid workflow', 400, validation.errors);
     }
     const updated = await updateWorkflowStatus(req.workspaceId, req.params.workflowId, 'active');
+    await syncScheduleForWorkflow({
+      workspaceId: req.workspaceId,
+      workflowId: req.params.workflowId,
+      definition: wf.definition,
+      enabled: true,
+    });
     res.json({ workflow: updated });
   } catch (err) {
     next(err);
@@ -246,6 +253,14 @@ router.post('/:workflowId/activate', requireWorkspaceRole('editor'), async (req,
 router.post('/:workflowId/pause', requireWorkspaceRole('editor'), async (req, res, next) => {
   try {
     const updated = await updateWorkflowStatus(req.workspaceId, req.params.workflowId, 'paused');
+    if (updated) {
+      await syncScheduleForWorkflow({
+        workspaceId: req.workspaceId,
+        workflowId: req.params.workflowId,
+        definition: updated.definition,
+        enabled: false,
+      });
+    }
     res.json({ workflow: updated });
   } catch (err) {
     next(err);
@@ -255,6 +270,14 @@ router.post('/:workflowId/pause', requireWorkspaceRole('editor'), async (req, re
 router.post('/:workflowId/resume', requireWorkspaceRole('editor'), async (req, res, next) => {
   try {
     const updated = await updateWorkflowStatus(req.workspaceId, req.params.workflowId, 'active');
+    if (updated) {
+      await syncScheduleForWorkflow({
+        workspaceId: req.workspaceId,
+        workflowId: req.params.workflowId,
+        definition: updated.definition,
+        enabled: true,
+      });
+    }
     res.json({ workflow: updated });
   } catch (err) {
     next(err);

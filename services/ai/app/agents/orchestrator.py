@@ -40,6 +40,11 @@ def _normalize_workflow(wf: Dict[str, Any]) -> Dict[str, Any]:
             cfg["instruction"] = cfg.get("prompt", "Summarize the input concisely.")
         elif node.get("type") == "http.request" and "method" not in cfg:
             cfg["method"] = "POST"
+        elif node.get("type") == "drive.upload_file":
+            if "name" not in cfg:
+                cfg["name"] = cfg.pop("fileName", cfg.pop("filename", "FlowPilot-Report.txt"))
+            if "content" not in cfg:
+                cfg["content"] = "{{nodes.ai_summary.output.summary}}"
     return wf
 
 
@@ -100,9 +105,12 @@ def build_generation_graph(llm: LLMProvider):
             f"Intent: {state['intent']}\nPlan: {state.get('plan', [])}\n"
             f"Connected integrations: {state.get('connected_integrations', [])}\n"
             f"Only use valid FlowPilot node types (trigger.manual, trigger.schedule, trigger.webhook, trigger.email_event, "
-            f"ai.summarize, ai.generate_text, logic.if_else, data.transform, http.request, "
-            f"gmail.list_messages, gmail.send_email, github.list_issues, github.create_issue, "
-            f"sheets.read_values, sheets.append_rows, slack.send_message, discord.send_message, notion.search_pages).\n"
+            f"ai.summarize, ai.generate_text, ai.classify, logic.if_else, data.transform, http.request, "
+            f"gmail.list_messages, gmail.send_email, github.list_repositories, github.list_issues, github.create_issue, "
+            f"sheets.read_values, sheets.append_rows, drive.list_files, drive.upload_file, "
+            f"calendar.list_events, calendar.create_event, slack.send_message, discord.send_message, "
+            f"notion.search_pages, notion.create_page, notion.query_database).\n"
+            f"Always prefer official integration nodes (e.g. github.list_repositories, drive.upload_file) over http.request.\n"
             f"Node config rules:\n"
             f"- For logic.if_else: config.condition MUST be a JSON Logic object (e.g. {{\"==\": [{{\"var\": \"input.from\"}}, \"user@example.com\"]}}) and outgoing edge sourcePort MUST be \"true\" or \"false\".\n"
             f"- For gmail.send_email: config MUST include \"to\", \"subject\", and \"body\" strings.\n"

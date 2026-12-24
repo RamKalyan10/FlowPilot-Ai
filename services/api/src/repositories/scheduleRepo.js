@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import cronParser from 'cron-parser';
 import { getTidbPool } from '../config/databases.js';
 
 export async function listSchedules(workspaceId) {
@@ -60,4 +61,41 @@ export async function updateSchedule(workspaceId, scheduleId, { cronExpression, 
 export async function deleteSchedule(workspaceId, scheduleId) {
   const pool = getTidbPool();
   await pool.query('DELETE FROM schedules WHERE id = ? AND workspace_id = ?', [scheduleId, workspaceId]);
+}
+
+export async function syncScheduleForWorkflow({ workspaceId, workflowId, definition, enabled }) {
+  const pool = getTidbPool();
+  const triggerNode = definition?.nodes?.find((n) => n.id === definition?.trigger?.nodeId);
+  if (!triggerNode || triggerNode.type !== 'trigger.schedule') {
+    await pool.query('UPDATE schedules SET enabled = 0, updated_at = UTC_TIMESTAMP(3) WHERE workflow_id = ? AND workspace_id = ?', [
+      workflowId,
+      workspaceId,
+    ]);
+    return null;
+  }
+
+  const cronExpression = triggerNode.config?.cron || '0 9 * * *';
+  const timezone = triggerNode.config?.timezone || 'UTC';
+  let nextFireAt = new Date(Date.now() + 60000);
+  try {
+    nextFireAt = cronParser.parseExpression(cronExpression, { tz: timezone }).next().toDate();
+  } catch {
+    // fallback to +1 min if custom cron string fails tz parse
+  }
+
+  const [existing] = await pool.query('SELECT id FROM schedules WHERE workflow_id = ? AND workspace_id = ? LIMIT 1', [
+    workflowId,
+    workspaceId,
+  ]);
+  if (existing.length > 0) {
+    await pool.query(
+      `UPDATE schedules SET cron_expression = ?, timezone = ?, enabled = ?, next_fire_at = ?, schedule_version = schedule_version + 1, updated_at = UTC_TIMESTAMP(3)
+       WHERE id = ?`,
+      [cronExpression, timezone, enabled ? 1 : 0, nextFireAt, existing[0].id]
+    );
+    return existing[0].id;
+  }
+  if (!enabled) return null;
+  const created = await createSchedule({ workspaceId, workflowId, cronExpression, timezone, nextFireAt });
+  return created.id;
 }

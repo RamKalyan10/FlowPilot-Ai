@@ -276,9 +276,18 @@ export function WorkflowEditorPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleValidate}>Validate</Button>
-          <Button variant="outline" size="sm" onClick={handleSimulate} disabled={busy}>Simulate</Button>
-          <Button variant="outline" size="sm" onClick={() => handleExecute('test')} disabled={busy}>Test Run</Button>
-          <Button variant="secondary" size="sm" onClick={() => handleExecute('execute')} disabled={busy}>Run Live</Button>
+          <Button variant="outline" size="sm" onClick={handleSimulate} disabled={busy} className="gap-1.5">
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Simulate
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => handleExecute('test')} disabled={busy} className="gap-1.5">
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Test Run
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => handleExecute('execute')} disabled={busy} className="gap-1.5">
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Run Live
+          </Button>
           <Button size="sm" onClick={handleSave} disabled={busy} className="gap-1.5">
             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             Save Version

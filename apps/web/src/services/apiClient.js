@@ -5,9 +5,9 @@ const API_BASE = import.meta.env.DEV
   ? '/api/v1'
   : import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api/v1';
 
-export async function apiRequest(path, options = {}) {
+async function doFetch(path, options, forceRefresh = false) {
   const auth = getFirebaseClientAuth();
-  const token = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
+  const token = auth?.currentUser ? await auth.currentUser.getIdToken(forceRefresh) : null;
   const workspaceId = options.workspaceId || useAppStore.getState().activeWorkspaceId;
 
   const headers = {
@@ -17,11 +17,18 @@ export async function apiRequest(path, options = {}) {
     ...(options.headers || {}),
   };
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  return fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
     body: options.body && typeof options.body !== 'string' ? JSON.stringify(options.body) : options.body,
   });
+}
+
+export async function apiRequest(path, options = {}) {
+  let res = await doFetch(path, options, false);
+  if (res.status === 401) {
+    res = await doFetch(path, options, true);
+  }
 
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));

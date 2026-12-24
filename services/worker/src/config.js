@@ -33,6 +33,10 @@ export const workerConfig = {
   aiServiceUrl: process.env.AI_SERVICE_URL || 'http://localhost:8000',
   browserWorkerUrl: process.env.BROWSER_WORKER_URL || 'http://localhost:4100',
   internalServiceToken: process.env.INTERNAL_SERVICE_TOKEN || '',
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID || '',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  },
 };
 
 let pool;
@@ -120,6 +124,21 @@ export function getRedis() {
     redis = new Redis(workerConfig.redisUrl, { maxRetriesPerRequest: null });
   }
   return redis;
+}
+
+export function encryptCredentialDoc(payload) {
+  const raw = workerConfig.encryptionKey;
+  const key = /^[0-9a-fA-F]{64}$/.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(payload), 'utf8'), cipher.final()]);
+  return {
+    encryptedPayload: encrypted.toString('base64'),
+    iv: iv.toString('base64'),
+    authTag: cipher.getAuthTag().toString('base64'),
+    encryptionAlgorithm: 'AES-256-GCM',
+    keyVersion: process.env.CREDENTIAL_ENCRYPTION_KEY_VERSION || 'v1',
+  };
 }
 
 export function decryptCredentialDoc(doc) {

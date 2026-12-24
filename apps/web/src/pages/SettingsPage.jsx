@@ -11,6 +11,12 @@ export function SettingsPage() {
   const workspaceId = useAppStore((s) => s.activeWorkspaceId);
   const { user, theme, toggleTheme } = useAppStore();
   const [wsName, setWsName] = useState('');
+  const [approvalPolicy, setApprovalPolicy] = useState({
+    write: true,
+    external_communication: true,
+    destructive: true,
+    high_impact_http: true,
+  });
   const [inviteEmail, setInviteEmail] = useState('');
   const queryClient = useQueryClient();
 
@@ -28,11 +34,24 @@ export function SettingsPage() {
 
   useEffect(() => {
     if (wsData?.workspace?.name) setWsName(wsData.workspace.name);
+    if (wsData?.workspace?.settings_json?.approvalPolicy) {
+      setApprovalPolicy((prev) => ({ ...prev, ...wsData.workspace.settings_json.approvalPolicy }));
+    }
   }, [wsData]);
 
   const updateWs = useMutation({
-    mutationFn: () => apiRequest(`/workspaces/${workspaceId}`, { method: 'PATCH', body: { name: wsName } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workspaces'] }),
+    mutationFn: () =>
+      apiRequest(`/workspaces/${workspaceId}`, {
+        method: 'PATCH',
+        body: {
+          name: wsName,
+          settings: { ...(wsData?.workspace?.settings_json || {}), approvalPolicy },
+        },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['workspaces'] });
+      queryClient.invalidateQueries({ queryKey: ['workspace-detail', workspaceId] });
+    },
   });
 
   const inviteMember = useMutation({
@@ -63,7 +82,26 @@ export function SettingsPage() {
               <label className="mb-1 block text-xs font-medium">Workspace Name</label>
               <Input value={wsName} onChange={(e) => setWsName(e.target.value)} />
             </div>
-            <Button size="sm" onClick={() => updateWs.mutate()}>Save Workspace</Button>
+            <div className="space-y-1.5 pt-1 text-xs">
+              <div className="font-medium">Approval Policies (Pause before executing)</div>
+              {[
+                { key: 'write', label: 'Require approval for Write actions (Drive, Sheets, GitHub issues)' },
+                { key: 'external_communication', label: 'Require approval for External Communications (Gmail, Slack, Discord)' },
+                { key: 'high_impact_http', label: 'Require approval for HTTP requests' },
+              ].map((item) => (
+                <label key={item.key} className="flex items-center gap-2 text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(approvalPolicy[item.key])}
+                    onChange={(e) => setApprovalPolicy((p) => ({ ...p, [item.key]: e.target.checked }))}
+                  />
+                  {item.label}
+                </label>
+              ))}
+            </div>
+            <Button size="sm" onClick={() => updateWs.mutate()}>
+              {updateWs.isPending ? 'Saving...' : 'Save Workspace'}
+            </Button>
           </CardContent>
         </Card>
 

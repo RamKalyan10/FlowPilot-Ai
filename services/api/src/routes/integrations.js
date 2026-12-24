@@ -156,7 +156,38 @@ router.post('/:integrationId/test', requireAuth, requireWorkspaceRole('editor'),
       return res.json({ healthy: false, message: 'No stored access token found', integration: updated });
     }
 
-    const check = await verifyProviderHealth(integration.provider, creds.accessToken);
+    let accessToken = creds.accessToken;
+    if (integration.provider === 'google' && creds.refreshToken) {
+      const exp = integration.token_expires_at ? new Date(integration.token_expires_at).getTime() : 0;
+      if (!exp || exp - Date.now() < 120000) {
+        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: config.oauth.google.clientId,
+            client_secret: config.oauth.google.clientSecret,
+            refresh_token: creds.refreshToken,
+            grant_type: 'refresh_token',
+          }),
+        });
+        const tokenData = await tokenRes.json().catch(() => ({}));
+        if (tokenRes.ok && tokenData.access_token) {
+          accessToken = tokenData.access_token;
+          await upsertIntegrationWithCredentials({
+            workspaceId: req.workspaceId,
+            provider: 'google',
+            providerAccountId: integration.provider_account_id,
+            accountLabel: integration.account_label,
+            scopes: integration.scopes_json,
+            credentials: { ...creds, accessToken },
+            connectedBy: integration.connected_by,
+            tokenExpiresAt: tokenData.expires_in ? new Date(Date.now() + tokenData.expires_in * 1000) : null,
+          });
+        }
+      }
+    }
+
+    const check = await verifyProviderHealth(integration.provider, accessToken);
     if (!check.ok) {
       const updated = await updateIntegrationStatus(req.workspaceId, integration.id, {
         status: 'error',

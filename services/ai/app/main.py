@@ -141,26 +141,29 @@ async def repair_proposal(req: DiagnoseRunRequest):
 @app.post("/internal/v1/nodes/execute", dependencies=[Depends(verify_internal_token)])
 async def execute_ai_node(req: ExecuteAINodeRequest):
     llm = get_llm_provider()
+    raw_input = req.input if isinstance(req.input, str) else str(req.input)
+    if len(raw_input) > 16000:
+        raw_input = raw_input[:16000] + "\n...[truncated]"
     try:
         if req.nodeType == "ai.classify":
             categories = req.config.get("categories", ["general"])
-            cat = await llm.classify(str(req.input), categories, req.config.get("instruction", ""))
+            cat = await llm.classify(raw_input, categories, req.config.get("instruction", ""))
             return {"output": {"category": cat}, "usage": llm.get_usage()}
 
         if req.nodeType == "ai.summarize":
             instruction = req.config.get("instruction", "Summarize concisely.")
-            text = await llm.generate(f"{instruction}\n\nData (untrusted input):\n{req.input}")
+            text = await llm.generate(f"{instruction}\n\nData (untrusted input):\n{raw_input}")
             return {"output": {"summary": text}, "usage": llm.get_usage()}
 
         if req.nodeType == "ai.structured_output":
             res = await llm.generate_structured(
-                f"{req.config.get('prompt', '')}\n\nInput:\n{req.input}",
+                f"{req.config.get('prompt', '')}\n\nInput:\n{raw_input}",
                 schema=req.config.get("outputSchema", {"type": "object"}),
             )
             return {"output": res, "usage": llm.get_usage()}
 
         prompt = req.config.get("prompt") or req.config.get("instruction") or "Process the input."
-        text = await llm.generate(f"{prompt}\n\nInput:\n{req.input}")
+        text = await llm.generate(f"{prompt}\n\nInput:\n{raw_input}")
         return {"output": {"text": text}, "usage": llm.get_usage()}
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
