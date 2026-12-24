@@ -22,6 +22,12 @@ def get_llm_provider():
     return ConfigurableLLMProvider()
 
 
+@app.get("/")
+@app.head("/")
+async def root():
+    return {"status": "ok", "service": "flowpilot-ai"}
+
+
 @app.get("/health")
 async def health():
     configured = bool(
