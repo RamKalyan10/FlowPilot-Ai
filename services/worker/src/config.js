@@ -68,20 +68,47 @@ export function getTidbPool() {
         password: workerConfig.tidb.password,
         database: workerConfig.tidb.database,
         max: 10,
+        idleTimeoutMillis: 20000,
+        connectionTimeoutMillis: 10000,
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10000,
         ssl: workerConfig.tidb.ssl ? { rejectUnauthorized: false } : false,
       });
-      const exec = async (runner, sql, params = []) => {
-        const res = await runner.query(translateSqlToPg(sql), params);
-        const rows = res.rows;
-        rows.affectedRows = res.rowCount;
-        return [rows];
+      pgPool.on('error', (err) => {
+        logger.warn({ err: err.message }, 'Worker Postgres idle client error');
+      });
+      const isTransientPgError = (err) => {
+        const msg = String(err?.message || '');
+        return (
+          ['ECONNRESET', 'EPIPE', 'ETIMEDOUT', '57P01', '57P02', '57P03'].includes(err?.code) ||
+          msg.includes('ECONNRESET') ||
+          msg.includes('Connection terminated') ||
+          msg.includes('socket hang up')
+        );
+      };
+      const exec = async (runner, sql, params = [], allowRetry = false) => {
+        const pgSql = translateSqlToPg(sql);
+        try {
+          const res = await runner.query(pgSql, params);
+          const rows = res.rows;
+          rows.affectedRows = res.rowCount;
+          return [rows];
+        } catch (err) {
+          if (allowRetry && isTransientPgError(err)) {
+            const res = await runner.query(pgSql, params);
+            const rows = res.rows;
+            rows.affectedRows = res.rowCount;
+            return [rows];
+          }
+          throw err;
+        }
       };
       pool = {
-        query: (sql, params) => exec(pgPool, sql, params),
+        query: (sql, params) => exec(pgPool, sql, params, true),
         getConnection: async () => {
           const client = await pgPool.connect();
           return {
-            query: (sql, params) => exec(client, sql, params),
+            query: (sql, params) => exec(client, sql, params, false),
             beginTransaction: () => client.query('BEGIN'),
             commit: () => client.query('COMMIT'),
             rollback: () => client.query('ROLLBACK'),

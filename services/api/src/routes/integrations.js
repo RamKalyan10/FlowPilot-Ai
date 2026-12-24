@@ -34,12 +34,18 @@ router.get('/', requireAuth, requireWorkspaceRole('viewer'), async (req, res, ne
 router.post('/:provider/connect', requireAuth, requireWorkspaceRole('admin'), async (req, res, next) => {
   try {
     if (req.params.provider === 'notion' && config.oauth.notion.apiToken && !config.oauth.notion.clientId) {
-      const meRes = await fetch('https://api.notion.com/v1/users/me', {
-        headers: {
-          Authorization: `Bearer ${config.oauth.notion.apiToken}`,
-          'Notion-Version': '2022-06-28',
-        },
-      });
+      let meRes;
+      try {
+        meRes = await fetch('https://api.notion.com/v1/users/me', {
+          headers: {
+            Authorization: `Bearer ${config.oauth.notion.apiToken}`,
+            'Notion-Version': '2022-06-28',
+          },
+          signal: AbortSignal.timeout(10000),
+        });
+      } catch (fetchErr) {
+        throw new AppError(ERROR_CODES.INTEGRATION_AUTH_ERROR, `Notion API unreachable: ${fetchErr.message}`, 502);
+      }
       const meData = await meRes.json().catch(() => ({}));
       if (!meRes.ok) {
         throw new AppError(ERROR_CODES.INTEGRATION_AUTH_ERROR, meData.message || 'Invalid NOTION_API_TOKEN', 400);
@@ -68,15 +74,20 @@ router.post('/:provider/connect', requireAuth, requireWorkspaceRole('admin'), as
   }
 });
 
+function getPrimaryAppUrl() {
+  return (config.appUrl || 'http://localhost:5173').split(',')[0].trim().replace(/\/$/, '');
+}
+
 // Public OAuth callback route (verified via cryptographic Redis-backed state)
-router.get('/:provider/callback', async (req, res, next) => {
+router.get('/:provider/callback', async (req, res) => {
+  const appUrl = getPrimaryAppUrl();
   try {
     const { code, state, error } = req.query;
     if (error) {
-      return res.redirect(`${config.appUrl}/integrations?error=${encodeURIComponent(String(error))}`);
+      return res.redirect(`${appUrl}/integrations?error=${encodeURIComponent(String(error))}`);
     }
     if (!code || !state) {
-      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Missing OAuth code or state', 400);
+      return res.redirect(`${appUrl}/integrations?error=${encodeURIComponent('Missing OAuth code or state')}`);
     }
 
     const stateData = await consumeOAuthState(String(state));
@@ -100,54 +111,90 @@ router.get('/:provider/callback', async (req, res, next) => {
       tokenExpiresAt: tokenData.expiresAt || null,
     });
 
-    return res.redirect(`${config.appUrl}/integrations?connected=${encodeURIComponent(stateData.provider)}`);
+    return res.redirect(`${appUrl}/integrations?connected=${encodeURIComponent(stateData.provider)}`);
   } catch (err) {
-    next(err);
+    return res.redirect(`${appUrl}/integrations?error=${encodeURIComponent(err.message || 'OAuth callback failed')}`);
   }
 });
 
 async function verifyProviderHealth(provider, accessToken) {
-  if (provider === 'google') {
-    const r = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(10000),
-    });
-    const d = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, detail: d.email || 'Google account verified' } : { ok: false, error: d.error?.message || `Google HTTP ${r.status}` };
+  try {
+    if (provider === 'google') {
+      // Check Gmail profile first (works with gmail.readonly without requiring userinfo.email scope)
+      const gmailRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (gmailRes.ok) {
+        const gmailData = await gmailRes.json().catch(() => ({}));
+        return { ok: true, detail: gmailData.emailAddress || 'Google Workspace verified' };
+      }
+
+      // Fallback to tokeninfo for Google tokens scoped to Sheets/Calendar/Drive only
+      const infoRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
+        { signal: AbortSignal.timeout(10000) }
+      );
+      const infoData = await infoRes.json().catch(() => ({}));
+      if (infoRes.ok && !infoData.error) {
+        return { ok: true, detail: infoData.email || 'Google Workspace token verified' };
+      }
+
+      const gmailErr = await gmailRes.json().catch(() => ({}));
+      return {
+        ok: false,
+        error: gmailErr.error?.message || infoData.error_description || `Google HTTP ${gmailRes.status}`,
+      };
+    }
+    if (provider === 'github') {
+      const r = await fetch('https://api.github.com/user', {
+        headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'FlowPilot-AI' },
+        signal: AbortSignal.timeout(10000),
+      });
+      const d = await r.json().catch(() => ({}));
+      return r.ok ? { ok: true, detail: `@${d.login}` } : { ok: false, error: d.message || `GitHub HTTP ${r.status}` };
+    }
+    if (provider === 'slack') {
+      const r = await fetch('https://slack.com/api/auth.test', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(10000),
+      });
+      const d = await r.json().catch(() => ({}));
+      return d.ok ? { ok: true, detail: `${d.team} (@${d.user})` } : { ok: false, error: d.error || 'Slack auth.test failed' };
+    }
+    if (provider === 'notion') {
+      const r = await fetch('https://api.notion.com/v1/users/me', {
+        headers: { Authorization: `Bearer ${accessToken}`, 'Notion-Version': '2022-06-28' },
+        signal: AbortSignal.timeout(10000),
+      });
+      const d = await r.json().catch(() => ({}));
+      return r.ok ? { ok: true, detail: d.name || 'Notion verified' } : { ok: false, error: d.message || `Notion HTTP ${r.status}` };
+    }
+    return { ok: true, detail: 'Credentials present' };
+  } catch (err) {
+    return { ok: false, error: err.message || `${provider} health check request failed` };
   }
-  if (provider === 'github') {
-    const r = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'FlowPilot-AI' },
-      signal: AbortSignal.timeout(10000),
-    });
-    const d = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, detail: `@${d.login}` } : { ok: false, error: d.message || `GitHub HTTP ${r.status}` };
-  }
-  if (provider === 'slack') {
-    const r = await fetch('https://slack.com/api/auth.test', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(10000),
-    });
-    const d = await r.json().catch(() => ({}));
-    return d.ok ? { ok: true, detail: `${d.team} (@${d.user})` } : { ok: false, error: d.error || 'Slack auth.test failed' };
-  }
-  if (provider === 'notion') {
-    const r = await fetch('https://api.notion.com/v1/users/me', {
-      headers: { Authorization: `Bearer ${accessToken}`, 'Notion-Version': '2022-06-28' },
-      signal: AbortSignal.timeout(10000),
-    });
-    const d = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, detail: d.name || 'Notion verified' } : { ok: false, error: d.message || `Notion HTTP ${r.status}` };
-  }
-  return { ok: true, detail: 'Credentials present' };
 }
 
 router.post('/:integrationId/test', requireAuth, requireWorkspaceRole('editor'), async (req, res, next) => {
   try {
     const integration = await getIntegrationById(req.workspaceId, req.params.integrationId);
     if (!integration) throw new AppError(ERROR_CODES.NOT_FOUND, 'Integration not found', 404);
-    const creds = await getDecryptedCredentials(req.workspaceId, integration.id);
+    let creds;
+    try {
+      creds = await getDecryptedCredentials(req.workspaceId, integration.id);
+    } catch (decryptErr) {
+      const updated = await updateIntegrationStatus(req.workspaceId, integration.id, {
+        status: 'error',
+        lastError: 'Stored credentials could not be decrypted — please reconnect',
+      });
+      return res.json({
+        healthy: false,
+        message: 'Stored credentials could not be decrypted — please disconnect and reconnect',
+        integration: updated,
+      });
+    }
     if (!creds?.accessToken) {
       const updated = await updateIntegrationStatus(req.workspaceId, integration.id, {
         status: 'error',
@@ -169,6 +216,7 @@ router.post('/:integrationId/test', requireAuth, requireWorkspaceRole('editor'),
             refresh_token: creds.refreshToken,
             grant_type: 'refresh_token',
           }),
+          signal: AbortSignal.timeout(10000),
         });
         const tokenData = await tokenRes.json().catch(() => ({}));
         if (tokenRes.ok && tokenData.access_token) {
@@ -182,6 +230,17 @@ router.post('/:integrationId/test', requireAuth, requireWorkspaceRole('editor'),
             credentials: { ...creds, accessToken },
             connectedBy: integration.connected_by,
             tokenExpiresAt: tokenData.expires_in ? new Date(Date.now() + tokenData.expires_in * 1000) : null,
+          });
+        } else if (!tokenRes.ok) {
+          const refreshErr = tokenData.error_description || tokenData.error || `Google refresh HTTP ${tokenRes.status}`;
+          const updated = await updateIntegrationStatus(req.workspaceId, integration.id, {
+            status: 'error',
+            lastError: refreshErr,
+          });
+          return res.json({
+            healthy: false,
+            message: `${refreshErr} — please disconnect and reconnect Google`,
+            integration: updated,
           });
         }
       }

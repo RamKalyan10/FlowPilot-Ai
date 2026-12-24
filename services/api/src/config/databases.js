@@ -28,21 +28,40 @@ function translateSqlToPg(sql) {
   return translated;
 }
 
+const TRANSIENT_PG_CODES = new Set(['ECONNRESET', 'EPIPE', 'ETIMEDOUT', '57P01', '57P02', '57P03']);
+
+function isTransientPgError(err) {
+  if (!err) return false;
+  if (TRANSIENT_PG_CODES.has(err.code)) return true;
+  const msg = String(err.message || '');
+  return msg.includes('ECONNRESET') || msg.includes('Connection terminated') || msg.includes('socket hang up');
+}
+
 function wrapPgPool(pgPool) {
-  const exec = async (runner, sql, params = []) => {
+  const exec = async (runner, sql, params = [], allowRetry = false) => {
     const pgSql = translateSqlToPg(sql);
-    const res = await runner.query(pgSql, params);
-    const rows = res.rows;
-    rows.affectedRows = res.rowCount;
-    return [rows];
+    try {
+      const res = await runner.query(pgSql, params);
+      const rows = res.rows;
+      rows.affectedRows = res.rowCount;
+      return [rows];
+    } catch (err) {
+      if (allowRetry && isTransientPgError(err)) {
+        const res = await runner.query(pgSql, params);
+        const rows = res.rows;
+        rows.affectedRows = res.rowCount;
+        return [rows];
+      }
+      throw err;
+    }
   };
 
   return {
-    query: (sql, params) => exec(pgPool, sql, params),
+    query: (sql, params) => exec(pgPool, sql, params, true),
     getConnection: async () => {
       const client = await pgPool.connect();
       return {
-        query: (sql, params) => exec(client, sql, params),
+        query: (sql, params) => exec(client, sql, params, false),
         beginTransaction: () => client.query('BEGIN'),
         commit: () => client.query('COMMIT'),
         rollback: () => client.query('ROLLBACK'),
@@ -68,7 +87,14 @@ export function getTidbPool() {
         password: config.tidb.password,
         database: config.tidb.database,
         max: 10,
+        idleTimeoutMillis: 20000,
+        connectionTimeoutMillis: 10000,
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10000,
         ssl: config.tidb.ssl ? { rejectUnauthorized: false } : false,
+      });
+      pgPool.on('error', (err) => {
+        logger.warn({ err: err.message }, 'Postgres idle client error');
       });
       tidbPool = wrapPgPool(pgPool);
     } else {

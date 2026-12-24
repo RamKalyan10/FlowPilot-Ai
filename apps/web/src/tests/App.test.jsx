@@ -23,5 +23,6 @@ describe('FlowPilot Frontend', () => {
     );
     expect(screen.getByText(/Sign in to FlowPilot AI/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sign In/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument();
   });
 });

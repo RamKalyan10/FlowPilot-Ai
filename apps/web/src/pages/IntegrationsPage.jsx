@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Plug, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
@@ -10,9 +11,23 @@ import { Select } from '@/components/ui/input';
 
 export function IntegrationsPage() {
   const workspaceId = useAppStore((s) => s.activeWorkspaceId);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [feedback, setFeedback] = useState(null);
   const [busyProvider, setBusyProvider] = useState(null);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const connectedProvider = searchParams.get('connected');
+    const oauthError = searchParams.get('error');
+    if (connectedProvider) {
+      setFeedback({ type: 'success', text: `Connected ${connectedProvider}.` });
+      queryClient.invalidateQueries({ queryKey: ['integrations', workspaceId] });
+      setSearchParams({}, { replace: true });
+    } else if (oauthError) {
+      setFeedback({ type: 'error', text: `OAuth connection failed: ${oauthError}` });
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, queryClient, workspaceId]);
 
   const { data: catalogData } = useQuery({
     queryKey: ['integration-catalog'],

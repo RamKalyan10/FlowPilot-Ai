@@ -32,6 +32,7 @@ export async function createOAuthAuthorizationUrl({ provider, workspaceId, userI
   );
 
   const scopes = requestedScopes?.length ? requestedScopes : spec.scopes;
+  const apiBase = config.apiBaseUrl.replace(/\/$/, '');
 
   if (provider === 'google') {
     const params = new URLSearchParams({
@@ -51,7 +52,7 @@ export async function createOAuthAuthorizationUrl({ provider, workspaceId, userI
   if (provider === 'github') {
     const params = new URLSearchParams({
       client_id: config.oauth.github.clientId,
-      redirect_uri: `${config.apiBaseUrl}/api/v1/integrations/github/callback`,
+      redirect_uri: `${apiBase}/api/v1/integrations/github/callback`,
       scope: scopes.join(' '),
       state,
     });
@@ -61,7 +62,7 @@ export async function createOAuthAuthorizationUrl({ provider, workspaceId, userI
   if (provider === 'slack') {
     const params = new URLSearchParams({
       client_id: config.oauth.slack.clientId,
-      redirect_uri: `${config.apiBaseUrl}/api/v1/integrations/slack/callback`,
+      redirect_uri: `${apiBase}/api/v1/integrations/slack/callback`,
       scope: scopes.join(','),
       state,
     });
@@ -140,6 +141,7 @@ export async function exchangeOAuthCode({ provider, code, codeVerifier }) {
   }
 
   if (provider === 'slack') {
+    const apiBase = config.apiBaseUrl.replace(/\/$/, '');
     const res = await fetch('https://slack.com/api/oauth.v2.access', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -147,7 +149,7 @@ export async function exchangeOAuthCode({ provider, code, codeVerifier }) {
         client_id: config.oauth.slack.clientId,
         client_secret: config.oauth.slack.clientSecret,
         code,
-        redirect_uri: `${config.apiBaseUrl}/api/v1/integrations/slack/callback`,
+        redirect_uri: `${apiBase}/api/v1/integrations/slack/callback`,
       }),
     });
     const data = await res.json();
