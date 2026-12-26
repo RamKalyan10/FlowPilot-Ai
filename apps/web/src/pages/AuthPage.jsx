@@ -9,7 +9,8 @@ import {
   signInWithPopup,
   getAdditionalUserInfo,
 } from 'firebase/auth';
-import { getFirebaseClientAuth, isFirebaseConfigured } from '@/lib/firebase';
+import { getFirebaseClientAuth, isFirebaseConfigured, markOneDaySessionStarted } from '@/lib/firebase';
+import { createBackendOneDaySession } from '@/services/apiClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { BrandMark } from '@/components/ui/brand-mark';
@@ -40,6 +41,9 @@ export function AuthPage() {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       const result = await signInWithPopup(auth, provider);
+      markOneDaySessionStarted(true);
+      const idToken = await result.user.getIdToken().catch(() => null);
+      if (idToken) await createBackendOneDaySession(idToken).catch(() => {});
       const isNewUser = getAdditionalUserInfo(result)?.isNewUser;
       navigate(isNewUser ? '/onboarding' : '/dashboard');
     } catch (err) {
@@ -68,10 +72,16 @@ export function AuthPage() {
     setLoading(true);
     try {
       if (mode === 'login') {
-        await signInWithEmailAndPassword(auth, email, password);
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        markOneDaySessionStarted(true);
+        const idToken = await cred.user.getIdToken().catch(() => null);
+        if (idToken) await createBackendOneDaySession(idToken).catch(() => {});
         navigate('/dashboard');
       } else if (mode === 'register') {
-        await createUserWithEmailAndPassword(auth, email, password);
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        markOneDaySessionStarted(true);
+        const idToken = await cred.user.getIdToken().catch(() => null);
+        if (idToken) await createBackendOneDaySession(idToken).catch(() => {});
         navigate('/onboarding');
       } else {
         await sendPasswordResetEmail(auth, email);

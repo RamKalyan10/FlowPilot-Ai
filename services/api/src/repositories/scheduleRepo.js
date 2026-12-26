@@ -1,6 +1,15 @@
 import crypto from 'node:crypto';
 import cronParser from 'cron-parser';
+import { AppError, ERROR_CODES } from '@flowpilot/contracts';
 import { getTidbPool } from '../config/databases.js';
+
+export function normalizeCronExpression(expr) {
+  const parts = String(expr || '0 9 * * *').trim().split(/\s+/).filter(Boolean);
+  if (parts.length > 5) {
+    return parts.slice(0, 5).join(' ');
+  }
+  return parts.join(' ');
+}
 
 export async function listSchedules(workspaceId) {
   const pool = getTidbPool();
@@ -74,13 +83,21 @@ export async function syncScheduleForWorkflow({ workspaceId, workflowId, definit
     return null;
   }
 
-  const cronExpression = triggerNode.config?.cron || '0 9 * * *';
+  const cronExpression = normalizeCronExpression(triggerNode.config?.cron || '0 9 * * *');
   const timezone = triggerNode.config?.timezone || 'UTC';
-  let nextFireAt = new Date(Date.now() + 60000);
+  let nextFireAt;
   try {
     nextFireAt = cronParser.parseExpression(cronExpression, { tz: timezone }).next().toDate();
-  } catch {
-    // fallback to +1 min if custom cron string fails tz parse
+  } catch (err) {
+    if (!enabled) {
+      nextFireAt = new Date(Date.now() + 60000);
+    } else {
+      throw new AppError(
+        ERROR_CODES.VALIDATION_ERROR,
+        `Invalid schedule cron "${triggerNode.config?.cron}" or timezone "${timezone}": use 5-field cron like "0 10 24 * *"`,
+        400
+      );
+    }
   }
 
   const [existing] = await pool.query('SELECT id FROM schedules WHERE workflow_id = ? AND workspace_id = ? LIMIT 1', [

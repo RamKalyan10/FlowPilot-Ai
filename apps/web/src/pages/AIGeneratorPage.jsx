@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Sparkles, CheckCircle2, AlertTriangle, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Sparkles, CheckCircle2, AlertTriangle, ArrowRight, Loader2, ShieldCheck, LayoutTemplate } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
+import { TemplatesGallery } from '@/pages/TemplatesPage';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Textarea, Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -13,9 +14,26 @@ const EXAMPLE_PROMPTS = [
   'Read new rows from Google Sheets, summarize weekly updates, and create a Notion page.',
 ];
 
-export function AIGeneratorPage() {
-  const [prompt, setPrompt] = useState('');
+export function AIGeneratorPage({ defaultTab = 'generator' }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'templates' ? 'templates' : defaultTab;
+  const [activeTab, setActiveTab] = useState(initialTab);
+  const [prompt, setPrompt] = useState(() => searchParams.get('prompt') || '');
   const [clarifications, setClarifications] = useState({});
+
+  useEffect(() => {
+    const qPrompt = searchParams.get('prompt');
+    if (qPrompt) {
+      setPrompt(qPrompt);
+      setActiveTab('generator');
+    }
+    const qTab = searchParams.get('tab');
+    if (qTab === 'templates' || qTab === 'generator') {
+      setActiveTab(qTab);
+    } else if (defaultTab) {
+      setActiveTab(defaultTab);
+    }
+  }, [searchParams, defaultTab]);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -57,14 +75,54 @@ export function AIGeneratorPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="border-b pb-6">
-        <span className="verity-section-pill">Multi-Agent Studio</span>
-        <h1 className="mt-3 text-3xl font-medium tracking-[-0.03em] sm:text-4xl">AI Workflow Generator</h1>
-        <p className="mt-1.5 max-w-2xl text-[15px] text-muted-foreground">
-          Describe your automation in natural language. FlowPilot analyzes intent, checks connected integrations, and generates a validated workflow.
-        </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+        <div>
+          <span className="verity-section-pill">Build Studio</span>
+          <h1 className="mt-2.5 text-2xl font-medium tracking-[-0.03em] sm:text-3xl">AI Generator &amp; Templates</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Describe your automation in natural language or launch immediately from a verified blueprint template.
+          </p>
+        </div>
+
+        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--hairline)] bg-surface p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('generator');
+              setSearchParams(prompt ? { tab: 'generator', prompt } : {});
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === 'generator'
+                ? 'bg-accent text-accent-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            AI Generator
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('templates');
+              setSearchParams({ tab: 'templates' });
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === 'templates'
+                ? 'bg-accent text-accent-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <LayoutTemplate className="h-3.5 w-3.5" />
+            Templates
+          </button>
+        </div>
       </div>
+
+      {activeTab === 'templates' ? (
+        <TemplatesGallery />
+      ) : (
+        <>
 
       <Card className="overflow-hidden">
         <div aria-hidden="true" className="verity-glow-line h-px w-full opacity-60" />
@@ -243,6 +301,8 @@ export function AIGeneratorPage() {
             </CardContent>
           </Card>
         </div>
+      )}
+        </>
       )}
     </div>
   );

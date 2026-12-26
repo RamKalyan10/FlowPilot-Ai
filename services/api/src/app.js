@@ -8,6 +8,7 @@ import { correlationIdMiddleware } from './middleware/correlationId.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 import meRoutes from './routes/me.js';
+import authRoutes from './routes/auth.js';
 import workspaceRoutes from './routes/workspaces.js';
 import workflowRoutes from './routes/workflows.js';
 import runRoutes from './routes/runs.js';
@@ -16,6 +17,7 @@ import approvalRoutes from './routes/approvals.js';
 import scheduleRoutes from './routes/schedules.js';
 import webhookRoutes from './routes/webhooks.js';
 import dashboardRoutes from './routes/dashboard.js';
+import copilotRoutes from './routes/copilot.js';
 
 export function createApp() {
   const app = express();
@@ -80,6 +82,7 @@ export function createApp() {
     res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : 'degraded', checks });
   });
 
+  app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/me', meRoutes);
   app.use('/api/v1/workspaces', workspaceRoutes);
   app.use('/api/v1/workflows', workflowRoutes);
@@ -89,6 +92,7 @@ export function createApp() {
   app.use('/api/v1/schedules', scheduleRoutes);
   app.use('/api/v1/webhooks', webhookRoutes);
   app.use('/api/v1/dashboard', dashboardRoutes);
+  app.use('/api/v1/copilot', copilotRoutes);
 
   app.use(errorHandler);
   return app;

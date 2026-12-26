@@ -1,8 +1,15 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { onAuthStateChanged } from 'firebase/auth';
-import { getFirebaseClientAuth } from '@/lib/firebase';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import {
+  getFirebaseClientAuth,
+  isOneDaySessionExpired,
+  markOneDaySessionStarted,
+  getStoredSessionToken,
+  clearStoredSession,
+} from '@/lib/firebase';
+import { createBackendOneDaySession } from '@/services/apiClient';
 import { useAppStore } from '@/stores/useAppStore';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
@@ -42,7 +49,20 @@ export function App() {
       setAuthLoading(false);
       return;
     }
-    const unsub = onAuthStateChanged(auth, (fbUser) => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (fbUser) {
+        if (isOneDaySessionExpired()) {
+          clearStoredSession();
+          await signOut(auth).catch(() => {});
+          setUser(null);
+          return;
+        }
+        markOneDaySessionStarted(false);
+        if (!getStoredSessionToken()) {
+          const idToken = await fbUser.getIdToken().catch(() => null);
+          if (idToken) await createBackendOneDaySession(idToken).catch(() => {});
+        }
+      }
       setUser(fbUser ? { uid: fbUser.uid, email: fbUser.email, displayName: fbUser.displayName } : null);
     });
     return () => unsub();
@@ -60,13 +80,13 @@ export function App() {
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route element={<AppLayout />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/generate" element={<AIGeneratorPage />} />
+                <Route path="/generate" element={<AIGeneratorPage defaultTab="generator" />} />
                 <Route path="/workflows" element={<WorkflowsPage />} />
                 <Route path="/editor/:workflowId" element={<WorkflowEditorPage />} />
                 <Route path="/integrations" element={<IntegrationsPage />} />
-                <Route path="/executions" element={<ExecutionsPage />} />
-                <Route path="/approvals" element={<ApprovalsPage />} />
-                <Route path="/templates" element={<TemplatesPage />} />
+                <Route path="/executions" element={<ExecutionsPage defaultTab="runs" />} />
+                <Route path="/approvals" element={<ExecutionsPage defaultTab="approvals" />} />
+                <Route path="/templates" element={<AIGeneratorPage defaultTab="templates" />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

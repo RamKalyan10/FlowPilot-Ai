@@ -2,7 +2,7 @@ import http from 'node:http';
 import { Queue, Worker } from 'bullmq';
 import { getRedis, logger } from './config.js';
 import { processWorkflowRunJob } from './engine/workflowEngine.js';
-import { processOutboxBatch, processDueSchedules } from './scheduler/outboxAndScheduler.js';
+import { processOutboxBatch, processDueSchedules, processDuePollingTriggers } from './scheduler/outboxAndScheduler.js';
 
 const connection = getRedis();
 const runQueue = new Queue('workflow-runs', { connection });
@@ -31,6 +31,10 @@ const schedulerTimer = setInterval(() => {
   processDueSchedules().catch((err) => logger.error({ err: err.message }, 'Scheduler loop error'));
 }, 15000);
 
+const pollingTimer = setInterval(() => {
+  processDuePollingTriggers().catch((err) => logger.error({ err: err.message }, 'Polling trigger loop error'));
+}, 60000);
+
 const healthPort =
   process.env.WORKER_PORT || process.env.NODE_ENV === 'production'
     ? Number(process.env.WORKER_PORT || process.env.PORT || 10000)
@@ -51,6 +55,7 @@ logger.info('FlowPilot Execution Worker & Scheduler started');
 async function shutdown() {
   clearInterval(outboxTimer);
   clearInterval(schedulerTimer);
+  clearInterval(pollingTimer);
   if (healthServer) await new Promise((r) => healthServer.close(r));
   await worker.close();
   await runQueue.close();

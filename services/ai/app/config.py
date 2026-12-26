@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
+    copilot_enabled: bool = os.getenv("COPILOT_ENABLED", "true").lower() != "false"
+    copilot_max_message_length: int = int(os.getenv("COPILOT_MAX_MESSAGE_LENGTH", "10000"))
+    copilot_max_tool_calls: int = int(os.getenv("COPILOT_MAX_TOOL_CALLS", "8"))
+    copilot_max_agent_steps: int = int(os.getenv("COPILOT_MAX_AGENT_STEPS", "12"))
 
 
 settings = Settings()

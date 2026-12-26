@@ -7,6 +7,7 @@ FlowPilot AI is a production-oriented natural-language AI workflow automation Sa
 ## Key Features
 
 - **Natural-Language Workflow Generation**: Multi-agent LangGraph AI service (Orchestrator + Intent, Requirements, Planning, Integration Selection, Generation, Validation, Simulation, Diagnosis, Repair, and Security Review agents).
+- **Kernel (Text + Voice Assistant)**: Global context-aware assistant (`Ctrl+K` / `Cmd+K` or floating launcher) supporting Build, Navigate, and Help modes, SpeechRecognition voice input + SpeechSynthesis playback, conversational workflow drafting & editing, execution troubleshooting, allowlisted navigation, and server-verified action confirmation.
 - **Visual Workflow Editor**: Interactive node-and-edge canvas powered by `@xyflow/react` with dynamic node configuration, port compatibility, and version history.
 - **Deterministic Execution Engine**: BullMQ-backed Node.js worker with formal state machine, idempotency, retries, bounded loops, parallel execution, human approvals, delays, and sub-workflows.
 - **Dual-Database Persistence**: TiDB (relational source of truth for users, workspaces, workflows, versions, runs, approvals, outbox) + MongoDB (versioned definitions, execution payloads, traces, encrypted credential vault, LangGraph checkpoints).
@@ -85,7 +86,16 @@ flowpilot-ai/
 - [Workflow Schema](docs/workflow-schema.md)
 - [Execution Engine](docs/execution-engine.md)
 - [AI Agents](docs/ai-agents.md)
-- [Integrations](docs/integrations.md)
+- [Integrations (All 36 Connectors, OAuth, Databases & Free-Tier Limits)](docs/integrations.md)
+- [Integrations Setup Guide (Step-by-Step OAuth & User Connection Walkthrough)](docs/integrations-setup-guide.md)
 - [API Reference](docs/api-reference.md)
 - [Security](docs/security.md)
 - [Deployment](docs/deployment.md)
+- [Copilot Architecture](docs/copilot-architecture.md)
+- [Copilot Agents](docs/copilot-agents.md)
+- [Copilot API](docs/copilot-api.md)
+- [Copilot Tools & Policy](docs/copilot-tools.md)
+- [Copilot Voice](docs/copilot-voice.md)
+- [Copilot Security](docs/copilot-security.md)
+- [Copilot Database](docs/copilot-database.md)
+- [Copilot Testing](docs/copilot-testing.md)

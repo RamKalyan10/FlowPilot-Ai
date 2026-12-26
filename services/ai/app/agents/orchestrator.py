@@ -1,7 +1,7 @@
 from typing import Any, Dict, List, TypedDict
 from langgraph.graph import StateGraph, END
 from app.providers.base import LLMProvider
-from app.validators.workflow_validator import validate_workflow_json, load_workflow_schema
+from app.validators.workflow_validator import validate_workflow_json, load_workflow_schema, load_catalog_snapshot
 
 
 class GenerationState(TypedDict, total=False):
@@ -40,6 +40,13 @@ def _normalize_workflow(wf: Dict[str, Any]) -> Dict[str, Any]:
             cfg["instruction"] = cfg.get("prompt", "Summarize the input concisely.")
         elif node.get("type") == "http.request" and "method" not in cfg:
             cfg["method"] = "POST"
+        elif node.get("type") == "trigger.schedule":
+            raw_cron = str(cfg.get("cron", "0 9 * * *")).strip()
+            parts = raw_cron.split()
+            if len(parts) > 5:
+                cfg["cron"] = " ".join(parts[:5])
+            if "timezone" not in cfg or not cfg["timezone"]:
+                cfg["timezone"] = "UTC"
         elif node.get("type") == "drive.upload_file":
             if "name" not in cfg:
                 cfg["name"] = cfg.pop("fileName", cfg.pop("filename", "FlowPilot-Report.txt"))
@@ -93,6 +100,12 @@ def build_generation_graph(llm: LLMProvider):
 
     async def workflow_generation_node(state: GenerationState) -> GenerationState:
         wf_schema = load_workflow_schema()
+        catalog = load_catalog_snapshot()
+        valid_node_types = [n["type"] for n in catalog.get("nodes", [])]
+        provider_notes = "; ".join(
+            f"{p['provider']} ({', '.join(p.get('actions', [])[:6])}{'...' if len(p.get('actions', [])) > 6 else ''})"
+            for p in catalog.get("providers", [])
+        )
         prev_errors = state.get("validation", {}).get("errors", [])
         repair_hint = ""
         if prev_errors and state.get("workflow"):
@@ -104,18 +117,17 @@ def build_generation_graph(llm: LLMProvider):
             f"Generate a valid FlowPilot Workflow JSON (schemaVersion '1.0') for:\n"
             f"Intent: {state['intent']}\nPlan: {state.get('plan', [])}\n"
             f"Connected integrations: {state.get('connected_integrations', [])}\n"
-            f"Only use valid FlowPilot node types (trigger.manual, trigger.schedule, trigger.webhook, trigger.email_event, "
-            f"ai.summarize, ai.generate_text, ai.classify, logic.if_else, data.transform, http.request, "
-            f"gmail.list_messages, gmail.send_email, github.list_repositories, github.list_issues, github.create_issue, "
-            f"sheets.read_values, sheets.append_rows, drive.list_files, drive.upload_file, "
-            f"calendar.list_events, calendar.create_event, slack.send_message, discord.send_message, "
-            f"notion.search_pages, notion.create_page, notion.query_database).\n"
-            f"Always prefer official integration nodes (e.g. github.list_repositories, drive.upload_file) over http.request.\n"
+            f"Available integration providers: {provider_notes}\n"
+            f"ONLY use registered node types from this authoritative catalog: {', '.join(valid_node_types)}.\n"
+            f"Always prefer official integration nodes (e.g. tally.list_submissions, hubspot.search_objects, telegram.send_message, github.list_repositories, drive.upload_file) over http.request.\n"
             f"Node config rules:\n"
             f"- For logic.if_else: config.condition MUST be a JSON Logic object (e.g. {{\"==\": [{{\"var\": \"input.from\"}}, \"user@example.com\"]}}) and outgoing edge sourcePort MUST be \"true\" or \"false\".\n"
             f"- For gmail.send_email: config MUST include \"to\", \"subject\", and \"body\" strings.\n"
+            f"- For listing spam or trash in gmail.list_messages: set config.query to \"in:spam\" (or \"in:trash\"), config.includeSpamTrash to true, and NEVER combine query \"in:inbox\" with labelIds [\"SPAM\"].\n"
+            f"- For deleting or trashing Gmail emails: ALWAYS use \"gmail.delete_messages\" with config.messageIdsPath set to \"nodes.<listNodeId>.output.messages\" (or config.query \"in:spam\") — NEVER use http.request for Gmail.\n"
             f"- For data.transform: config MUST include a \"mapping\" object (e.g. {{\"result\": \"{{{{nodes.prev.output}}}}\"}}).\n"
             f"- Every node MUST be reachable from trigger.nodeId via edges.\n"
+            f"- For trigger.schedule: config.cron MUST be a standard 5-field Unix cron expression (\"minute hour day-of-month month day-of-week\", e.g. \"0 10 24 * *\" or \"5 15 24 12 *\"), NEVER 6 or 7 fields and NEVER include a year field; config.timezone MUST be an IANA timezone such as \"Asia/Kolkata\".\n"
             f"- For trigger.email_event: config.query can be a Gmail search string (e.g. \"from:user@example.com\").\n"
             f"- Standard nodes use sourcePort \"output\" and targetPort \"input\"."
             f"{repair_hint}",

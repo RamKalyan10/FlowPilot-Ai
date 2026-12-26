@@ -1,8 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LandingPage } from '../pages/LandingPage';
 import { AuthPage } from '../pages/AuthPage';
+import { WorkflowEditorPage } from '../pages/WorkflowEditorPage';
+import { useAppStore } from '../stores/useAppStore';
 
 describe('FlowPilot Frontend', () => {
   it('renders LandingPage with core value proposition', () => {
@@ -24,5 +27,35 @@ describe('FlowPilot Frontend', () => {
     expect(screen.getByText(/Sign in to FlowPilot AI/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sign In/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument();
+  });
+
+  it('renders redesigned WorkflowEditorPage with Node Library, Canvas, and Properties/Logs inspector', () => {
+    useAppStore.setState({ activeWorkspaceId: 'ws-test-1' });
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/editor/new']}>
+          <Routes>
+            <Route path="/editor/:workflowId" element={<WorkflowEditorPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByText('Untitled Workflow')).toBeInTheDocument();
+    expect(screen.getByText('Node Library')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Run Live/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save Version/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Properties/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Logs/i })).toBeInTheDocument();
+    expect(screen.getByText(/Use a Manual Trigger to test and build your workflow step-by-step/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Logs/i }));
+    expect(screen.getByText(/Activity Logs/i)).toBeInTheDocument();
   });
 });

@@ -1,0 +1,1 @@
+# FlowPilot Copilot LangGraph package

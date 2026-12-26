@@ -1,6 +1,7 @@
 FROM python:3.12-slim
 WORKDIR /app
 COPY packages/contracts/schemas ./packages/contracts/schemas
+COPY packages/contracts/integrations ./packages/contracts/integrations
 COPY services/ai ./services/ai
 WORKDIR /app/services/ai
 RUN pip install --no-cache-dir .

@@ -1,0 +1,3087 @@
+{
+  "generatedAt": "2026-12-25T03:29:40.320Z",
+  "providers": [
+    {
+      "provider": "google",
+      "name": "Google Workspace (Gmail, Sheets, Calendar, Drive)",
+      "category": "Communication",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "trigger.email_event",
+        "gmail.list_messages",
+        "gmail.delete_messages",
+        "gmail.read_message",
+        "gmail.send_email",
+        "gmail.create_draft",
+        "sheets.read_values",
+        "sheets.append_rows",
+        "sheets.update_cells",
+        "calendar.list_events",
+        "calendar.create_event",
+        "drive.list_files",
+        "drive.upload_file"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.email_event",
+          "mode": "polling",
+          "event": "gmail.new_message",
+          "description": "New Gmail email matching filter"
+        }
+      ],
+      "restrictions": [
+        "Sensitive/restricted scopes require Google verification for public multi-tenant apps."
+      ]
+    },
+    {
+      "provider": "github",
+      "name": "GitHub",
+      "category": "Developer Tools",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "github.list_repositories",
+        "github.list_issues",
+        "github.create_issue",
+        "github.update_issue",
+        "github.list_pull_requests",
+        "github.create_comment"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "webhook",
+          "event": "github.issue_or_pr",
+          "description": "GitHub repository webhook events (issues, PRs, push)"
+        }
+      ],
+      "restrictions": [
+        "Private organization repos may require org admin OAuth approval."
+      ]
+    },
+    {
+      "provider": "slack",
+      "name": "Slack",
+      "category": "Communication",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "slack.send_message",
+        "slack.list_channels"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "webhook",
+          "event": "slack.event",
+          "description": "Slack Events API webhook"
+        }
+      ],
+      "restrictions": [
+        "Slack Free limits workspace to 10 installed apps."
+      ]
+    },
+    {
+      "provider": "notion",
+      "name": "Notion",
+      "category": "Storage",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "notion.search_pages",
+        "notion.create_page",
+        "notion.query_database"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Target pages/databases must be explicitly shared with the Notion integration."
+      ]
+    },
+    {
+      "provider": "discord",
+      "name": "Discord",
+      "category": "Communication",
+      "authType": "bot_token",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "discord.send_message"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Bot must be invited to the target server with Send Messages permission."
+      ]
+    },
+    {
+      "provider": "webhooks",
+      "name": "Webhooks",
+      "category": "Developer Tools",
+      "authType": "hmac_secret",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [],
+      "triggers": [
+        {
+          "type": "trigger.webhook",
+          "mode": "webhook",
+          "event": "webhook.incoming",
+          "description": "Signed incoming HTTP POST webhook"
+        }
+      ],
+      "restrictions": [
+        "HMAC-SHA256 signature verification recommended for all production webhooks."
+      ]
+    },
+    {
+      "provider": "telegram",
+      "name": "Telegram",
+      "category": "Communication",
+      "authType": "bot_token",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "telegram.send_message",
+        "telegram.send_media",
+        "telegram.get_updates"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "webhook",
+          "event": "telegram.message",
+          "description": "Incoming Telegram message or callback query via setWebhook"
+        }
+      ],
+      "restrictions": [
+        "Bots cannot initiate conversations with users until the user messages the bot first."
+      ]
+    },
+    {
+      "provider": "microsoft_outlook",
+      "name": "Microsoft Outlook",
+      "category": "Communication",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "microsoft_outlook.list_emails",
+        "microsoft_outlook.get_email",
+        "microsoft_outlook.send_email",
+        "microsoft_outlook.create_draft",
+        "microsoft_outlook.list_calendar_events",
+        "microsoft_outlook.create_calendar_event"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.email_event",
+          "mode": "polling",
+          "event": "outlook.new_message",
+          "description": "Polls Microsoft Graph /me/messages for new emails"
+        }
+      ],
+      "restrictions": [
+        "Use /common tenant endpoint for personal Microsoft accounts.",
+        "Shared mailbox delegation and organization eDiscovery require Microsoft 365 Business/Enterprise accounts."
+      ]
+    },
+    {
+      "provider": "zoom",
+      "name": "Zoom",
+      "category": "Communication",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "zoom.get_current_user",
+        "zoom.list_meetings",
+        "zoom.get_meeting",
+        "zoom.create_meeting"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "zoom.meeting_scheduled",
+          "description": "Polls upcoming scheduled Zoom meetings"
+        }
+      ],
+      "restrictions": [
+        "Cloud recordings, webinar endpoints, and AI Companion transcripts require paid Zoom licenses.",
+        "Zoom App Marketplace publishing is required to distribute OAuth externally beyond account-owned test users."
+      ]
+    },
+    {
+      "provider": "todoist",
+      "name": "Todoist",
+      "category": "Project Management",
+      "authType": "api_key",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "todoist.list_projects",
+        "todoist.list_tasks",
+        "todoist.create_task",
+        "todoist.update_task",
+        "todoist.complete_task",
+        "todoist.reopen_task",
+        "todoist.delete_task"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "todoist.new_task",
+          "description": "Polls active tasks for newly added Todoist items"
+        }
+      ],
+      "restrictions": [
+        "Reminders and calendar duration layouts require paid Pro plan."
+      ]
+    },
+    {
+      "provider": "asana",
+      "name": "Asana",
+      "category": "Project Management",
+      "authType": "pat",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "asana.list_workspaces",
+        "asana.list_projects",
+        "asana.list_tasks",
+        "asana.create_task",
+        "asana.update_task"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "asana.task_updated",
+          "description": "Polls modified tasks in an Asana project"
+        }
+      ],
+      "restrictions": [
+        "Custom fields, Portfolios, and Goals endpoints require paid Asana plans."
+      ]
+    },
+    {
+      "provider": "gitlab",
+      "name": "GitLab",
+      "category": "Developer Tools",
+      "authType": "pat",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "gitlab.list_projects",
+        "gitlab.list_issues",
+        "gitlab.create_issue",
+        "gitlab.update_issue",
+        "gitlab.list_merge_requests",
+        "gitlab.get_pipeline_status",
+        "gitlab.trigger_pipeline"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "webhook",
+          "event": "gitlab.webhook",
+          "description": "GitLab project webhook (verified with X-Gitlab-Token)"
+        }
+      ],
+      "restrictions": [
+        "Group-level SAML/epics require Premium or Ultimate."
+      ]
+    },
+    {
+      "provider": "bitbucket",
+      "name": "Bitbucket Cloud",
+      "category": "Developer Tools",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "bitbucket.list_repositories",
+        "bitbucket.list_pull_requests",
+        "bitbucket.create_issue",
+        "bitbucket.list_pipelines",
+        "bitbucket.trigger_pipeline"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "webhook",
+          "event": "bitbucket.repo_event",
+          "description": "Bitbucket repository push/PR webhook"
+        }
+      ],
+      "restrictions": [
+        "Issue tracker must be explicitly enabled per repository for issue operations."
+      ]
+    },
+    {
+      "provider": "azure_devops",
+      "name": "Azure DevOps",
+      "category": "Developer Tools",
+      "authType": "pat",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "azure_devops.list_projects",
+        "azure_devops.create_work_item",
+        "azure_devops.update_work_item",
+        "azure_devops.list_repositories",
+        "azure_devops.list_builds",
+        "azure_devops.trigger_pipeline"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "azure_devops.build_completed",
+          "description": "Polls recent pipeline/build status changes"
+        }
+      ],
+      "restrictions": [
+        "Private project parallel jobs require a free concurrency grant request or paid agent."
+      ]
+    },
+    {
+      "provider": "jenkins",
+      "name": "Jenkins",
+      "category": "Developer Tools",
+      "authType": "basic_token",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "jenkins.list_jobs",
+        "jenkins.get_build_status",
+        "jenkins.get_build_log",
+        "jenkins.trigger_build"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "jenkins.build_finished",
+          "description": "Polls Jenkins job lastBuild for newly completed builds"
+        }
+      ],
+      "restrictions": [
+        "Self-hosted infrastructure costs apply.",
+        "Jenkins URL must be publicly routable HTTPS (private LAN/loopback URLs are blocked by SSRF guard)."
+      ]
+    },
+    {
+      "provider": "vercel",
+      "name": "Vercel",
+      "category": "Developer Tools",
+      "authType": "api_key",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "vercel.list_projects",
+        "vercel.list_deployments",
+        "vercel.get_deployment",
+        "vercel.trigger_deployment"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "webhook",
+          "event": "vercel.deployment",
+          "description": "Vercel deployment webhook (verified with x-vercel-signature)"
+        }
+      ],
+      "restrictions": [
+        "IMPORTANT: Vercel Hobby plan is strictly for personal, non-commercial use only.",
+        "Team projects, password protection, and commercial workloads require Vercel Pro/Enterprise."
+      ]
+    },
+    {
+      "provider": "netlify",
+      "name": "Netlify",
+      "category": "Developer Tools",
+      "authType": "pat",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "netlify.list_sites",
+        "netlify.list_deploys",
+        "netlify.trigger_deploy"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "webhook",
+          "event": "netlify.deploy",
+          "description": "Netlify outgoing deploy notification webhook"
+        }
+      ],
+      "restrictions": [
+        "Team audit logs and SAML SSO require Enterprise plans."
+      ]
+    },
+    {
+      "provider": "docker_hub",
+      "name": "Docker Hub",
+      "category": "Developer Tools",
+      "authType": "basic_token",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "docker_hub.list_repositories",
+        "docker_hub.list_tags"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "docker_hub.tag_pushed",
+          "description": "Polls repository tags for new image versions"
+        }
+      ],
+      "restrictions": [
+        "Commercial usage in organizations >250 employees or >$10M revenue requires paid Docker subscription."
+      ]
+    },
+    {
+      "provider": "hubspot",
+      "name": "HubSpot",
+      "category": "CRM",
+      "authType": "api_key",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "hubspot.list_objects",
+        "hubspot.search_objects",
+        "hubspot.create_contact",
+        "hubspot.update_contact",
+        "hubspot.create_company",
+        "hubspot.create_deal"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "hubspot.contact_created",
+          "description": "Polls HubSpot CRM contacts search for recently created contacts"
+        }
+      ],
+      "restrictions": [
+        "Custom behavioral events, sequences, and workflow APIs require Marketing/Sales Hub Pro or Enterprise."
+      ]
+    },
+    {
+      "provider": "zoho_crm",
+      "name": "Zoho CRM",
+      "category": "CRM",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "zoho_crm.list_records",
+        "zoho_crm.search_records",
+        "zoho_crm.create_record",
+        "zoho_crm.update_record"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "zoho_crm.new_lead",
+          "description": "Polls Zoho CRM Leads module for recently created records"
+        }
+      ],
+      "restrictions": [
+        "Zoho CRM uses region-locked OAuth & API domains (.com vs .in vs .eu).",
+        "Daily API credit limits apply; high-volume polling consumes daily credits."
+      ]
+    },
+    {
+      "provider": "freshsales",
+      "name": "Freshsales",
+      "category": "CRM",
+      "authType": "api_key",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "freshsales.search_records",
+        "freshsales.create_record",
+        "freshsales.update_record"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Lead scoring, custom modules, and high API quotas require Growth/Pro/Enterprise plans."
+      ]
+    },
+    {
+      "provider": "microsoft_onedrive",
+      "name": "Microsoft OneDrive",
+      "category": "Storage",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "microsoft_onedrive.list_files",
+        "microsoft_onedrive.search_files",
+        "microsoft_onedrive.upload_file",
+        "microsoft_onedrive.download_file",
+        "microsoft_onedrive.create_folder"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "onedrive.file_changed",
+          "description": "Polls OneDrive /me/drive/root/delta for file changes"
+        }
+      ],
+      "restrictions": [
+        "SharePoint site drives, sensitivity labels, and tenant compliance audit logs require Business/Enterprise M365.",
+        "Simple PUT upload endpoint is limited to files <= 4 MB (larger uploads require upload sessions)."
+      ]
+    },
+    {
+      "provider": "dropbox",
+      "name": "Dropbox",
+      "category": "Storage",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "dropbox.list_folder",
+        "dropbox.search_files",
+        "dropbox.upload_file",
+        "dropbox.download_file",
+        "dropbox.create_folder",
+        "dropbox.create_shared_link"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "polling",
+          "event": "dropbox.file_changed",
+          "description": "Polls Dropbox list_folder/continue cursor for new or updated files"
+        }
+      ],
+      "restrictions": [
+        "Team namespaces require Dropbox Business accounts."
+      ]
+    },
+    {
+      "provider": "box",
+      "name": "Box",
+      "category": "Storage",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "box.list_folder",
+        "box.search_files",
+        "box.upload_file",
+        "box.download_file",
+        "box.create_folder",
+        "box.create_shared_link"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Single-user Developer / Individual tier is NOT licensed for multi-user enterprise production automation.",
+        "Box Developer Tokens expire in 60 minutes without refresh; configure OAuth 2.0 for durable tokens."
+      ]
+    },
+    {
+      "provider": "miro",
+      "name": "Miro",
+      "category": "Storage",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "miro.list_boards",
+        "miro.list_items",
+        "miro.create_sticky_note",
+        "miro.update_item"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Enterprise audit logs and SCIM APIs require Enterprise tier."
+      ]
+    },
+    {
+      "provider": "supabase",
+      "name": "Supabase",
+      "category": "Databases",
+      "authType": "api_key",
+      "isDatabase": true,
+      "isAIProvider": false,
+      "actions": [
+        "supabase.list_tables",
+        "supabase.select_rows",
+        "supabase.insert_rows",
+        "supabase.update_rows"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.database_event",
+          "mode": "webhook",
+          "event": "supabase.database_webhook",
+          "description": "Receives Supabase Database Webhook events via FlowPilot webhook endpoint"
+        }
+      ],
+      "restrictions": [
+        "Use anon key with RLS where possible; service_role bypasses RLS and requires Workspace Admin approval.",
+        "Workflow connection defaults to Read-Only until explicitly upgraded by an Admin."
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "name": "PostgreSQL",
+      "category": "Databases",
+      "authType": "connection_string",
+      "isDatabase": true,
+      "isAIProvider": false,
+      "actions": [
+        "postgresql.list_tables",
+        "postgresql.execute_query",
+        "postgresql.insert_row",
+        "postgresql.update_rows",
+        "postgresql.delete_rows"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.database_event",
+          "mode": "polling",
+          "event": "postgresql.row_poll",
+          "description": "Polls a timestamp/ID cursor column for newly inserted rows"
+        }
+      ],
+      "restrictions": [
+        "SSRF guard blocks loopback, private RFC1918, and cloud metadata endpoints (169.254.169.254).",
+        "Strictly parameterized queries ($1, $2) only; DDL/admin commands (DROP, TRUNCATE, ALTER, GRANT) are blocked.",
+        "Requires Workspace Admin role to configure or enable Read & Write mode."
+      ]
+    },
+    {
+      "provider": "mysql",
+      "name": "MySQL / TiDB",
+      "category": "Databases",
+      "authType": "connection_string",
+      "isDatabase": true,
+      "isAIProvider": false,
+      "actions": [
+        "mysql.list_tables",
+        "mysql.execute_query",
+        "mysql.insert_row",
+        "mysql.update_rows",
+        "mysql.delete_rows"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.database_event",
+          "mode": "polling",
+          "event": "mysql.row_poll",
+          "description": "Polls a table cursor column for newly inserted or updated rows"
+        }
+      ],
+      "restrictions": [
+        "SSRF guard blocks localhost, private ranges, and cloud metadata endpoints.",
+        "Parameterized placeholders (?) only; DDL statements (DROP/TRUNCATE/ALTER/GRANT) are forbidden.",
+        "Defaults to Read-Only; Admin approval required for Read & Write."
+      ]
+    },
+    {
+      "provider": "firebase",
+      "name": "Firebase (Firestore)",
+      "category": "Databases",
+      "authType": "service_account",
+      "isDatabase": true,
+      "isAIProvider": false,
+      "actions": [
+        "firebase.query_collection",
+        "firebase.get_document",
+        "firebase.create_document",
+        "firebase.update_document",
+        "firebase.delete_document"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.database_event",
+          "mode": "polling",
+          "event": "firebase.collection_poll",
+          "description": "Polls a Firestore collection ordered by timestamp/field"
+        }
+      ],
+      "restrictions": [
+        "Outbound network functions or exceeding Spark daily limits require Blaze billing.",
+        "Service account JSON carries broad GCP privileges if over-scoped; follow least privilege."
+      ]
+    },
+    {
+      "provider": "mongodb_atlas",
+      "name": "MongoDB Atlas",
+      "category": "Databases",
+      "authType": "connection_string",
+      "isDatabase": true,
+      "isAIProvider": false,
+      "actions": [
+        "mongodb_atlas.list_collections",
+        "mongodb_atlas.find_documents",
+        "mongodb_atlas.aggregate",
+        "mongodb_atlas.insert_document",
+        "mongodb_atlas.update_document",
+        "mongodb_atlas.delete_document"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.database_event",
+          "mode": "polling",
+          "event": "mongodb.document_poll",
+          "description": "Polls a collection by _id or updatedAt cursor"
+        }
+      ],
+      "restrictions": [
+        "$out and $merge aggregation stages are blocked for workflow safety.",
+        "Read-Only is default; Write operations require Admin configuration."
+      ]
+    },
+    {
+      "provider": "redis",
+      "name": "Redis",
+      "category": "Databases",
+      "authType": "connection_string",
+      "isDatabase": true,
+      "isAIProvider": false,
+      "actions": [
+        "redis.get_key",
+        "redis.set_key",
+        "redis.delete_key",
+        "redis.key_metadata",
+        "redis.hash_operation",
+        "redis.list_operation"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Arbitrary/dangerous commands (FLUSHALL, FLUSHDB, CONFIG, EVAL, SHUTDOWN, KEYS *) are permanently blocked.",
+        "SSRF guard prohibits localhost/private network endpoints."
+      ]
+    },
+    {
+      "provider": "google_bigquery",
+      "name": "Google BigQuery",
+      "category": "Data and Analytics",
+      "authType": "service_account",
+      "isDatabase": true,
+      "isAIProvider": false,
+      "actions": [
+        "google_bigquery.list_datasets",
+        "google_bigquery.list_tables",
+        "google_bigquery.execute_query"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "BigQuery Sandbox tables expire after 60 days and disallow DML writes without billing.",
+        "Workflow enforces maximumBytesBilled safety guard and parameterized queries only."
+      ]
+    },
+    {
+      "provider": "tally",
+      "name": "Tally",
+      "category": "Forms",
+      "authType": "api_key",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "tally.list_forms",
+        "tally.list_submissions",
+        "tally.get_submission"
+      ],
+      "triggers": [
+        {
+          "type": "trigger.app_event",
+          "mode": "webhook",
+          "event": "tally.form_response",
+          "description": "Receives FORM_RESPONSE webhooks from Tally Forms"
+        }
+      ],
+      "restrictions": [
+        "Workspaces, custom domains, and removing Tally branding require Tally Pro."
+      ]
+    },
+    {
+      "provider": "zoho_books",
+      "name": "Zoho Books",
+      "category": "Finance",
+      "authType": "oauth2",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "zoho_books.list_organizations",
+        "zoho_books.list_contacts",
+        "zoho_books.list_invoices",
+        "zoho_books.get_invoice",
+        "zoho_books.list_expenses",
+        "zoho_books.create_invoice",
+        "zoho_books.update_invoice"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Eligibility for Zoho Books Free plan depends on country/region and annual revenue caps.",
+        "Creating or updating invoices does not auto-retry on uncertain network failure to avoid duplicate invoices."
+      ]
+    },
+    {
+      "provider": "google_gemini",
+      "name": "Google Gemini",
+      "category": "AI Providers",
+      "authType": "api_key",
+      "isDatabase": false,
+      "isAIProvider": true,
+      "actions": [
+        "google_gemini.list_models",
+        "google_gemini.generate_text",
+        "google_gemini.generate_structured"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Prompts submitted on the Gemini API Free Tier may be used by Google to improve products; use Paid tier for zero-retention privacy.",
+        "Model availability varies by region and deprecation schedule; validated dynamically against models endpoint."
+      ]
+    },
+    {
+      "provider": "groq",
+      "name": "Groq",
+      "category": "AI Providers",
+      "authType": "api_key",
+      "isDatabase": false,
+      "isAIProvider": true,
+      "actions": [
+        "groq.list_models",
+        "groq.generate_text",
+        "groq.generate_structured"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Large prompts exceeding model TPM/context limits return 413/429 errors on the Free plan.",
+        "Structured JSON reliability depends on selected open-weight model."
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "type": "trigger.manual",
+      "displayName": "Manual Trigger",
+      "description": "Start workflow manually with optional input payload.",
+      "category": "trigger",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "trigger.schedule",
+      "displayName": "Schedule Trigger",
+      "description": "Run workflow on a recurring cron schedule with timezone support.",
+      "category": "trigger",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "cron",
+        "timezone"
+      ]
+    },
+    {
+      "type": "trigger.webhook",
+      "displayName": "Webhook Trigger",
+      "description": "Trigger workflow when a signed HTTP webhook is received.",
+      "category": "trigger",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "trigger.app_event",
+      "displayName": "App Event Trigger",
+      "description": "Trigger workflow on an external integration event (e.g., GitHub, Slack).",
+      "category": "trigger",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "provider",
+        "eventType"
+      ]
+    },
+    {
+      "type": "trigger.email_event",
+      "displayName": "Email Event Trigger",
+      "description": "Trigger workflow when a new email arrives in Gmail.",
+      "category": "trigger",
+      "provider": "google",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "trigger.database_event",
+      "displayName": "Database Polling Trigger",
+      "description": "Poll a configured database table/collection for new or updated rows.",
+      "category": "trigger",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "sourceType",
+        "pollIntervalSeconds"
+      ]
+    },
+    {
+      "type": "ai.generate_text",
+      "displayName": "AI Generate Text",
+      "description": "Generate text using the configured LLM provider (Default, Google Gemini, or Groq).",
+      "category": "ai",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "prompt"
+      ]
+    },
+    {
+      "type": "ai.summarize",
+      "displayName": "AI Summarize",
+      "description": "Summarize input text or structured items.",
+      "category": "ai",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "instruction"
+      ]
+    },
+    {
+      "type": "ai.classify",
+      "displayName": "AI Classify",
+      "description": "Classify input into one of the defined categories.",
+      "category": "ai",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "categories"
+      ]
+    },
+    {
+      "type": "ai.extract",
+      "displayName": "AI Extract Information",
+      "description": "Extract structured fields from unstructured text.",
+      "category": "ai",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "fields"
+      ]
+    },
+    {
+      "type": "ai.structured_output",
+      "displayName": "AI Structured Output",
+      "description": "Generate JSON conforming to a specified schema.",
+      "category": "ai",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "prompt",
+        "outputSchema"
+      ]
+    },
+    {
+      "type": "ai.transform",
+      "displayName": "AI Transform Text",
+      "description": "Rewrite, translate, or reformat text.",
+      "category": "ai",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "instruction"
+      ]
+    },
+    {
+      "type": "logic.if_else",
+      "displayName": "IF / ELSE",
+      "description": "Branch execution using a safe JSON Logic condition.",
+      "category": "logic",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "condition"
+      ]
+    },
+    {
+      "type": "logic.switch",
+      "displayName": "Switch",
+      "description": "Route execution to matching case ports.",
+      "category": "logic",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "expression",
+        "cases"
+      ]
+    },
+    {
+      "type": "logic.filter",
+      "displayName": "Filter Condition",
+      "description": "Continue only if JSON Logic condition passes.",
+      "category": "logic",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "condition"
+      ]
+    },
+    {
+      "type": "logic.loop",
+      "displayName": "Bounded Loop",
+      "description": "Iterate over an array with strict maximum iteration limits.",
+      "category": "logic",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "itemsPath",
+        "maxIterations"
+      ]
+    },
+    {
+      "type": "logic.parallel",
+      "displayName": "Parallel Execution",
+      "description": "Fan out branches with bounded concurrency and join.",
+      "category": "logic",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "data.transform",
+      "displayName": "Data Transform",
+      "description": "Map and reshape JSON fields using safe template paths.",
+      "category": "data",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "mapping"
+      ]
+    },
+    {
+      "type": "data.merge",
+      "displayName": "Merge Data",
+      "description": "Combine outputs from multiple upstream nodes.",
+      "category": "data",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "data.split",
+      "displayName": "Split Array",
+      "description": "Split a string or array into items.",
+      "category": "data",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "path"
+      ]
+    },
+    {
+      "type": "data.map",
+      "displayName": "Map Items",
+      "description": "Project each item in a list to a new shape.",
+      "category": "data",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "itemsPath",
+        "itemMapping"
+      ]
+    },
+    {
+      "type": "data.filter",
+      "displayName": "Filter Items",
+      "description": "Filter an array using a JSON Logic predicate.",
+      "category": "data",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "itemsPath",
+        "condition"
+      ]
+    },
+    {
+      "type": "data.format",
+      "displayName": "Format Text",
+      "description": "Render a text template using safe variable interpolation.",
+      "category": "data",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "template"
+      ]
+    },
+    {
+      "type": "data.set_variable",
+      "displayName": "Set Variable",
+      "description": "Assign a variable in the workflow execution context.",
+      "category": "data",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "name",
+        "value"
+      ]
+    },
+    {
+      "type": "http.request",
+      "displayName": "HTTP Request",
+      "description": "Make an outbound HTTP request with SSRF protection.",
+      "category": "http",
+      "provider": null,
+      "riskCategory": "high_impact_http",
+      "requiredFields": [
+        "method",
+        "url"
+      ]
+    },
+    {
+      "type": "control.delay",
+      "displayName": "Delay",
+      "description": "Pause workflow execution for a configured duration using BullMQ delayed jobs.",
+      "category": "control",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "delaySeconds"
+      ]
+    },
+    {
+      "type": "control.wait",
+      "displayName": "Wait for Event",
+      "description": "Pause execution until an external resume signal or timeout.",
+      "category": "control",
+      "provider": null,
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "control.approval",
+      "displayName": "Human Approval",
+      "description": "Pause workflow and request human approval before proceeding.",
+      "category": "control",
+      "provider": null,
+      "riskCategory": "write",
+      "requiredFields": [
+        "title"
+      ]
+    },
+    {
+      "type": "control.sub_workflow",
+      "displayName": "Sub-Workflow",
+      "description": "Invoke another workflow in the same workspace with depth limits.",
+      "category": "control",
+      "provider": null,
+      "riskCategory": "write",
+      "requiredFields": [
+        "workflowId"
+      ]
+    },
+    {
+      "type": "browser.navigate",
+      "displayName": "Browser: Navigate",
+      "description": "Open a URL in an isolated Playwright browser context.",
+      "category": "browser",
+      "provider": null,
+      "riskCategory": "browser_action",
+      "requiredFields": [
+        "url"
+      ]
+    },
+    {
+      "type": "browser.click",
+      "displayName": "Browser: Click",
+      "description": "Click an element matching a CSS selector.",
+      "category": "browser",
+      "provider": null,
+      "riskCategory": "browser_action",
+      "requiredFields": [
+        "selector"
+      ]
+    },
+    {
+      "type": "browser.fill",
+      "displayName": "Browser: Fill Input",
+      "description": "Fill a form field in the isolated browser context.",
+      "category": "browser",
+      "provider": null,
+      "riskCategory": "browser_action",
+      "requiredFields": [
+        "selector",
+        "value"
+      ]
+    },
+    {
+      "type": "browser.select",
+      "displayName": "Browser: Select Option",
+      "description": "Select an option from a dropdown.",
+      "category": "browser",
+      "provider": null,
+      "riskCategory": "browser_action",
+      "requiredFields": [
+        "selector",
+        "value"
+      ]
+    },
+    {
+      "type": "browser.extract_text",
+      "displayName": "Browser: Extract Text",
+      "description": "Extract text content from a selector.",
+      "category": "browser",
+      "provider": null,
+      "riskCategory": "browser_action",
+      "requiredFields": [
+        "selector"
+      ]
+    },
+    {
+      "type": "browser.screenshot",
+      "displayName": "Browser: Screenshot",
+      "description": "Capture a screenshot artifact of the current page.",
+      "category": "browser",
+      "provider": null,
+      "riskCategory": "browser_action",
+      "requiredFields": []
+    },
+    {
+      "type": "browser.wait_for_selector",
+      "displayName": "Browser: Wait for Selector",
+      "description": "Wait until a CSS selector appears on the page.",
+      "category": "browser",
+      "provider": null,
+      "riskCategory": "browser_action",
+      "requiredFields": [
+        "selector"
+      ]
+    },
+    {
+      "type": "gmail.list_messages",
+      "displayName": "Gmail: List Messages",
+      "description": "Search or list messages in Gmail.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "gmail.delete_messages",
+      "displayName": "Gmail: Delete / Trash Messages",
+      "description": "Move Gmail messages (such as spam) to Trash or permanently delete them.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "destructive",
+      "requiredFields": []
+    },
+    {
+      "type": "gmail.read_message",
+      "displayName": "Gmail: Read Message",
+      "description": "Fetch a full Gmail message by ID.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "messageId"
+      ]
+    },
+    {
+      "type": "gmail.send_email",
+      "displayName": "Gmail: Send Email",
+      "description": "Send an email via Gmail.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "external_communication",
+      "requiredFields": [
+        "to",
+        "subject",
+        "body"
+      ]
+    },
+    {
+      "type": "gmail.create_draft",
+      "displayName": "Gmail: Create Draft",
+      "description": "Create an email draft in Gmail.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "write",
+      "requiredFields": [
+        "to",
+        "subject",
+        "body"
+      ]
+    },
+    {
+      "type": "github.list_repositories",
+      "displayName": "GitHub: List Repositories",
+      "description": "List accessible repositories.",
+      "category": "integration",
+      "provider": "github",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "github.list_issues",
+      "displayName": "GitHub: List Issues",
+      "description": "List issues for a GitHub repository.",
+      "category": "integration",
+      "provider": "github",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "repository"
+      ]
+    },
+    {
+      "type": "github.create_issue",
+      "displayName": "GitHub: Create Issue",
+      "description": "Create a new issue in a repository.",
+      "category": "integration",
+      "provider": "github",
+      "riskCategory": "write",
+      "requiredFields": [
+        "repository",
+        "title"
+      ]
+    },
+    {
+      "type": "github.update_issue",
+      "displayName": "GitHub: Update Issue",
+      "description": "Update an existing GitHub issue.",
+      "category": "integration",
+      "provider": "github",
+      "riskCategory": "write",
+      "requiredFields": [
+        "repository",
+        "issueNumber"
+      ]
+    },
+    {
+      "type": "github.list_pull_requests",
+      "displayName": "GitHub: List Pull Requests",
+      "description": "List pull requests in a repository.",
+      "category": "integration",
+      "provider": "github",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "repository"
+      ]
+    },
+    {
+      "type": "github.create_comment",
+      "displayName": "GitHub: Create Comment",
+      "description": "Add a comment to a GitHub issue or pull request.",
+      "category": "integration",
+      "provider": "github",
+      "riskCategory": "external_communication",
+      "requiredFields": [
+        "repository",
+        "issueNumber",
+        "body"
+      ]
+    },
+    {
+      "type": "sheets.read_values",
+      "displayName": "Google Sheets: Read Values",
+      "description": "Read cell values from a spreadsheet range.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "spreadsheetId",
+        "range"
+      ]
+    },
+    {
+      "type": "sheets.append_rows",
+      "displayName": "Google Sheets: Append Rows",
+      "description": "Append rows to a Google Sheet.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "write",
+      "requiredFields": [
+        "spreadsheetId",
+        "range",
+        "values"
+      ]
+    },
+    {
+      "type": "sheets.update_cells",
+      "displayName": "Google Sheets: Update Cells",
+      "description": "Update cell values in a Google Sheet.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "write",
+      "requiredFields": [
+        "spreadsheetId",
+        "range",
+        "values"
+      ]
+    },
+    {
+      "type": "calendar.list_events",
+      "displayName": "Google Calendar: List Events",
+      "description": "List upcoming events from Google Calendar.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "calendar.create_event",
+      "displayName": "Google Calendar: Create Event",
+      "description": "Create a calendar event.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "write",
+      "requiredFields": [
+        "summary",
+        "startTime",
+        "endTime"
+      ]
+    },
+    {
+      "type": "drive.list_files",
+      "displayName": "Google Drive: List Files",
+      "description": "List or search files in Google Drive.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "drive.upload_file",
+      "displayName": "Google Drive: Upload File",
+      "description": "Upload text or file content to Google Drive.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "write",
+      "requiredFields": [
+        "name",
+        "content"
+      ]
+    },
+    {
+      "type": "notion.search_pages",
+      "displayName": "Notion: Search Pages",
+      "description": "Search pages and databases in Notion.",
+      "category": "integration",
+      "provider": "notion",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "notion.create_page",
+      "displayName": "Notion: Create Page",
+      "description": "Create a page in a Notion database or parent page.",
+      "category": "integration",
+      "provider": "notion",
+      "riskCategory": "write",
+      "requiredFields": [
+        "parentId",
+        "title"
+      ]
+    },
+    {
+      "type": "notion.query_database",
+      "displayName": "Notion: Query Database",
+      "description": "Query rows from a Notion database.",
+      "category": "integration",
+      "provider": "notion",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "databaseId"
+      ]
+    },
+    {
+      "type": "slack.send_message",
+      "displayName": "Slack: Send Message",
+      "description": "Post a message to a Slack channel.",
+      "category": "integration",
+      "provider": "slack",
+      "riskCategory": "external_communication",
+      "requiredFields": [
+        "channel",
+        "text"
+      ]
+    },
+    {
+      "type": "slack.list_channels",
+      "displayName": "Slack: List Channels",
+      "description": "List authorized Slack channels.",
+      "category": "integration",
+      "provider": "slack",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "discord.send_message",
+      "displayName": "Discord: Send Message",
+      "description": "Send a message to a Discord channel.",
+      "category": "integration",
+      "provider": "discord",
+      "riskCategory": "external_communication",
+      "requiredFields": [
+        "channelId",
+        "content"
+      ]
+    },
+    {
+      "type": "telegram.send_message",
+      "displayName": "Telegram: Send Message",
+      "description": "Send a text message to a Telegram chat or channel via Bot API.",
+      "category": "integration",
+      "provider": "telegram",
+      "riskCategory": "external_communication",
+      "requiredFields": [
+        "chatId",
+        "text"
+      ]
+    },
+    {
+      "type": "telegram.send_media",
+      "displayName": "Telegram: Send Media",
+      "description": "Send a photo or document URL to a Telegram chat.",
+      "category": "integration",
+      "provider": "telegram",
+      "riskCategory": "external_communication",
+      "requiredFields": [
+        "chatId",
+        "mediaUrl"
+      ]
+    },
+    {
+      "type": "telegram.get_updates",
+      "displayName": "Telegram: Get Bot Updates",
+      "description": "Fetch recent updates/messages received by your Telegram bot.",
+      "category": "integration",
+      "provider": "telegram",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "microsoft_outlook.list_emails",
+      "displayName": "Outlook: List Emails",
+      "description": "List or search messages in Microsoft Outlook via Graph API.",
+      "category": "integration",
+      "provider": "microsoft_outlook",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "microsoft_outlook.get_email",
+      "displayName": "Outlook: Get Email",
+      "description": "Retrieve a specific Outlook email and optional attachments metadata.",
+      "category": "integration",
+      "provider": "microsoft_outlook",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "messageId"
+      ]
+    },
+    {
+      "type": "microsoft_outlook.send_email",
+      "displayName": "Outlook: Send Email",
+      "description": "Send an email via connected Microsoft Outlook account.",
+      "category": "integration",
+      "provider": "microsoft_outlook",
+      "riskCategory": "external_communication",
+      "requiredFields": [
+        "to",
+        "subject",
+        "body"
+      ]
+    },
+    {
+      "type": "microsoft_outlook.create_draft",
+      "displayName": "Outlook: Create Draft",
+      "description": "Create an Outlook email draft without sending.",
+      "category": "integration",
+      "provider": "microsoft_outlook",
+      "riskCategory": "write",
+      "requiredFields": [
+        "to",
+        "subject",
+        "body"
+      ]
+    },
+    {
+      "type": "microsoft_outlook.list_calendar_events",
+      "displayName": "Outlook: List Calendar Events",
+      "description": "Retrieve upcoming events from your Microsoft Outlook calendar.",
+      "category": "integration",
+      "provider": "microsoft_outlook",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "microsoft_outlook.create_calendar_event",
+      "displayName": "Outlook: Create Calendar Event",
+      "description": "Create an event on Microsoft Outlook Calendar.",
+      "category": "integration",
+      "provider": "microsoft_outlook",
+      "riskCategory": "write",
+      "requiredFields": [
+        "subject",
+        "startDateTime",
+        "endDateTime"
+      ]
+    },
+    {
+      "type": "zoom.get_current_user",
+      "displayName": "Zoom: Get Account Profile",
+      "description": "Retrieve authenticated Zoom user profile and account license type.",
+      "category": "integration",
+      "provider": "zoom",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "zoom.list_meetings",
+      "displayName": "Zoom: List Meetings",
+      "description": "List Zoom meetings within your connected account entitlements.",
+      "category": "integration",
+      "provider": "zoom",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "zoom.get_meeting",
+      "displayName": "Zoom: Get Meeting Details",
+      "description": "Retrieve metadata and join URL for a specific Zoom meeting ID.",
+      "category": "integration",
+      "provider": "zoom",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "meetingId"
+      ]
+    },
+    {
+      "type": "zoom.create_meeting",
+      "displayName": "Zoom: Create Scheduled Meeting",
+      "description": "Create a standard scheduled Zoom meeting (40-min cap on Free Basic accounts).",
+      "category": "integration",
+      "provider": "zoom",
+      "riskCategory": "write",
+      "requiredFields": [
+        "topic"
+      ]
+    },
+    {
+      "type": "todoist.list_projects",
+      "displayName": "Todoist: List Projects",
+      "description": "List Todoist projects for the connected user.",
+      "category": "integration",
+      "provider": "todoist",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "todoist.list_tasks",
+      "displayName": "Todoist: List Tasks",
+      "description": "Retrieve active Todoist tasks optionally filtered by project.",
+      "category": "integration",
+      "provider": "todoist",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "todoist.create_task",
+      "displayName": "Todoist: Create Task",
+      "description": "Create a new task in Todoist.",
+      "category": "integration",
+      "provider": "todoist",
+      "riskCategory": "write",
+      "requiredFields": [
+        "content"
+      ]
+    },
+    {
+      "type": "todoist.update_task",
+      "displayName": "Todoist: Update Task",
+      "description": "Update content, due date, or priority of an existing Todoist task.",
+      "category": "integration",
+      "provider": "todoist",
+      "riskCategory": "write",
+      "requiredFields": [
+        "taskId"
+      ]
+    },
+    {
+      "type": "todoist.complete_task",
+      "displayName": "Todoist: Complete Task",
+      "description": "Mark a Todoist task as completed.",
+      "category": "integration",
+      "provider": "todoist",
+      "riskCategory": "write",
+      "requiredFields": [
+        "taskId"
+      ]
+    },
+    {
+      "type": "todoist.reopen_task",
+      "displayName": "Todoist: Reopen Task",
+      "description": "Reopen a previously completed Todoist task.",
+      "category": "integration",
+      "provider": "todoist",
+      "riskCategory": "write",
+      "requiredFields": [
+        "taskId"
+      ]
+    },
+    {
+      "type": "todoist.delete_task",
+      "displayName": "Todoist: Delete Task",
+      "description": "Delete a Todoist task permanently.",
+      "category": "integration",
+      "provider": "todoist",
+      "riskCategory": "write",
+      "requiredFields": [
+        "taskId"
+      ]
+    },
+    {
+      "type": "asana.list_workspaces",
+      "displayName": "Asana: List Workspaces",
+      "description": "List accessible Asana workspaces.",
+      "category": "integration",
+      "provider": "asana",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "asana.list_projects",
+      "displayName": "Asana: List Projects",
+      "description": "List projects in an Asana workspace.",
+      "category": "integration",
+      "provider": "asana",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "workspaceGid"
+      ]
+    },
+    {
+      "type": "asana.list_tasks",
+      "displayName": "Asana: List Tasks",
+      "description": "Retrieve tasks inside an Asana project.",
+      "category": "integration",
+      "provider": "asana",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "projectGid"
+      ]
+    },
+    {
+      "type": "asana.create_task",
+      "displayName": "Asana: Create Task",
+      "description": "Create and optionally assign a new task in Asana.",
+      "category": "integration",
+      "provider": "asana",
+      "riskCategory": "write",
+      "requiredFields": [
+        "name"
+      ]
+    },
+    {
+      "type": "asana.update_task",
+      "displayName": "Asana: Update Task",
+      "description": "Update fields, assignee, or completion state of an Asana task.",
+      "category": "integration",
+      "provider": "asana",
+      "riskCategory": "write",
+      "requiredFields": [
+        "taskGid"
+      ]
+    },
+    {
+      "type": "gitlab.list_projects",
+      "displayName": "GitLab: List Projects",
+      "description": "List GitLab projects accessible to the connected account.",
+      "category": "integration",
+      "provider": "gitlab",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "gitlab.list_issues",
+      "displayName": "GitLab: List Issues",
+      "description": "List issues for a GitLab project.",
+      "category": "integration",
+      "provider": "gitlab",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "projectId"
+      ]
+    },
+    {
+      "type": "gitlab.create_issue",
+      "displayName": "GitLab: Create Issue",
+      "description": "Create an issue inside a GitLab project.",
+      "category": "integration",
+      "provider": "gitlab",
+      "riskCategory": "write",
+      "requiredFields": [
+        "projectId",
+        "title"
+      ]
+    },
+    {
+      "type": "gitlab.update_issue",
+      "displayName": "GitLab: Update / Close Issue",
+      "description": "Update or close a GitLab project issue.",
+      "category": "integration",
+      "provider": "gitlab",
+      "riskCategory": "write",
+      "requiredFields": [
+        "projectId",
+        "issueIid"
+      ]
+    },
+    {
+      "type": "gitlab.list_merge_requests",
+      "displayName": "GitLab: List Merge Requests",
+      "description": "Retrieve merge requests for a GitLab project.",
+      "category": "integration",
+      "provider": "gitlab",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "projectId"
+      ]
+    },
+    {
+      "type": "gitlab.get_pipeline_status",
+      "displayName": "GitLab: Get Pipeline Status",
+      "description": "Retrieve recent pipelines or a specific pipeline status in GitLab.",
+      "category": "integration",
+      "provider": "gitlab",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "projectId"
+      ]
+    },
+    {
+      "type": "gitlab.trigger_pipeline",
+      "displayName": "GitLab: Trigger Pipeline",
+      "description": "Start a CI/CD pipeline on a branch or tag in GitLab.",
+      "category": "integration",
+      "provider": "gitlab",
+      "riskCategory": "write",
+      "requiredFields": [
+        "projectId",
+        "ref"
+      ]
+    },
+    {
+      "type": "bitbucket.list_repositories",
+      "displayName": "Bitbucket: List Repositories",
+      "description": "List Bitbucket Cloud repositories in a workspace.",
+      "category": "integration",
+      "provider": "bitbucket",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "workspace"
+      ]
+    },
+    {
+      "type": "bitbucket.list_pull_requests",
+      "displayName": "Bitbucket: List Pull Requests",
+      "description": "Retrieve pull requests for a Bitbucket repository.",
+      "category": "integration",
+      "provider": "bitbucket",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "workspace",
+        "repoSlug"
+      ]
+    },
+    {
+      "type": "bitbucket.create_issue",
+      "displayName": "Bitbucket: Create Issue",
+      "description": "Create an issue on a Bitbucket repository (issue tracker must be enabled).",
+      "category": "integration",
+      "provider": "bitbucket",
+      "riskCategory": "write",
+      "requiredFields": [
+        "workspace",
+        "repoSlug",
+        "title"
+      ]
+    },
+    {
+      "type": "bitbucket.list_pipelines",
+      "displayName": "Bitbucket: List Pipelines",
+      "description": "Retrieve Bitbucket Pipelines run status.",
+      "category": "integration",
+      "provider": "bitbucket",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "workspace",
+        "repoSlug"
+      ]
+    },
+    {
+      "type": "bitbucket.trigger_pipeline",
+      "displayName": "Bitbucket: Trigger Pipeline",
+      "description": "Trigger a Bitbucket Pipeline on a branch.",
+      "category": "integration",
+      "provider": "bitbucket",
+      "riskCategory": "write",
+      "requiredFields": [
+        "workspace",
+        "repoSlug",
+        "branch"
+      ]
+    },
+    {
+      "type": "azure_devops.list_projects",
+      "displayName": "Azure DevOps: List Projects",
+      "description": "List projects in your Azure DevOps organization.",
+      "category": "integration",
+      "provider": "azure_devops",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "azure_devops.create_work_item",
+      "displayName": "Azure DevOps: Create Work Item",
+      "description": "Create an Issue, Task, or Bug in Azure Boards.",
+      "category": "integration",
+      "provider": "azure_devops",
+      "riskCategory": "write",
+      "requiredFields": [
+        "project",
+        "title"
+      ]
+    },
+    {
+      "type": "azure_devops.update_work_item",
+      "displayName": "Azure DevOps: Update Work Item",
+      "description": "Update title, state, or description of an Azure DevOps work item.",
+      "category": "integration",
+      "provider": "azure_devops",
+      "riskCategory": "write",
+      "requiredFields": [
+        "project",
+        "workItemId"
+      ]
+    },
+    {
+      "type": "azure_devops.list_repositories",
+      "displayName": "Azure DevOps: List Repositories",
+      "description": "List Azure Repos Git repositories in a project.",
+      "category": "integration",
+      "provider": "azure_devops",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "project"
+      ]
+    },
+    {
+      "type": "azure_devops.list_builds",
+      "displayName": "Azure DevOps: List Builds",
+      "description": "List recent Azure Pipelines builds in a project.",
+      "category": "integration",
+      "provider": "azure_devops",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "project"
+      ]
+    },
+    {
+      "type": "azure_devops.trigger_pipeline",
+      "displayName": "Azure DevOps: Trigger Pipeline",
+      "description": "Run an Azure DevOps pipeline by pipeline ID.",
+      "category": "integration",
+      "provider": "azure_devops",
+      "riskCategory": "write",
+      "requiredFields": [
+        "project",
+        "pipelineId"
+      ]
+    },
+    {
+      "type": "jenkins.list_jobs",
+      "displayName": "Jenkins: List Jobs",
+      "description": "List jobs configured on the connected Jenkins controller.",
+      "category": "integration",
+      "provider": "jenkins",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "jenkins.get_build_status",
+      "displayName": "Jenkins: Get Build Status",
+      "description": "Retrieve build status and result for a Jenkins job.",
+      "category": "integration",
+      "provider": "jenkins",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "jobName"
+      ]
+    },
+    {
+      "type": "jenkins.get_build_log",
+      "displayName": "Jenkins: Get Build Console Log",
+      "description": "Retrieve progressive/full console output for a Jenkins build.",
+      "category": "integration",
+      "provider": "jenkins",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "jobName"
+      ]
+    },
+    {
+      "type": "jenkins.trigger_build",
+      "displayName": "Jenkins: Trigger Build",
+      "description": "Trigger a build (or parameterized build) on Jenkins.",
+      "category": "integration",
+      "provider": "jenkins",
+      "riskCategory": "write",
+      "requiredFields": [
+        "jobName"
+      ]
+    },
+    {
+      "type": "vercel.list_projects",
+      "displayName": "Vercel: List Projects",
+      "description": "List Vercel projects accessible to the connected token.",
+      "category": "integration",
+      "provider": "vercel",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "vercel.list_deployments",
+      "displayName": "Vercel: List Deployments",
+      "description": "List recent deployments in Vercel.",
+      "category": "integration",
+      "provider": "vercel",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "vercel.get_deployment",
+      "displayName": "Vercel: Get Deployment Status",
+      "description": "Get build state and URL for a Vercel deployment ID.",
+      "category": "integration",
+      "provider": "vercel",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "deploymentId"
+      ]
+    },
+    {
+      "type": "vercel.trigger_deployment",
+      "displayName": "Vercel: Trigger Redeploy",
+      "description": "Redeploy an existing Vercel deployment (subject to Hobby non-commercial limits).",
+      "category": "integration",
+      "provider": "vercel",
+      "riskCategory": "write",
+      "requiredFields": [
+        "name",
+        "deploymentId"
+      ]
+    },
+    {
+      "type": "netlify.list_sites",
+      "displayName": "Netlify: List Sites",
+      "description": "List Netlify sites in your account.",
+      "category": "integration",
+      "provider": "netlify",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "netlify.list_deploys",
+      "displayName": "Netlify: List Deploys",
+      "description": "Retrieve deployment history for a Netlify site.",
+      "category": "integration",
+      "provider": "netlify",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "siteId"
+      ]
+    },
+    {
+      "type": "netlify.trigger_deploy",
+      "displayName": "Netlify: Trigger Site Build",
+      "description": "Start a new production build on Netlify for the given Site ID.",
+      "category": "integration",
+      "provider": "netlify",
+      "riskCategory": "write",
+      "requiredFields": [
+        "siteId"
+      ]
+    },
+    {
+      "type": "docker_hub.list_repositories",
+      "displayName": "Docker Hub: List Repositories",
+      "description": "List Docker Hub repositories inside a namespace.",
+      "category": "integration",
+      "provider": "docker_hub",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "namespace"
+      ]
+    },
+    {
+      "type": "docker_hub.list_tags",
+      "displayName": "Docker Hub: List Image Tags",
+      "description": "List container image tags and digests for a Docker Hub repository.",
+      "category": "integration",
+      "provider": "docker_hub",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "namespace",
+        "repository"
+      ]
+    },
+    {
+      "type": "hubspot.list_objects",
+      "displayName": "HubSpot: List CRM Records",
+      "description": "List contacts, companies, or deals from HubSpot CRM.",
+      "category": "integration",
+      "provider": "hubspot",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "objectType"
+      ]
+    },
+    {
+      "type": "hubspot.search_objects",
+      "displayName": "HubSpot: Search CRM Records",
+      "description": "Search HubSpot contacts, companies, or deals by email or keyword.",
+      "category": "integration",
+      "provider": "hubspot",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "objectType",
+        "query"
+      ]
+    },
+    {
+      "type": "hubspot.create_contact",
+      "displayName": "HubSpot: Create Contact",
+      "description": "Create a contact in HubSpot CRM.",
+      "category": "integration",
+      "provider": "hubspot",
+      "riskCategory": "write",
+      "requiredFields": [
+        "email"
+      ]
+    },
+    {
+      "type": "hubspot.update_contact",
+      "displayName": "HubSpot: Update Contact",
+      "description": "Update an existing HubSpot CRM contact by ID.",
+      "category": "integration",
+      "provider": "hubspot",
+      "riskCategory": "write",
+      "requiredFields": [
+        "contactId",
+        "properties"
+      ]
+    },
+    {
+      "type": "hubspot.create_company",
+      "displayName": "HubSpot: Create Company",
+      "description": "Create a company record in HubSpot CRM.",
+      "category": "integration",
+      "provider": "hubspot",
+      "riskCategory": "write",
+      "requiredFields": [
+        "name"
+      ]
+    },
+    {
+      "type": "hubspot.create_deal",
+      "displayName": "HubSpot: Create Deal",
+      "description": "Create a deal record in HubSpot CRM.",
+      "category": "integration",
+      "provider": "hubspot",
+      "riskCategory": "write",
+      "requiredFields": [
+        "dealname"
+      ]
+    },
+    {
+      "type": "zoho_crm.list_records",
+      "displayName": "Zoho CRM: List Records",
+      "description": "Retrieve records from a Zoho CRM module (Leads, Contacts, Accounts, Deals).",
+      "category": "integration",
+      "provider": "zoho_crm",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "moduleName"
+      ]
+    },
+    {
+      "type": "zoho_crm.search_records",
+      "displayName": "Zoho CRM: Search Records",
+      "description": "Search records inside a Zoho CRM module using criteria.",
+      "category": "integration",
+      "provider": "zoho_crm",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "moduleName",
+        "criteria"
+      ]
+    },
+    {
+      "type": "zoho_crm.create_record",
+      "displayName": "Zoho CRM: Create Record",
+      "description": "Create a new record in Zoho CRM.",
+      "category": "integration",
+      "provider": "zoho_crm",
+      "riskCategory": "write",
+      "requiredFields": [
+        "moduleName",
+        "data"
+      ]
+    },
+    {
+      "type": "zoho_crm.update_record",
+      "displayName": "Zoho CRM: Update Record",
+      "description": "Update an existing Zoho CRM record by ID.",
+      "category": "integration",
+      "provider": "zoho_crm",
+      "riskCategory": "write",
+      "requiredFields": [
+        "moduleName",
+        "recordId",
+        "data"
+      ]
+    },
+    {
+      "type": "freshsales.search_records",
+      "displayName": "Freshsales: Search CRM",
+      "description": "Search Freshsales contacts, leads, or deals.",
+      "category": "integration",
+      "provider": "freshsales",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "query"
+      ]
+    },
+    {
+      "type": "freshsales.create_record",
+      "displayName": "Freshsales: Create Record",
+      "description": "Create a contact, lead, or deal in Freshsales.",
+      "category": "integration",
+      "provider": "freshsales",
+      "riskCategory": "write",
+      "requiredFields": [
+        "entityType",
+        "payload"
+      ]
+    },
+    {
+      "type": "freshsales.update_record",
+      "displayName": "Freshsales: Update Record",
+      "description": "Update a Freshsales contact, lead, or deal.",
+      "category": "integration",
+      "provider": "freshsales",
+      "riskCategory": "write",
+      "requiredFields": [
+        "entityType",
+        "recordId",
+        "payload"
+      ]
+    },
+    {
+      "type": "microsoft_onedrive.list_files",
+      "displayName": "OneDrive: List Files",
+      "description": "List files and folders inside your OneDrive root or subfolder.",
+      "category": "integration",
+      "provider": "microsoft_onedrive",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "microsoft_onedrive.search_files",
+      "displayName": "OneDrive: Search Files",
+      "description": "Search files in Microsoft OneDrive.",
+      "category": "integration",
+      "provider": "microsoft_onedrive",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "query"
+      ]
+    },
+    {
+      "type": "microsoft_onedrive.upload_file",
+      "displayName": "OneDrive: Upload Text File",
+      "description": "Upload a file (<= 4 MB) to OneDrive.",
+      "category": "integration",
+      "provider": "microsoft_onedrive",
+      "riskCategory": "write",
+      "requiredFields": [
+        "path",
+        "content"
+      ]
+    },
+    {
+      "type": "microsoft_onedrive.download_file",
+      "displayName": "OneDrive: Download File Content",
+      "description": "Download file metadata and text content from OneDrive.",
+      "category": "integration",
+      "provider": "microsoft_onedrive",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "itemId"
+      ]
+    },
+    {
+      "type": "microsoft_onedrive.create_folder",
+      "displayName": "OneDrive: Create Folder",
+      "description": "Create a folder in Microsoft OneDrive.",
+      "category": "integration",
+      "provider": "microsoft_onedrive",
+      "riskCategory": "write",
+      "requiredFields": [
+        "folderName"
+      ]
+    },
+    {
+      "type": "dropbox.list_folder",
+      "displayName": "Dropbox: List Folder",
+      "description": "List files and folders inside a Dropbox path.",
+      "category": "integration",
+      "provider": "dropbox",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "dropbox.search_files",
+      "displayName": "Dropbox: Search Files",
+      "description": "Search files in Dropbox by keyword.",
+      "category": "integration",
+      "provider": "dropbox",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "query"
+      ]
+    },
+    {
+      "type": "dropbox.upload_file",
+      "displayName": "Dropbox: Upload File",
+      "description": "Upload content to a file path in Dropbox.",
+      "category": "integration",
+      "provider": "dropbox",
+      "riskCategory": "write",
+      "requiredFields": [
+        "path",
+        "content"
+      ]
+    },
+    {
+      "type": "dropbox.download_file",
+      "displayName": "Dropbox: Download File",
+      "description": "Download text file contents from Dropbox.",
+      "category": "integration",
+      "provider": "dropbox",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "path"
+      ]
+    },
+    {
+      "type": "dropbox.create_folder",
+      "displayName": "Dropbox: Create Folder",
+      "description": "Create a folder in Dropbox.",
+      "category": "integration",
+      "provider": "dropbox",
+      "riskCategory": "write",
+      "requiredFields": [
+        "path"
+      ]
+    },
+    {
+      "type": "dropbox.create_shared_link",
+      "displayName": "Dropbox: Create Shared Link",
+      "description": "Create or retrieve a Dropbox shared link for a file or folder.",
+      "category": "integration",
+      "provider": "dropbox",
+      "riskCategory": "write",
+      "requiredFields": [
+        "path"
+      ]
+    },
+    {
+      "type": "box.list_folder",
+      "displayName": "Box: List Folder Items",
+      "description": "List files and folders inside a Box folder ID (0 for root).",
+      "category": "integration",
+      "provider": "box",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "box.search_files",
+      "displayName": "Box: Search Files",
+      "description": "Search files and folders in Box.",
+      "category": "integration",
+      "provider": "box",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "query"
+      ]
+    },
+    {
+      "type": "box.upload_file",
+      "displayName": "Box: Upload File",
+      "description": "Upload content to a Box folder.",
+      "category": "integration",
+      "provider": "box",
+      "riskCategory": "write",
+      "requiredFields": [
+        "folderId",
+        "fileName",
+        "content"
+      ]
+    },
+    {
+      "type": "box.download_file",
+      "displayName": "Box: Download File",
+      "description": "Download text contents of a Box file ID.",
+      "category": "integration",
+      "provider": "box",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "fileId"
+      ]
+    },
+    {
+      "type": "box.create_folder",
+      "displayName": "Box: Create Folder",
+      "description": "Create a folder in Box.",
+      "category": "integration",
+      "provider": "box",
+      "riskCategory": "write",
+      "requiredFields": [
+        "name"
+      ]
+    },
+    {
+      "type": "box.create_shared_link",
+      "displayName": "Box: Create Shared Link",
+      "description": "Generate a Box shared link for a file.",
+      "category": "integration",
+      "provider": "box",
+      "riskCategory": "write",
+      "requiredFields": [
+        "fileId"
+      ]
+    },
+    {
+      "type": "miro.list_boards",
+      "displayName": "Miro: List Boards",
+      "description": "List Miro boards available to the connected user.",
+      "category": "integration",
+      "provider": "miro",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "miro.list_items",
+      "displayName": "Miro: List Board Items",
+      "description": "List items (sticky notes, cards, shapes) on a Miro board.",
+      "category": "integration",
+      "provider": "miro",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "boardId"
+      ]
+    },
+    {
+      "type": "miro.create_sticky_note",
+      "displayName": "Miro: Create Sticky Note",
+      "description": "Create a sticky note item on a Miro board.",
+      "category": "integration",
+      "provider": "miro",
+      "riskCategory": "write",
+      "requiredFields": [
+        "boardId",
+        "content"
+      ]
+    },
+    {
+      "type": "miro.update_item",
+      "displayName": "Miro: Update Sticky Note / Item",
+      "description": "Update content of a Miro sticky note or card.",
+      "category": "integration",
+      "provider": "miro",
+      "riskCategory": "write",
+      "requiredFields": [
+        "boardId",
+        "itemId",
+        "content"
+      ]
+    },
+    {
+      "type": "supabase.list_tables",
+      "displayName": "Supabase: List Schema Tables",
+      "description": "Retrieve exposed OpenAPI table definitions from Supabase PostgREST.",
+      "category": "integration",
+      "provider": "supabase",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "supabase.select_rows",
+      "displayName": "Supabase: Select Rows",
+      "description": "Query rows safely from a Supabase table via PostgREST.",
+      "category": "integration",
+      "provider": "supabase",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "table"
+      ]
+    },
+    {
+      "type": "supabase.insert_rows",
+      "displayName": "Supabase: Insert Rows",
+      "description": "Insert one or more records into a Supabase table.",
+      "category": "integration",
+      "provider": "supabase",
+      "riskCategory": "write",
+      "requiredFields": [
+        "table",
+        "rows"
+      ]
+    },
+    {
+      "type": "supabase.update_rows",
+      "displayName": "Supabase: Update Rows",
+      "description": "Update rows matching equality filters in Supabase.",
+      "category": "integration",
+      "provider": "supabase",
+      "riskCategory": "write",
+      "requiredFields": [
+        "table",
+        "values",
+        "match"
+      ]
+    },
+    {
+      "type": "postgresql.list_tables",
+      "displayName": "PostgreSQL: List Tables",
+      "description": "Inspect tables and views in a PostgreSQL schema.",
+      "category": "integration",
+      "provider": "postgresql",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "postgresql.execute_query",
+      "displayName": "PostgreSQL: Execute Parameterized Query",
+      "description": "Run parameterized SELECT/DML queries ($1, $2). DDL commands are blocked.",
+      "category": "integration",
+      "provider": "postgresql",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "sql"
+      ]
+    },
+    {
+      "type": "postgresql.insert_row",
+      "displayName": "PostgreSQL: Insert Row",
+      "description": "Insert a row safely into a PostgreSQL table using parameterized bindings.",
+      "category": "integration",
+      "provider": "postgresql",
+      "riskCategory": "write",
+      "requiredFields": [
+        "table",
+        "data"
+      ]
+    },
+    {
+      "type": "postgresql.update_rows",
+      "displayName": "PostgreSQL: Update Rows",
+      "description": "Update rows matching a safe parameterized column predicate.",
+      "category": "integration",
+      "provider": "postgresql",
+      "riskCategory": "write",
+      "requiredFields": [
+        "table",
+        "data",
+        "whereColumn",
+        "whereValue"
+      ]
+    },
+    {
+      "type": "postgresql.delete_rows",
+      "displayName": "PostgreSQL: Delete Rows",
+      "description": "Delete rows matching an explicit parameterized column filter.",
+      "category": "integration",
+      "provider": "postgresql",
+      "riskCategory": "privileged_db",
+      "requiredFields": [
+        "table",
+        "whereColumn",
+        "whereValue"
+      ]
+    },
+    {
+      "type": "mysql.list_tables",
+      "displayName": "MySQL: List Tables",
+      "description": "Retrieve table metadata from the connected MySQL database.",
+      "category": "integration",
+      "provider": "mysql",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "mysql.execute_query",
+      "displayName": "MySQL: Execute Parameterized Query",
+      "description": "Execute parameterized SQL queries (?) against MySQL with timeout and row limits.",
+      "category": "integration",
+      "provider": "mysql",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "sql"
+      ]
+    },
+    {
+      "type": "mysql.insert_row",
+      "displayName": "MySQL: Insert Row",
+      "description": "Insert a row safely into a MySQL table.",
+      "category": "integration",
+      "provider": "mysql",
+      "riskCategory": "write",
+      "requiredFields": [
+        "table",
+        "data"
+      ]
+    },
+    {
+      "type": "mysql.update_rows",
+      "displayName": "MySQL: Update Rows",
+      "description": "Update rows matching a parameterized column condition in MySQL.",
+      "category": "integration",
+      "provider": "mysql",
+      "riskCategory": "write",
+      "requiredFields": [
+        "table",
+        "data",
+        "whereColumn",
+        "whereValue"
+      ]
+    },
+    {
+      "type": "mysql.delete_rows",
+      "displayName": "MySQL: Delete Rows",
+      "description": "Delete rows matching an explicit parameterized filter in MySQL.",
+      "category": "integration",
+      "provider": "mysql",
+      "riskCategory": "privileged_db",
+      "requiredFields": [
+        "table",
+        "whereColumn",
+        "whereValue"
+      ]
+    },
+    {
+      "type": "firebase.query_collection",
+      "displayName": "Firebase: Query Firestore Collection",
+      "description": "List or filter documents from a Cloud Firestore collection.",
+      "category": "integration",
+      "provider": "firebase",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "collectionPath"
+      ]
+    },
+    {
+      "type": "firebase.get_document",
+      "displayName": "Firebase: Get Firestore Document",
+      "description": "Retrieve a single Cloud Firestore document by path.",
+      "category": "integration",
+      "provider": "firebase",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "documentPath"
+      ]
+    },
+    {
+      "type": "firebase.create_document",
+      "displayName": "Firebase: Create Firestore Document",
+      "description": "Create a new document inside a Cloud Firestore collection.",
+      "category": "integration",
+      "provider": "firebase",
+      "riskCategory": "write",
+      "requiredFields": [
+        "collectionPath",
+        "data"
+      ]
+    },
+    {
+      "type": "firebase.update_document",
+      "displayName": "Firebase: Update Firestore Document",
+      "description": "Update fields on an existing Firestore document.",
+      "category": "integration",
+      "provider": "firebase",
+      "riskCategory": "write",
+      "requiredFields": [
+        "documentPath",
+        "data"
+      ]
+    },
+    {
+      "type": "firebase.delete_document",
+      "displayName": "Firebase: Delete Firestore Document",
+      "description": "Delete a document from Cloud Firestore.",
+      "category": "integration",
+      "provider": "firebase",
+      "riskCategory": "privileged_db",
+      "requiredFields": [
+        "documentPath"
+      ]
+    },
+    {
+      "type": "mongodb_atlas.list_collections",
+      "displayName": "MongoDB: List Collections",
+      "description": "List collections in the connected MongoDB Atlas database.",
+      "category": "integration",
+      "provider": "mongodb_atlas",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "mongodb_atlas.find_documents",
+      "displayName": "MongoDB: Find Documents",
+      "description": "Query documents from a MongoDB collection with bounded result limit.",
+      "category": "integration",
+      "provider": "mongodb_atlas",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "collection"
+      ]
+    },
+    {
+      "type": "mongodb_atlas.aggregate",
+      "displayName": "MongoDB: Run Aggregation Pipeline",
+      "description": "Execute a read-only MongoDB aggregation pipeline ($out and $merge blocked).",
+      "category": "integration",
+      "provider": "mongodb_atlas",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "collection",
+        "pipeline"
+      ]
+    },
+    {
+      "type": "mongodb_atlas.insert_document",
+      "displayName": "MongoDB: Insert Document",
+      "description": "Insert a document into a MongoDB collection.",
+      "category": "integration",
+      "provider": "mongodb_atlas",
+      "riskCategory": "write",
+      "requiredFields": [
+        "collection",
+        "document"
+      ]
+    },
+    {
+      "type": "mongodb_atlas.update_document",
+      "displayName": "MongoDB: Update Documents",
+      "description": "Update documents matching a non-empty filter in MongoDB.",
+      "category": "integration",
+      "provider": "mongodb_atlas",
+      "riskCategory": "write",
+      "requiredFields": [
+        "collection",
+        "filter",
+        "update"
+      ]
+    },
+    {
+      "type": "mongodb_atlas.delete_document",
+      "displayName": "MongoDB: Delete Documents",
+      "description": "Delete documents matching a non-empty filter in MongoDB.",
+      "category": "integration",
+      "provider": "mongodb_atlas",
+      "riskCategory": "privileged_db",
+      "requiredFields": [
+        "collection",
+        "filter"
+      ]
+    },
+    {
+      "type": "redis.get_key",
+      "displayName": "Redis: Get Key",
+      "description": "Read a string value from Redis using GET.",
+      "category": "integration",
+      "provider": "redis",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "key"
+      ]
+    },
+    {
+      "type": "redis.set_key",
+      "displayName": "Redis: Set Key",
+      "description": "Write a string key with optional TTL expiration in Redis.",
+      "category": "integration",
+      "provider": "redis",
+      "riskCategory": "write",
+      "requiredFields": [
+        "key",
+        "value"
+      ]
+    },
+    {
+      "type": "redis.delete_key",
+      "displayName": "Redis: Delete Key",
+      "description": "Delete a specific key in Redis (DEL).",
+      "category": "integration",
+      "provider": "redis",
+      "riskCategory": "write",
+      "requiredFields": [
+        "key"
+      ]
+    },
+    {
+      "type": "redis.key_metadata",
+      "displayName": "Redis: Get Key Metadata",
+      "description": "Retrieve TYPE and TTL metadata for a Redis key.",
+      "category": "integration",
+      "provider": "redis",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "key"
+      ]
+    },
+    {
+      "type": "redis.hash_operation",
+      "displayName": "Redis: Hash Operation",
+      "description": "Perform safe hash commands (hget, hgetall, hset, hdel) on a Redis key.",
+      "category": "integration",
+      "provider": "redis",
+      "riskCategory": "write",
+      "requiredFields": [
+        "operation",
+        "key"
+      ]
+    },
+    {
+      "type": "redis.list_operation",
+      "displayName": "Redis: List Operation",
+      "description": "Perform safe list commands (lrange, lpush, rpush, llen) on a Redis key.",
+      "category": "integration",
+      "provider": "redis",
+      "riskCategory": "write",
+      "requiredFields": [
+        "operation",
+        "key"
+      ]
+    },
+    {
+      "type": "google_bigquery.list_datasets",
+      "displayName": "BigQuery: List Datasets",
+      "description": "List BigQuery datasets in the connected GCP project.",
+      "category": "integration",
+      "provider": "google_bigquery",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "google_bigquery.list_tables",
+      "displayName": "BigQuery: List Tables",
+      "description": "List tables inside a BigQuery dataset.",
+      "category": "integration",
+      "provider": "google_bigquery",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "datasetId"
+      ]
+    },
+    {
+      "type": "google_bigquery.execute_query",
+      "displayName": "BigQuery: Execute Parameterized SQL",
+      "description": "Run Standard SQL on BigQuery with job polling and maximumBytesBilled quota safety.",
+      "category": "integration",
+      "provider": "google_bigquery",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "sql"
+      ]
+    },
+    {
+      "type": "tally.list_forms",
+      "displayName": "Tally: List Forms",
+      "description": "Retrieve Tally forms belonging to the connected account.",
+      "category": "integration",
+      "provider": "tally",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "tally.list_submissions",
+      "displayName": "Tally: List Form Submissions",
+      "description": "Retrieve submissions for a specific Tally form.",
+      "category": "integration",
+      "provider": "tally",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "formId"
+      ]
+    },
+    {
+      "type": "tally.get_submission",
+      "displayName": "Tally: Get Submission Details",
+      "description": "Fetch detailed answers for one Tally form submission.",
+      "category": "integration",
+      "provider": "tally",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "formId",
+        "submissionId"
+      ]
+    },
+    {
+      "type": "zoho_books.list_organizations",
+      "displayName": "Zoho Books: List Organizations",
+      "description": "List Zoho Books organizations linked to your account.",
+      "category": "integration",
+      "provider": "zoho_books",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "zoho_books.list_contacts",
+      "displayName": "Zoho Books: List Customers / Vendors",
+      "description": "List customers or vendors in a Zoho Books organization.",
+      "category": "integration",
+      "provider": "zoho_books",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "zoho_books.list_invoices",
+      "displayName": "Zoho Books: List Invoices",
+      "description": "Retrieve invoices from Zoho Books.",
+      "category": "integration",
+      "provider": "zoho_books",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "zoho_books.get_invoice",
+      "displayName": "Zoho Books: Get Invoice",
+      "description": "Retrieve full invoice details from Zoho Books.",
+      "category": "integration",
+      "provider": "zoho_books",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "invoiceId"
+      ]
+    },
+    {
+      "type": "zoho_books.list_expenses",
+      "displayName": "Zoho Books: List Expenses",
+      "description": "Retrieve recorded expenses in Zoho Books.",
+      "category": "integration",
+      "provider": "zoho_books",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "zoho_books.create_invoice",
+      "displayName": "Zoho Books: Create Invoice",
+      "description": "Create an invoice in Zoho Books (no automatic duplicate retry).",
+      "category": "integration",
+      "provider": "zoho_books",
+      "riskCategory": "write",
+      "requiredFields": [
+        "customerId",
+        "lineItems"
+      ]
+    },
+    {
+      "type": "zoho_books.update_invoice",
+      "displayName": "Zoho Books: Update Invoice",
+      "description": "Update an existing Zoho Books invoice.",
+      "category": "integration",
+      "provider": "zoho_books",
+      "riskCategory": "write",
+      "requiredFields": [
+        "invoiceId",
+        "payload"
+      ]
+    },
+    {
+      "type": "google_gemini.list_models",
+      "displayName": "Google Gemini: List Available Models",
+      "description": "Retrieve active Gemini models compatible with your configured API key.",
+      "category": "integration",
+      "provider": "google_gemini",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "google_gemini.generate_text",
+      "displayName": "Google Gemini: Generate Text",
+      "description": "Generate text using a configured Google Gemini API key and model.",
+      "category": "integration",
+      "provider": "google_gemini",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "prompt"
+      ]
+    },
+    {
+      "type": "google_gemini.generate_structured",
+      "displayName": "Google Gemini: Structured JSON Output",
+      "description": "Generate validated JSON matching a schema using Google Gemini.",
+      "category": "integration",
+      "provider": "google_gemini",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "prompt",
+        "responseSchema"
+      ]
+    },
+    {
+      "type": "groq.list_models",
+      "displayName": "Groq: List Available Models",
+      "description": "Retrieve live models available on your Groq API key.",
+      "category": "integration",
+      "provider": "groq",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "groq.generate_text",
+      "displayName": "Groq: Generate Text",
+      "description": "Generate ultra-fast completions using a configured Groq API key and model.",
+      "category": "integration",
+      "provider": "groq",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "prompt"
+      ]
+    },
+    {
+      "type": "groq.generate_structured",
+      "displayName": "Groq: Structured JSON Output",
+      "description": "Generate structured JSON output via Groq JSON mode.",
+      "category": "integration",
+      "provider": "groq",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "prompt",
+        "responseSchema"
+      ]
+    }
+  ]
+}

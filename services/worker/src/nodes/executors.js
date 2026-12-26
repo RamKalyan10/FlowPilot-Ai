@@ -1,35 +1,87 @@
-import { AppError, ERROR_CODES, getNodeDefinition } from '@flowpilot/contracts';
+import { AppError, ERROR_CODES, getNodeDefinition, isNodeAllowedByPermissions } from '@flowpilot/contracts';
 import { getMongoDb, getTidbPool, decryptCredentialDoc, encryptCredentialDoc, workerConfig } from '../config.js';
 import { interpolateTemplates, evaluateCondition, resolvePath } from '../engine/expression.js';
 import { assertSafeOutboundUrl } from '../engine/ssrfGuard.js';
+import { PROVIDER_EXECUTORS } from './providers/index.js';
 
-async function refreshGoogleAccessToken(workspaceId, integrationId, creds) {
-  if (!creds?.refreshToken || !workerConfig.google.clientId || !workerConfig.google.clientSecret) {
+function getWorkerRefreshConfig(provider) {
+  const o = workerConfig.oauth || {};
+  const map = {
+    google: {
+      url: 'https://oauth2.googleapis.com/token',
+      clientId: workerConfig.google.clientId,
+      clientSecret: workerConfig.google.clientSecret,
+    },
+    microsoft_outlook: {
+      url: `https://login.microsoftonline.com/${o.microsoft?.tenantId || 'common'}/oauth2/v2.0/token`,
+      clientId: o.microsoft?.clientId,
+      clientSecret: o.microsoft?.clientSecret,
+    },
+    microsoft_onedrive: {
+      url: `https://login.microsoftonline.com/${o.microsoft?.tenantId || 'common'}/oauth2/v2.0/token`,
+      clientId: o.microsoft?.clientId,
+      clientSecret: o.microsoft?.clientSecret,
+    },
+    zoom: { url: 'https://zoom.us/oauth/token', clientId: o.zoom?.clientId, clientSecret: o.zoom?.clientSecret, basic: true },
+    zoho_crm: {
+      url: `${(o.zoho?.accountsUrl || 'https://accounts.zoho.in').replace(/\/$/, '')}/oauth/v2/token`,
+      clientId: o.zoho?.clientId,
+      clientSecret: o.zoho?.clientSecret,
+    },
+    zoho_books: {
+      url: `${(o.zoho?.accountsUrl || 'https://accounts.zoho.in').replace(/\/$/, '')}/oauth/v2/token`,
+      clientId: o.zoho?.clientId,
+      clientSecret: o.zoho?.clientSecret,
+    },
+    dropbox: { url: 'https://api.dropboxapi.com/oauth2/token', clientId: o.dropbox?.clientId, clientSecret: o.dropbox?.clientSecret },
+    box: { url: 'https://api.box.com/oauth2/token', clientId: o.box?.clientId, clientSecret: o.box?.clientSecret },
+    gitlab: {
+      url: `${(o.gitlab?.baseUrl || 'https://gitlab.com').replace(/\/$/, '')}/oauth/token`,
+      clientId: o.gitlab?.clientId,
+      clientSecret: o.gitlab?.clientSecret,
+    },
+    asana: { url: 'https://app.asana.com/-/oauth_token', clientId: o.asana?.clientId, clientSecret: o.asana?.clientSecret },
+    bitbucket: {
+      url: 'https://bitbucket.org/site/oauth2/access_token',
+      clientId: o.bitbucket?.clientId,
+      clientSecret: o.bitbucket?.clientSecret,
+      basic: true,
+    },
+  };
+  return map[provider] || null;
+}
+
+async function refreshProviderAccessToken(workspaceId, integrationId, provider, creds) {
+  const cfg = getWorkerRefreshConfig(provider);
+  if (!cfg || !creds?.refreshToken || !cfg.clientId || !cfg.clientSecret) {
     return null;
   }
-  const res = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: workerConfig.google.clientId,
-      client_secret: workerConfig.google.clientSecret,
-      refresh_token: creds.refreshToken,
-      grant_type: 'refresh_token',
-    }),
-  });
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
+  const form = new URLSearchParams({ refresh_token: creds.refreshToken, grant_type: 'refresh_token' });
+  if (cfg.basic) {
+    headers.Authorization = `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString('base64')}`;
+  } else {
+    form.set('client_id', cfg.clientId);
+    form.set('client_secret', cfg.clientSecret);
+  }
+  const res = await fetch(cfg.url, { method: 'POST', headers, body: form, signal: AbortSignal.timeout(15000) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) {
     return null;
   }
 
-  const updatedCreds = { ...creds, accessToken: data.access_token };
+  const updatedCreds = {
+    ...creds,
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token || creds.refreshToken,
+  };
   const encrypted = encryptCredentialDoc(updatedCreds);
   const db = await getMongoDb();
   await db.collection('credential_vault').updateOne(
     { integrationId, workspaceId },
     { $set: { ...encrypted, updatedAt: new Date() } }
   );
-  const expiresAt = data.expires_in ? new Date(Date.now() + data.expires_in * 1000) : null;
+  const expiresAt = data.expires_in ? new Date(Date.now() + Number(data.expires_in) * 1000) : null;
   const pool = getTidbPool();
   await pool.query(
     'UPDATE integrations SET token_expires_at = ?, last_synced_at = UTC_TIMESTAMP(3), last_error = NULL, updated_at = UTC_TIMESTAMP(3) WHERE id = ?',
@@ -38,9 +90,10 @@ async function refreshGoogleAccessToken(workspaceId, integrationId, creds) {
   return updatedCreds;
 }
 
-async function resolveIntegrationToken(workspaceId, provider, integrationId, nodeType) {
+export async function resolveIntegrationContext(workspaceId, provider, integrationId, nodeType, config = {}) {
   const pool = getTidbPool();
-  let query = 'SELECT id, connection_status, access_mode, token_expires_at FROM integrations WHERE workspace_id = ? AND connection_status = "connected"';
+  let query =
+    'SELECT id, connection_status, access_mode, allowed_permissions_json, token_expires_at FROM integrations WHERE workspace_id = ? AND connection_status = "connected"';
   const params = [workspaceId];
 
   if (integrationId) {
@@ -62,16 +115,16 @@ async function resolveIntegrationToken(workspaceId, provider, integrationId, nod
   }
 
   const integration = rows[0];
-  if (integration.access_mode === 'disabled') {
-    throw new AppError(ERROR_CODES.FORBIDDEN, `Integration "${provider}" is disabled by workspace restrictions`, 403);
-  }
   const nodeDef = nodeType ? getNodeDefinition(nodeType) : null;
-  if (integration.access_mode === 'read_only' && nodeDef && nodeDef.riskCategory !== 'read_only') {
-    throw new AppError(
-      ERROR_CODES.FORBIDDEN,
-      `Integration "${provider}" is restricted to read-only mode; "${nodeType}" is blocked`,
-      403
-    );
+  const permCheck = isNodeAllowedByPermissions({
+    nodeType,
+    nodeDef,
+    config,
+    accessMode: integration.access_mode,
+    allowedPermissions: integration.allowed_permissions_json,
+  });
+  if (!permCheck.allowed) {
+    throw new AppError(ERROR_CODES.FORBIDDEN, permCheck.reason, 403);
   }
 
   const db = await getMongoDb();
@@ -84,13 +137,18 @@ async function resolveIntegrationToken(workspaceId, provider, integrationId, nod
   }
   let creds = decryptCredentialDoc(doc);
 
-  if (provider === 'google' && creds.refreshToken) {
+  if (creds.refreshToken) {
     const exp = integration.token_expires_at ? new Date(integration.token_expires_at).getTime() : 0;
     if (!exp || exp - Date.now() < 120000) {
-      const refreshed = await refreshGoogleAccessToken(workspaceId, integration.id, creds);
+      const refreshed = await refreshProviderAccessToken(workspaceId, integration.id, provider, creds);
       if (refreshed) creds = refreshed;
     }
   }
+  return { creds, integration };
+}
+
+async function resolveIntegrationToken(workspaceId, provider, integrationId, nodeType) {
+  const { creds } = await resolveIntegrationContext(workspaceId, provider, integrationId, nodeType);
   return creds;
 }
 
@@ -190,8 +248,23 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     };
   }
 
-  // 5. AI nodes (delegated to internal AI service)
+  // 5. AI nodes (delegated to internal AI service, optionally using workspace Gemini/Groq key)
   if (node.type.startsWith('ai.')) {
+    let providerOverride;
+    let apiKeyOverride;
+    let modelOverride = config.model || undefined;
+    if (config.aiProvider === 'google_gemini' || config.aiProvider === 'groq') {
+      const { creds } = await resolveIntegrationContext(
+        workspaceId,
+        config.aiProvider,
+        config.integrationId || node.integrationId,
+        null
+      );
+      providerOverride = config.aiProvider;
+      apiKeyOverride = creds.apiKey || creds.accessToken;
+      if (!modelOverride && creds.defaultModel) modelOverride = creds.defaultModel;
+    }
+
     const res = await fetch(`${workerConfig.aiServiceUrl}/internal/v1/nodes/execute`, {
       method: 'POST',
       headers: {
@@ -204,6 +277,9 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
         input: context.lastOutput || context.input,
         workspaceId,
         runId,
+        providerOverride,
+        modelOverride,
+        apiKeyOverride,
       }),
       signal: AbortSignal.timeout(45000),
     });
@@ -235,12 +311,91 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   // 7. Integration nodes
   if (node.type === 'gmail.list_messages') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
-    const q = encodeURIComponent(config.query || 'in:inbox');
+    const params = new URLSearchParams({ maxResults: String(config.maxResults || 10) });
+    const labelIds = Array.isArray(config.labelIds) ? config.labelIds.filter(Boolean) : [];
+    const hasSpamOrTrashLabel = labelIds.includes('SPAM') || labelIds.includes('TRASH');
+    const rawQuery = config.query ? String(config.query).trim() : '';
+    // Avoid contradictory default in:inbox when labelIds targets SPAM or TRASH
+    const effectiveQuery =
+      rawQuery && !(hasSpamOrTrashLabel && rawQuery === 'in:inbox')
+        ? rawQuery
+        : hasSpamOrTrashLabel
+          ? ''
+          : 'in:inbox';
+    if (effectiveQuery) params.set('q', effectiveQuery);
+    for (const lbl of labelIds) {
+      params.append('labelIds', lbl);
+    }
+    if (
+      config.includeSpamTrash ||
+      hasSpamOrTrashLabel ||
+      /\bin:(spam|trash|anywhere)\b/i.test(effectiveQuery)
+    ) {
+      params.set('includeSpamTrash', 'true');
+    }
     const data = await callGoogleApi(
-      `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}&maxResults=${config.maxResults || 10}`,
+      `https://gmail.googleapis.com/gmail/v1/users/me/messages?${params.toString()}`,
       creds.accessToken
     );
     return { output: data, selectedPort: 'output' };
+  }
+
+  if (node.type === 'gmail.delete_messages') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
+    let ids = [];
+
+    if (Array.isArray(config.messageIds) && config.messageIds.length > 0) {
+      ids = config.messageIds.map((m) => (typeof m === 'string' ? m : m?.id)).filter(Boolean);
+    } else if (config.messageIdsPath) {
+      const resolved = resolvePath(context, config.messageIdsPath);
+      if (Array.isArray(resolved)) {
+        ids = resolved.map((m) => (typeof m === 'string' ? m : m?.id)).filter(Boolean);
+      }
+    } else if (config.query) {
+      const listParams = new URLSearchParams({
+        q: String(config.query),
+        maxResults: String(config.maxResults || 50),
+        includeSpamTrash: 'true',
+      });
+      const listed = await callGoogleApi(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages?${listParams.toString()}`,
+        creds.accessToken
+      );
+      ids = (listed.messages || []).map((m) => m.id).filter(Boolean);
+    }
+
+    if (ids.length === 0) {
+      return { output: { deletedCount: 0, messageIds: [], mode: 'noop' }, selectedPort: 'output' };
+    }
+
+    try {
+      if (config.permanent) {
+        await callGoogleApi(
+          'https://gmail.googleapis.com/gmail/v1/users/me/messages/batchDelete',
+          creds.accessToken,
+          { method: 'POST', body: JSON.stringify({ ids }) }
+        );
+        return { output: { deletedCount: ids.length, messageIds: ids, mode: 'permanent_delete' }, selectedPort: 'output' };
+      }
+
+      await callGoogleApi(
+        'https://gmail.googleapis.com/gmail/v1/users/me/messages/batchModify',
+        creds.accessToken,
+        {
+          method: 'POST',
+          body: JSON.stringify({ ids, addLabelIds: ['TRASH'], removeLabelIds: ['SPAM', 'INBOX'] }),
+        }
+      );
+      return { output: { deletedCount: ids.length, messageIds: ids, mode: 'moved_to_trash' }, selectedPort: 'output' };
+    } catch (err) {
+      const msg = String(err.message || '');
+      if (/insufficient|permission|scope/i.test(msg)) {
+        throw new Error(
+          `${msg} — Please disconnect and reconnect Google Workspace on the Integrations page to grant Gmail modify permission.`
+        );
+      }
+      throw err;
+    }
   }
 
   if (node.type === 'gmail.send_email') {
@@ -449,9 +604,14 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'discord.send_message') {
-    const token = process.env.DISCORD_BOT_TOKEN;
+    const integrationId = config.integrationId || node.integrationId;
+    let token = process.env.DISCORD_BOT_TOKEN || '';
+    if (!token || integrationId) {
+      const creds = await resolveIntegrationToken(workspaceId, 'discord', integrationId, node.type);
+      token = creds.botToken || creds.accessToken;
+    }
     if (!token) {
-      throw new AppError(ERROR_CODES.INTEGRATION_NOT_CONFIGURED, 'DISCORD_BOT_TOKEN is not configured', 400);
+      throw new AppError(ERROR_CODES.INTEGRATION_NOT_CONFIGURED, 'Discord bot token is not configured', 400);
     }
     const res = await fetch(`https://discord.com/api/v10/channels/${config.channelId}/messages`, {
       method: 'POST',
@@ -462,6 +622,20 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Discord API error');
     return { output: data, selectedPort: 'output' };
+  }
+
+  const nodeDef = getNodeDefinition(node.type);
+  const providerHandler = nodeDef?.provider ? PROVIDER_EXECUTORS[nodeDef.provider] : null;
+  if (providerHandler) {
+    const { creds, integration } = await resolveIntegrationContext(
+      workspaceId,
+      nodeDef.provider,
+      config.integrationId || node.integrationId,
+      node.type,
+      config
+    );
+    const output = await providerHandler(node.type, config, creds, integration, input);
+    return { output, selectedPort: 'output' };
   }
 
   throw new AppError(ERROR_CODES.VALIDATION_ERROR, `No executor implemented for node type "${node.type}"`, 400);

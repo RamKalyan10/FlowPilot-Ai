@@ -15,6 +15,10 @@ export async function ensureMongoCollectionsAndIndexes(db) {
     'credential_vault',
     'simulation_scenarios',
     'workflow_templates',
+    'copilot_messages',
+    'copilot_task_states',
+    'copilot_context_snapshots',
+    'copilot_action_payloads',
   ];
 
   for (const name of collections) {
@@ -59,5 +63,27 @@ export async function ensureMongoCollectionsAndIndexes(db) {
 
   await db.collection('workflow_templates').createIndexes([
     { key: { category: 1, name: 1 }, name: 'idx_templates_category' },
+  ]);
+
+  await db.collection('copilot_messages').createIndexes([
+    { key: { sessionId: 1, createdAt: 1 }, name: 'idx_copilot_msg_session' },
+    { key: { workspaceId: 1, createdAt: -1 }, name: 'idx_copilot_msg_workspace' },
+    { key: { userId: 1, createdAt: -1 }, name: 'idx_copilot_msg_user' },
+    { key: { createdAt: 1 }, expireAfterSeconds: 60 * 60 * 24 * 90, name: 'ttl_copilot_messages_90d' },
+  ]);
+
+  await db.collection('copilot_task_states').createIndexes([
+    { key: { sessionId: 1 }, unique: true, name: 'uq_copilot_task_session' },
+    { key: { workspaceId: 1, userId: 1, updatedAt: -1 }, name: 'idx_copilot_task_scope' },
+  ]);
+
+  await db.collection('copilot_context_snapshots').createIndexes([
+    { key: { sessionId: 1, createdAt: -1 }, name: 'idx_copilot_ctx_session' },
+    { key: { createdAt: 1 }, expireAfterSeconds: 60 * 60 * 24 * 30, name: 'ttl_copilot_ctx_30d' },
+  ]);
+
+  await db.collection('copilot_action_payloads').createIndexes([
+    { key: { proposalId: 1 }, unique: true, name: 'uq_copilot_payload_proposal' },
+    { key: { sessionId: 1 }, name: 'idx_copilot_payload_session' },
   ]);
 }

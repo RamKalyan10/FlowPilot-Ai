@@ -1,0 +1,7 @@
+# FlowPilot Copilot Security & Privacy
+
+1. **Authentication & Tenant Isolation**: Every `/api/v1/copilot` endpoint requires a valid Firebase ID token (`requireAuth`) and active workspace membership (`requireWorkspaceRole`). All TiDB queries and MongoDB documents filter strictly by `(workspaceId, userId, sessionId)`.
+2. **Untrusted Context & Model Outputs**: Client-supplied permissions are ignored; context is verified against TiDB/MongoDB by `contextBuilder.js`. Decrypted OAuth tokens and encryption keys are never included in LLM prompts, snapshots, or chat responses.
+3. **Allowlisted Tools & Routes**: Unknown tool names are rejected (`toolRegistry.js`), all tool arguments are validated with Zod, and navigation instructions are validated against `COPILOT_ROUTE_REGISTRY` (`copilotRoutes.js`)—arbitrary URLs and scripts are blocked.
+4. **Server-Side Confirmation**: High-risk actions (`activate_workflow`, `delete_workflow`, `disconnect_integration`, `approve_workflow_action`, `reject_workflow_action`, `apply_workflow_change`) require explicit user confirmation verified against TiDB `copilot_action_proposals` status and expiration (`expires_at`). Every tool execution and proposal transition is recorded in `audit_logs`.
+5. **Safe Rendering & Retention**: Markdown output is rendered as sanitized React elements without `dangerouslySetInnerHTML`. `copilot_messages` (90 days) and `copilot_context_snapshots` (30 days) use MongoDB TTL indexes, and users can delete sessions or clear memory anytime.

@@ -39,6 +39,15 @@ export async function getWorkspaceDashboardMetrics(workspaceId) {
     [workspaceId]
   );
 
+  const [recentWorkflows] = await pool.query(
+    `SELECT id, name, status, current_version, updated_at
+     FROM workflows
+     WHERE workspace_id = ? AND status != 'archived'
+     ORDER BY updated_at DESC
+     LIMIT 4`,
+    [workspaceId]
+  );
+
   const [[usage]] = await pool.query(
     `SELECT COALESCE(SUM(quantity), 0) AS monthlyRuns
      FROM usage_records
@@ -59,6 +68,7 @@ export async function getWorkspaceDashboardMetrics(workspaceId) {
     avgDurationMs: runCounts.avgDurationMs ? Math.round(Number(runCounts.avgDurationMs)) : null,
     pendingApprovals: Number(approvalCounts.pendingApprovals || 0),
     monthlyRuns: Number(usage.monthlyRuns || 0),
+    recentWorkflows,
     recentRuns,
   };
 }

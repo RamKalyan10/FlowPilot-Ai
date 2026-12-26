@@ -1,6 +1,10 @@
 import { create } from 'zustand';
+import { isOneDaySessionExpired } from '@/lib/firebase';
 
-const savedWsId = typeof window !== 'undefined' ? window.sessionStorage.getItem('fp_workspace_id') : null;
+const savedWsId =
+  typeof window !== 'undefined' && !isOneDaySessionExpired()
+    ? window.localStorage.getItem('fp_workspace_id') || window.sessionStorage.getItem('fp_workspace_id')
+    : null;
 const savedTheme = typeof window !== 'undefined' ? window.localStorage.getItem('fp_theme') : null;
 const initialTheme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
 
@@ -17,8 +21,13 @@ export const useAppStore = create((set) => ({
   setAuthLoading: (authLoading) => set({ authLoading }),
   setActiveWorkspaceId: (activeWorkspaceId) => {
     if (typeof window !== 'undefined') {
-      if (activeWorkspaceId) window.sessionStorage.setItem('fp_workspace_id', activeWorkspaceId);
-      else window.sessionStorage.removeItem('fp_workspace_id');
+      if (activeWorkspaceId) {
+        window.localStorage.setItem('fp_workspace_id', activeWorkspaceId);
+        window.sessionStorage.setItem('fp_workspace_id', activeWorkspaceId);
+      } else {
+        window.localStorage.removeItem('fp_workspace_id');
+        window.sessionStorage.removeItem('fp_workspace_id');
+      }
     }
     set({ activeWorkspaceId });
   },

@@ -3,6 +3,8 @@
  * Single source of truth for node metadata, ports, config schemas, risk categories, and timeouts.
  */
 
+import { PROVIDER_NODE_DEFINITIONS } from '../integrations/providerNodes.js';
+
 const DEFAULT_IN = [{ name: 'input', label: 'Input' }];
 const DEFAULT_OUT = [{ name: 'output', label: 'Output' }];
 
@@ -116,12 +118,14 @@ export const NODE_DEFINITIONS = [
   makeNode({
     type: 'ai.generate_text',
     displayName: 'AI Generate Text',
-    description: 'Generate text using the configured LLM provider.',
+    description: 'Generate text using the configured LLM provider (Default, Google Gemini, or Groq).',
     category: 'ai',
     configSchema: {
       type: 'object',
       required: ['prompt'],
       properties: {
+        aiProvider: { type: 'string', title: 'AI Provider', enum: ['default', 'google_gemini', 'groq'], default: 'default' },
+        model: { type: 'string', title: 'Model Override (optional)' },
         prompt: { type: 'string', title: 'Prompt' },
         systemPrompt: { type: 'string', title: 'System Prompt' },
         temperature: { type: 'number', minimum: 0, maximum: 1, default: 0.2 },
@@ -137,6 +141,8 @@ export const NODE_DEFINITIONS = [
       type: 'object',
       required: ['instruction'],
       properties: {
+        aiProvider: { type: 'string', title: 'AI Provider', enum: ['default', 'google_gemini', 'groq'], default: 'default' },
+        model: { type: 'string', title: 'Model Override (optional)' },
         instruction: { type: 'string', title: 'Summarization Instruction', default: 'Summarize concisely.' },
         maxLength: { type: 'integer', minimum: 50, maximum: 2000, default: 300 },
       },
@@ -151,6 +157,8 @@ export const NODE_DEFINITIONS = [
       type: 'object',
       required: ['categories'],
       properties: {
+        aiProvider: { type: 'string', title: 'AI Provider', enum: ['default', 'google_gemini', 'groq'], default: 'default' },
+        model: { type: 'string', title: 'Model Override (optional)' },
         categories: { type: 'array', items: { type: 'string' }, minItems: 2, title: 'Categories' },
         instruction: { type: 'string', title: 'Classification Guidance' },
       },
@@ -165,6 +173,8 @@ export const NODE_DEFINITIONS = [
       type: 'object',
       required: ['fields'],
       properties: {
+        aiProvider: { type: 'string', title: 'AI Provider', enum: ['default', 'google_gemini', 'groq'], default: 'default' },
+        model: { type: 'string', title: 'Model Override (optional)' },
         fields: { type: 'array', items: { type: 'string' }, minItems: 1, title: 'Fields to Extract' },
       },
     },
@@ -178,6 +188,8 @@ export const NODE_DEFINITIONS = [
       type: 'object',
       required: ['prompt', 'outputSchema'],
       properties: {
+        aiProvider: { type: 'string', title: 'AI Provider', enum: ['default', 'google_gemini', 'groq'], default: 'default' },
+        model: { type: 'string', title: 'Model Override (optional)' },
         prompt: { type: 'string', title: 'Prompt' },
         outputSchema: { type: 'object', title: 'JSON Schema' },
       },
@@ -192,6 +204,8 @@ export const NODE_DEFINITIONS = [
       type: 'object',
       required: ['instruction'],
       properties: {
+        aiProvider: { type: 'string', title: 'AI Provider', enum: ['default', 'google_gemini', 'groq'], default: 'default' },
+        model: { type: 'string', title: 'Model Override (optional)' },
         instruction: { type: 'string', title: 'Transformation Instruction' },
       },
     },
@@ -570,7 +584,29 @@ export const NODE_DEFINITIONS = [
       type: 'object',
       properties: {
         query: { type: 'string', title: 'Search Query', default: 'in:inbox' },
+        labelIds: { type: 'array', title: 'Label IDs', items: { type: 'string' } },
+        includeSpamTrash: { type: 'boolean', title: 'Include Spam & Trash', default: false },
         maxResults: { type: 'integer', minimum: 1, maximum: 100, default: 10 },
+      },
+    },
+  }),
+  makeNode({
+    type: 'gmail.delete_messages',
+    displayName: 'Gmail: Delete / Trash Messages',
+    description: 'Move Gmail messages (such as spam) to Trash or permanently delete them.',
+    category: 'integration',
+    provider: 'google',
+    riskCategory: 'destructive',
+    supportsIdempotency: false,
+    requiredPermissions: ['gmail.modify'],
+    configSchema: {
+      type: 'object',
+      properties: {
+        messageIdsPath: { type: 'string', title: 'Messages Array Path (e.g. nodes.list1.output.messages)' },
+        messageIds: { type: 'array', title: 'Explicit Message IDs', items: { type: 'string' } },
+        query: { type: 'string', title: 'Fallback Search Query (e.g. in:spam)' },
+        permanent: { type: 'boolean', title: 'Permanent Delete (bypass Trash)', default: false },
+        maxResults: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
       },
     },
   }),
@@ -923,6 +959,7 @@ export const NODE_DEFINITIONS = [
       },
     },
   }),
+  ...PROVIDER_NODE_DEFINITIONS,
 ];
 
 export const NODE_REGISTRY = new Map(NODE_DEFINITIONS.map((n) => [n.type, n]));
@@ -933,4 +970,8 @@ export function getNodeDefinition(type) {
 
 export function listNodeDefinitions() {
   return NODE_DEFINITIONS;
+}
+
+export function listProviderNodeTypes(provider) {
+  return NODE_DEFINITIONS.filter((n) => n.provider === provider).map((n) => n.type);
 }

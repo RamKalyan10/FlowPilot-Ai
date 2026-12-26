@@ -19,13 +19,25 @@ class ConfigurableLLMProvider(LLMProvider):
         provider: Optional[str] = None,
         model: Optional[str] = None,
         api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
     ):
-        self.provider = (provider or settings.llm_provider).lower()
-        self.model = model or settings.llm_model
+        raw_provider = (provider or settings.llm_provider).lower()
+        if raw_provider == "google_gemini":
+            raw_provider = "gemini"
+        self.provider = raw_provider
+        self.base_url_override = base_url or (
+            "https://api.groq.com/openai/v1" if self.provider == "groq" else None
+        )
+        default_model = settings.llm_model
+        if self.provider == "gemini" and not model and "llama" in (default_model or "").lower():
+            default_model = "gemini-2.5-flash"
+        elif self.provider == "groq" and not model and "gemini" in (default_model or "").lower():
+            default_model = "llama-3.3-70b-versatile"
+        self.model = model or default_model
         self.api_key = (
             api_key
             or settings.llm_api_key
-            or (settings.openai_api_key if self.provider == "openai" else "")
+            or (settings.openai_api_key if self.provider in ("openai", "groq") else "")
             or (settings.anthropic_api_key if self.provider == "anthropic" else "")
             or (settings.gemini_api_key if self.provider == "gemini" else "")
         )
@@ -111,7 +123,7 @@ class ConfigurableLLMProvider(LLMProvider):
                 messages.append({"role": "system", "content": system_prompt})
             messages.append({"role": "user", "content": prompt})
 
-            base_url = settings.llm_base_url.rstrip("/")
+            base_url = (self.base_url_override or settings.llm_base_url).rstrip("/")
             resp = await self._post_with_retry(
                 client,
                 f"{base_url}/chat/completions",

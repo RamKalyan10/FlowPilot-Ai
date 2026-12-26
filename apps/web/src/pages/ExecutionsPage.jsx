@@ -1,26 +1,42 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Activity, Clock, Loader2, Sparkles } from 'lucide-react';
+import { Activity, CheckSquare, Clock, Loader2, Sparkles } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
 import { useAppStore } from '@/stores/useAppStore';
+import { useCopilotContext } from '@/hooks/useCopilotContext';
+import { ApprovalsQueuePanel } from '@/pages/ApprovalsPage';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-export function ExecutionsPage() {
+export function ExecutionsPage({ defaultTab = 'runs' }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedRunId = searchParams.get('runId');
+  const statusFilter = searchParams.get('status') || '';
+  const initialTab = searchParams.get('tab') === 'approvals' ? 'approvals' : defaultTab;
+  const [activeTab, setActiveTab] = useState(initialTab);
   const workspaceId = useAppStore((s) => s.activeWorkspaceId);
+  const { setResourceContext } = useCopilotContext();
   const [diagnosis, setDiagnosis] = useState(null);
   const [diagnosing, setDiagnosing] = useState(false);
   const [approvalComment, setApprovalComment] = useState('');
   const queryClient = useQueryClient();
 
+  useEffect(() => {
+    const qTab = searchParams.get('tab');
+    if (qTab === 'approvals' || qTab === 'runs') setActiveTab(qTab);
+    else if (defaultTab) setActiveTab(defaultTab);
+  }, [searchParams, defaultTab]);
+
+  useEffect(() => {
+    setResourceContext({ currentRunId: selectedRunId || null });
+  }, [selectedRunId, setResourceContext]);
+
   const { data: runsData } = useQuery({
-    queryKey: ['runs', workspaceId],
-    queryFn: () => apiRequest('/runs'),
+    queryKey: ['runs', workspaceId, statusFilter],
+    queryFn: () => apiRequest(`/runs${statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : ''}`),
     enabled: Boolean(workspaceId),
     refetchInterval: 4000,
   });
@@ -83,26 +99,97 @@ export function ExecutionsPage() {
   const runs = runsData?.runs || [];
   const selectedRun = detailData?.run;
   const nodeRuns = nodesData?.nodes || [];
+  const pendingApprovalsCount = (approvalsData?.approvals || []).length;
   const pendingApproval = (approvalsData?.approvals || []).find((a) => a.run_id === selectedRun?.id);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
         <div>
-          <span className="verity-section-pill">Observability</span>
-          <h1 className="mt-3 text-3xl font-medium tracking-[-0.03em] sm:text-4xl">Execution History</h1>
-          <p className="mt-1.5 text-[15px] text-muted-foreground">Inspect workflow runs, approve paused actions, and view AI diagnostics</p>
+          <span className="verity-section-pill">Operate &amp; Governance</span>
+          <h1 className="mt-2.5 text-2xl font-medium tracking-[-0.03em] sm:text-3xl">Executions &amp; Approvals</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Inspect live workflow runs, diagnose failures, and review human-in-the-loop approvals</p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline)] bg-surface px-3 py-1 font-mono text-[11px] text-muted-foreground">
-          <span className="h-1.5 w-1.5 animate-pulse-subtle rounded-full bg-accent" />
-          Live polling (4s)
-        </span>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--hairline)] bg-surface p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('runs');
+                setSearchParams(selectedRunId ? { runId: selectedRunId } : {});
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                activeTab === 'runs'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5" />
+              Executions
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('approvals');
+                setSearchParams({ tab: 'approvals' });
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                activeTab === 'approvals'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <CheckSquare className="h-3.5 w-3.5" />
+              Approvals
+              {pendingApprovalsCount > 0 && (
+                <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                  {pendingApprovalsCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline)] bg-surface px-3 py-1 font-mono text-[11px] text-muted-foreground">
+            <span className="h-1.5 w-1.5 animate-pulse-subtle rounded-full bg-accent" />
+            Live polling (4s)
+          </span>
+        </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.35fr]">
+      {activeTab === 'approvals' ? (
+        <ApprovalsQueuePanel
+          onInspectRun={(runId) => {
+            setActiveTab('runs');
+            setSearchParams({ runId });
+          }}
+        />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[1fr_1.35fr]">
         <Card className="overflow-hidden">
-          <CardHeader className="border-b pb-3.5">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b pb-3.5">
             <CardTitle>Runs</CardTitle>
+            <div className="flex flex-wrap items-center gap-1">
+              {['', 'failed', 'waiting_approval', 'completed'].map((st) => (
+                <button
+                  key={st || 'all'}
+                  type="button"
+                  onClick={() => {
+                    const next = {};
+                    if (st) next.status = st;
+                    if (selectedRunId) next.runId = selectedRunId;
+                    setSearchParams(next);
+                  }}
+                  className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] transition-colors ${
+                    statusFilter === st
+                      ? 'bg-accent/15 text-accent border border-accent/35'
+                      : 'text-muted-foreground hover:bg-foreground/[0.05] border border-transparent'
+                  }`}
+                >
+                  {st ? st.replace('_', ' ') : 'all'}
+                </button>
+              ))}
+            </div>
           </CardHeader>
           <CardContent className="divide-y p-0">
             {runs.length === 0 ? (
@@ -298,6 +385,7 @@ export function ExecutionsPage() {
           </CardContent>
         </Card>
       </div>
+      )}
     </div>
   );
 }

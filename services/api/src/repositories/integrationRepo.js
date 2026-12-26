@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
+import { computePermissionsForAccessMode } from '@flowpilot/contracts';
 import { getTidbPool, getMongoDb } from '../config/databases.js';
 import { encryptCredential, decryptCredential } from '../auth/crypto.js';
 
 export async function listWorkspaceIntegrations(workspaceId) {
   const pool = getTidbPool();
   const [rows] = await pool.query(
-    `SELECT id, workspace_id, provider, provider_account_id, account_label, connection_status, access_mode, scopes_json, connected_by, token_expires_at, last_synced_at, last_error, created_at, updated_at
+    `SELECT id, workspace_id, provider, provider_account_id, account_label, connection_status, access_mode, allowed_permissions_json, scopes_json, connected_by, token_expires_at, last_synced_at, last_error, created_at, updated_at
      FROM integrations WHERE workspace_id = ? ORDER BY created_at DESC`,
     [workspaceId]
   );
@@ -15,7 +16,7 @@ export async function listWorkspaceIntegrations(workspaceId) {
 export async function getIntegrationById(workspaceId, integrationId) {
   const pool = getTidbPool();
   const [rows] = await pool.query(
-    `SELECT id, workspace_id, provider, provider_account_id, account_label, connection_status, access_mode, scopes_json, credential_doc_id, connected_by, token_expires_at, last_synced_at, last_error, created_at, updated_at
+    `SELECT id, workspace_id, provider, provider_account_id, account_label, connection_status, access_mode, allowed_permissions_json, scopes_json, credential_doc_id, connected_by, token_expires_at, last_synced_at, last_error, created_at, updated_at
      FROM integrations WHERE id = ? AND workspace_id = ? LIMIT 1`,
     [integrationId, workspaceId]
   );
@@ -31,6 +32,7 @@ export async function upsertIntegrationWithCredentials({
   credentials,
   connectedBy,
   tokenExpiresAt = null,
+  accessMode = null,
 }) {
   const pool = getTidbPool();
   const db = await getMongoDb();
@@ -61,22 +63,35 @@ export async function upsertIntegrationWithCredentials({
   const credentialDocId = vaultRes._id.toString();
 
   if (existing.length > 0) {
-    await pool.query(
-      `UPDATE integrations
-       SET account_label = ?, connection_status = 'connected', scopes_json = ?, credential_doc_id = ?, connected_by = ?, token_expires_at = ?, last_synced_at = UTC_TIMESTAMP(3), last_error = NULL, updated_at = UTC_TIMESTAMP(3)
-       WHERE id = ?`,
-      [accountLabel || '', JSON.stringify(scopes || []), credentialDocId, connectedBy, tokenExpiresAt, integrationId]
-    );
+    if (accessMode) {
+      await pool.query(
+        `UPDATE integrations
+         SET account_label = ?, connection_status = 'connected', access_mode = ?, scopes_json = ?, credential_doc_id = ?, connected_by = ?, token_expires_at = ?, last_synced_at = UTC_TIMESTAMP(3), last_error = NULL, updated_at = UTC_TIMESTAMP(3)
+         WHERE id = ?`,
+        [accountLabel || '', accessMode, JSON.stringify(scopes || []), credentialDocId, connectedBy, tokenExpiresAt, integrationId]
+      );
+    } else {
+      await pool.query(
+        `UPDATE integrations
+         SET account_label = ?, connection_status = 'connected', scopes_json = ?, credential_doc_id = ?, connected_by = ?, token_expires_at = ?, last_synced_at = UTC_TIMESTAMP(3), last_error = NULL, updated_at = UTC_TIMESTAMP(3)
+         WHERE id = ?`,
+        [accountLabel || '', JSON.stringify(scopes || []), credentialDocId, connectedBy, tokenExpiresAt, integrationId]
+      );
+    }
   } else {
+    const resolvedAccessMode = accessMode || 'read_write';
+    const initialPermissions = JSON.stringify(computePermissionsForAccessMode(provider, resolvedAccessMode));
     await pool.query(
-      `INSERT INTO integrations (id, workspace_id, provider, provider_account_id, account_label, connection_status, scopes_json, credential_doc_id, connected_by, token_expires_at, last_synced_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'connected', ?, ?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+      `INSERT INTO integrations (id, workspace_id, provider, provider_account_id, account_label, connection_status, access_mode, allowed_permissions_json, scopes_json, credential_doc_id, connected_by, token_expires_at, last_synced_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'connected', ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
       [
         integrationId,
         workspaceId,
         provider,
         providerAccountId || 'default',
         accountLabel || '',
+        resolvedAccessMode,
+        initialPermissions,
         JSON.stringify(scopes || []),
         credentialDocId,
         connectedBy,
@@ -105,12 +120,12 @@ export async function updateIntegrationStatus(workspaceId, integrationId, { stat
   return getIntegrationById(workspaceId, integrationId);
 }
 
-export async function updateIntegrationRestrictions(workspaceId, integrationId, accessMode) {
+export async function updateIntegrationRestrictions(workspaceId, integrationId, { accessMode, allowedPermissions }) {
   const pool = getTidbPool();
   await pool.query(
-    `UPDATE integrations SET access_mode = ?, updated_at = UTC_TIMESTAMP(3)
+    `UPDATE integrations SET access_mode = ?, allowed_permissions_json = ?, updated_at = UTC_TIMESTAMP(3)
      WHERE id = ? AND workspace_id = ?`,
-    [accessMode, integrationId, workspaceId]
+    [accessMode, allowedPermissions ? JSON.stringify(allowedPermissions) : null, integrationId, workspaceId]
   );
   return getIntegrationById(workspaceId, integrationId);
 }

@@ -1,113 +1,111 @@
+import {
+  PROVIDER_CATALOG,
+  INTEGRATION_CATEGORIES,
+  getProviderCatalogEntry,
+  listProviderNodeTypes,
+  getProviderAccessOptions,
+  getProviderSetupGuide,
+} from '@flowpilot/contracts';
 import { config } from '../config/env.js';
 
-export const PROVIDER_CATALOG = [
-  {
-    provider: 'google',
-    name: 'Google Workspace (Gmail, Sheets, Calendar, Drive)',
-    description: 'Automate emails, spreadsheets, calendar events, and Drive files via Google OAuth 2.0.',
-    authType: 'oauth2',
-    scopes: [
-      'https://www.googleapis.com/auth/gmail.readonly',
-      'https://www.googleapis.com/auth/gmail.send',
-      'https://www.googleapis.com/auth/spreadsheets',
-      'https://www.googleapis.com/auth/calendar.events',
-      'https://www.googleapis.com/auth/drive.file',
-    ],
-    actions: [
-      'gmail.list_messages',
-      'gmail.read_message',
-      'gmail.send_email',
-      'gmail.create_draft',
-      'sheets.read_values',
-      'sheets.append_rows',
-      'sheets.update_cells',
-      'calendar.list_events',
-      'calendar.create_event',
-      'drive.list_files',
-      'drive.upload_file',
-    ],
-    triggers: ['trigger.email_event'],
-    isConfigured: () => Boolean(config.oauth.google.clientId && config.oauth.google.clientSecret),
-    setupInstructions: 'Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI in environment variables.',
-  },
-  {
-    provider: 'github',
-    name: 'GitHub',
-    description: 'Manage issues, pull requests, comments, and repository webhooks.',
-    authType: 'oauth2',
-    scopes: ['repo', 'read:user'],
-    actions: [
-      'github.list_repositories',
-      'github.list_issues',
-      'github.create_issue',
-      'github.update_issue',
-      'github.list_pull_requests',
-      'github.create_comment',
-    ],
-    triggers: ['trigger.app_event'],
-    isConfigured: () => Boolean(config.oauth.github.clientId && config.oauth.github.clientSecret),
-    setupInstructions: 'Set GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, and GITHUB_WEBHOOK_SECRET in environment variables.',
-  },
-  {
-    provider: 'slack',
-    name: 'Slack',
-    description: 'Send channel messages, list channels, and receive Slack Events API triggers.',
-    authType: 'oauth2',
-    scopes: ['channels:read', 'chat:write'],
-    actions: ['slack.send_message', 'slack.list_channels'],
-    triggers: ['trigger.app_event'],
-    isConfigured: () => Boolean(config.oauth.slack.clientId && config.oauth.slack.clientSecret),
-    setupInstructions: 'Set SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, and SLACK_SIGNING_SECRET in environment variables.',
-  },
-  {
-    provider: 'notion',
-    name: 'Notion',
-    description: 'Search pages, query databases, and create Notion pages.',
-    authType: 'oauth2',
-    scopes: ['read_content', 'insert_content'],
-    actions: ['notion.search_pages', 'notion.create_page', 'notion.query_database'],
-    triggers: [],
-    isConfigured: () => Boolean((config.oauth.notion.clientId && config.oauth.notion.clientSecret) || config.oauth.notion.apiToken),
-    setupInstructions: 'Set NOTION_API_TOKEN (internal integration) or NOTION_CLIENT_ID + NOTION_CLIENT_SECRET in environment variables.',
-  },
-  {
-    provider: 'discord',
-    name: 'Discord',
-    description: 'Send messages to Discord channels via bot token.',
-    authType: 'bot_token',
-    scopes: ['bot'],
-    actions: ['discord.send_message'],
-    triggers: ['trigger.app_event'],
-    isConfigured: () => Boolean(config.oauth.discord.botToken || (config.oauth.discord.clientId && config.oauth.discord.clientSecret)),
-    setupInstructions: 'Set DISCORD_BOT_TOKEN (or DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET) in environment variables.',
-  },
-  {
-    provider: 'webhooks',
-    name: 'Webhooks',
-    description: 'Receive signed HTTP webhooks to trigger workflows.',
-    authType: 'hmac_secret',
-    scopes: ['webhook:receive'],
-    actions: [],
-    triggers: ['trigger.webhook'],
-    isConfigured: () => true,
-    setupInstructions: 'Generate a webhook endpoint per workflow.',
-  },
-];
+function checkOAuthConfigured(provider) {
+  switch (provider) {
+    case 'google':
+      return Boolean(config.oauth.google.clientId && config.oauth.google.clientSecret);
+    case 'github':
+      return Boolean(config.oauth.github.clientId && config.oauth.github.clientSecret);
+    case 'slack':
+      return Boolean(config.oauth.slack.clientId && config.oauth.slack.clientSecret);
+    case 'notion':
+      return Boolean((config.oauth.notion.clientId && config.oauth.notion.clientSecret) || config.oauth.notion.apiToken);
+    case 'microsoft_outlook':
+    case 'microsoft_onedrive':
+      return Boolean(config.oauth.microsoft.clientId && config.oauth.microsoft.clientSecret);
+    case 'zoom':
+      return Boolean(config.oauth.zoom.clientId && config.oauth.zoom.clientSecret);
+    case 'todoist':
+      return Boolean(config.oauth.todoist.clientId && config.oauth.todoist.clientSecret);
+    case 'asana':
+      return Boolean(config.oauth.asana.clientId && config.oauth.asana.clientSecret);
+    case 'gitlab':
+      return Boolean(config.oauth.gitlab.clientId && config.oauth.gitlab.clientSecret);
+    case 'bitbucket':
+      return Boolean(config.oauth.bitbucket.clientId && config.oauth.bitbucket.clientSecret);
+    case 'netlify':
+      return Boolean(config.oauth.netlify.clientId && config.oauth.netlify.clientSecret);
+    case 'hubspot':
+      return Boolean(config.oauth.hubspot.clientId && config.oauth.hubspot.clientSecret);
+    case 'zoho_crm':
+    case 'zoho_books':
+      return Boolean(config.oauth.zoho.clientId && config.oauth.zoho.clientSecret);
+    case 'dropbox':
+      return Boolean(config.oauth.dropbox.clientId && config.oauth.dropbox.clientSecret);
+    case 'box':
+      return Boolean(config.oauth.box.clientId && config.oauth.box.clientSecret);
+    case 'miro':
+      return Boolean(config.oauth.miro.clientId && config.oauth.miro.clientSecret);
+    default:
+      return true;
+  }
+}
+
+function hasDirectCredentialsFallback(entry) {
+  if (!Array.isArray(entry.credentialFields) || entry.credentialFields.length === 0) return false;
+  if (entry.authType !== 'oauth2') return true;
+  return Array.isArray(entry.authMethods) && entry.authMethods.some((m) => m !== 'oauth2');
+}
+
+function isProviderReady(entry) {
+  if (entry.authType === 'oauth2') {
+    if (checkOAuthConfigured(entry.provider)) return true;
+    // Hybrid OAuth providers that also accept user-supplied API keys/PATs/tokens are connectable via credentials
+    return hasDirectCredentialsFallback(entry);
+  }
+  return true;
+}
+
+function buildSetupInstructions(entry) {
+  if (entry.envVars?.length && entry.authType === 'oauth2' && !checkOAuthConfigured(entry.provider)) {
+    const base = `Configure ${entry.envVars.join(', ')} in backend environment variables to enable OAuth 2.0.`;
+    if (hasDirectCredentialsFallback(entry)) {
+      return `${base} Or connect directly with user credentials/token.`;
+    }
+    return base;
+  }
+  if (hasDirectCredentialsFallback(entry)) {
+    return `Connect directly using ${entry.credentialFields.map((f) => f.label).join(' + ')}.`;
+  }
+  return `Built-in integration (${entry.authType}).`;
+}
 
 export function getCatalogWithStatus() {
-  return PROVIDER_CATALOG.map((p) => ({
-    provider: p.provider,
-    name: p.name,
-    description: p.description,
-    authType: p.authType,
-    scopes: p.scopes,
-    actions: p.actions,
-    triggers: p.triggers,
-    configured: p.isConfigured(),
-    setupInstructions: p.setupInstructions,
+  return PROVIDER_CATALOG.map((entry) => ({
+    ...entry,
+    actions: listProviderNodeTypes(entry.provider),
+    accessOptions: getProviderAccessOptions(entry.provider),
+    setupGuide: getProviderSetupGuide(entry.provider),
+    oauthConfigured: checkOAuthConfigured(entry.provider),
+    configured: isProviderReady(entry),
+    supportsDirectCredentials: hasDirectCredentialsFallback(entry),
+    setupInstructions: buildSetupInstructions(entry),
   }));
 }
 
+export function getCategories() {
+  return INTEGRATION_CATEGORIES;
+}
+
 export function getProviderSpec(provider) {
-  return PROVIDER_CATALOG.find((p) => p.provider === provider) || null;
+  const entry = getProviderCatalogEntry(provider);
+  if (!entry) return null;
+  return {
+    ...entry,
+    actions: listProviderNodeTypes(entry.provider),
+    accessOptions: getProviderAccessOptions(entry.provider),
+    setupGuide: getProviderSetupGuide(entry.provider),
+    oauthConfigured: checkOAuthConfigured(entry.provider),
+    isConfigured: () => isProviderReady(entry),
+    isOAuthConfigured: () => checkOAuthConfigured(entry.provider),
+    setupInstructions: buildSetupInstructions(entry),
+  };
 }

@@ -1,25 +1,57 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { AppError, ERROR_CODES } from '@flowpilot/contracts';
+import {
+  AppError,
+  ERROR_CODES,
+  getProviderAccessOptions,
+  deriveAccessModeFromPermissions,
+  computePermissionsForAccessMode,
+} from '@flowpilot/contracts';
 import { requireAuth } from '../middleware/auth.js';
 import { requireWorkspaceRole } from '../middleware/rbac.js';
-import { getCatalogWithStatus } from '../integrations/catalog.js';
+import { getCatalogWithStatus, getCategories, getProviderSpec } from '../integrations/catalog.js';
 import { createOAuthAuthorizationUrl, consumeOAuthState, exchangeOAuthCode } from '../integrations/oauthService.js';
+import { validateAndNormalizeDirectCredentials } from '../integrations/credentialValidator.js';
+import { runIntegrationHealthCheck } from '../integrations/healthService.js';
 import {
   listWorkspaceIntegrations,
   getIntegrationById,
+  getDecryptedCredentials,
   upsertIntegrationWithCredentials,
-  updateIntegrationStatus,
   updateIntegrationRestrictions,
   revokeAndDeleteIntegration,
-  getDecryptedCredentials,
 } from '../repositories/integrationRepo.js';
+import {
+  listWorkspaceTriggerSubscriptions,
+  createTriggerSubscription,
+  updateTriggerSubscriptionStatus,
+  deleteTriggerSubscription,
+} from '../repositories/triggerRepo.js';
 import { config } from '../config/env.js';
 
 const router = Router();
 
 router.get('/catalog', requireAuth, (_req, res) => {
-  res.json({ providers: getCatalogWithStatus() });
+  res.json({
+    providers: getCatalogWithStatus(),
+    categories: getCategories(),
+  });
+});
+
+router.get('/providers/:provider', requireAuth, (req, res, next) => {
+  try {
+    const spec = getProviderSpec(req.params.provider);
+    if (!spec) throw new AppError(ERROR_CODES.NOT_FOUND, 'Unknown integration provider', 404);
+    res.json({
+      provider: {
+        ...spec,
+        configured: spec.isConfigured(),
+        oauthConfigured: spec.isOAuthConfigured(),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.get('/', requireAuth, requireWorkspaceRole('viewer'), async (req, res, next) => {
@@ -31,32 +63,123 @@ router.get('/', requireAuth, requireWorkspaceRole('viewer'), async (req, res, ne
   }
 });
 
+// Trigger subscriptions management
+router.get('/triggers', requireAuth, requireWorkspaceRole('viewer'), async (req, res, next) => {
+  try {
+    const triggers = await listWorkspaceTriggerSubscriptions(req.workspaceId, req.query.workflowId || null);
+    res.json({ triggers });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/triggers', requireAuth, requireWorkspaceRole('editor'), async (req, res, next) => {
+  try {
+    const parsed = z
+      .object({
+        workflowId: z.string().min(1),
+        integrationId: z.string().min(1),
+        eventType: z.string().min(1),
+        externalSubscriptionId: z.string().optional(),
+      })
+      .parse(req.body);
+
+    const integration = await getIntegrationById(req.workspaceId, parsed.integrationId);
+    if (!integration) throw new AppError(ERROR_CODES.NOT_FOUND, 'Integration not found in workspace', 404);
+
+    const spec = getProviderSpec(integration.provider);
+    const allowedTrigger = (spec?.triggers || []).find((t) => t.event === parsed.eventType || t.type === parsed.eventType);
+    if (!allowedTrigger) {
+      throw new AppError(
+        ERROR_CODES.VALIDATION_ERROR,
+        `Provider "${integration.provider}" does not support trigger "${parsed.eventType}"`,
+        400
+      );
+    }
+
+    const trigger = await createTriggerSubscription({
+      workspaceId: req.workspaceId,
+      workflowId: parsed.workflowId,
+      integrationId: integration.id,
+      provider: integration.provider,
+      eventType: allowedTrigger.event,
+      externalSubscriptionId: parsed.externalSubscriptionId || null,
+    });
+    res.status(201).json({ trigger });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/triggers/:triggerId', requireAuth, requireWorkspaceRole('editor'), async (req, res, next) => {
+  try {
+    const { status } = z.object({ status: z.enum(['active', 'paused']) }).parse(req.body);
+    const trigger = await updateTriggerSubscriptionStatus(req.workspaceId, req.params.triggerId, status);
+    if (!trigger) throw new AppError(ERROR_CODES.NOT_FOUND, 'Trigger subscription not found', 404);
+    res.json({ trigger });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/triggers/:triggerId', requireAuth, requireWorkspaceRole('editor'), async (req, res, next) => {
+  try {
+    await deleteTriggerSubscription(req.workspaceId, req.params.triggerId);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Direct credential / API Key / Bot Token / PAT / Database URI / Service Account connection
+router.post('/:provider/credentials', requireAuth, requireWorkspaceRole('admin'), async (req, res, next) => {
+  try {
+    const normalized = await validateAndNormalizeDirectCredentials(req.params.provider, req.body || {});
+    const integration = await upsertIntegrationWithCredentials({
+      workspaceId: req.workspaceId,
+      provider: req.params.provider,
+      providerAccountId: normalized.providerAccountId,
+      accountLabel: normalized.accountLabel,
+      scopes: normalized.scopes,
+      credentials: normalized.credentials,
+      connectedBy: req.user.id,
+      accessMode: normalized.accessMode,
+    });
+    res.status(201).json({ connected: true, integration });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/:provider/connect', requireAuth, requireWorkspaceRole('admin'), async (req, res, next) => {
   try {
+    // Allow direct credentials payload seamlessly through /connect if submitted
+    if (req.body?.credentials && typeof req.body.credentials === 'object') {
+      const normalized = await validateAndNormalizeDirectCredentials(req.params.provider, req.body.credentials);
+      const integration = await upsertIntegrationWithCredentials({
+        workspaceId: req.workspaceId,
+        provider: req.params.provider,
+        providerAccountId: normalized.providerAccountId,
+        accountLabel: normalized.accountLabel,
+        scopes: normalized.scopes,
+        credentials: normalized.credentials,
+        connectedBy: req.user.id,
+        accessMode: normalized.accessMode,
+      });
+      return res.status(201).json({ connected: true, integration });
+    }
+
     if (req.params.provider === 'notion' && config.oauth.notion.apiToken && !config.oauth.notion.clientId) {
-      let meRes;
-      try {
-        meRes = await fetch('https://api.notion.com/v1/users/me', {
-          headers: {
-            Authorization: `Bearer ${config.oauth.notion.apiToken}`,
-            'Notion-Version': '2022-06-28',
-          },
-          signal: AbortSignal.timeout(10000),
-        });
-      } catch (fetchErr) {
-        throw new AppError(ERROR_CODES.INTEGRATION_AUTH_ERROR, `Notion API unreachable: ${fetchErr.message}`, 502);
-      }
-      const meData = await meRes.json().catch(() => ({}));
-      if (!meRes.ok) {
-        throw new AppError(ERROR_CODES.INTEGRATION_AUTH_ERROR, meData.message || 'Invalid NOTION_API_TOKEN', 400);
-      }
+      const normalized = await validateAndNormalizeDirectCredentials('notion', {
+        accessToken: config.oauth.notion.apiToken,
+      });
       const integration = await upsertIntegrationWithCredentials({
         workspaceId: req.workspaceId,
         provider: 'notion',
-        providerAccountId: meData.id || 'notion-internal',
-        accountLabel: meData.name || 'Notion Workspace',
-        scopes: ['read_content', 'insert_content'],
-        credentials: { accessToken: config.oauth.notion.apiToken },
+        providerAccountId: normalized.providerAccountId,
+        accountLabel: normalized.accountLabel,
+        scopes: normalized.scopes,
+        credentials: normalized.credentials,
         connectedBy: req.user.id,
       });
       return res.json({ connected: true, integration });
@@ -67,6 +190,7 @@ router.post('/:provider/connect', requireAuth, requireWorkspaceRole('admin'), as
       workspaceId: req.workspaceId,
       userId: req.user.id,
       requestedScopes: req.body?.scopes,
+      extraConfig: req.body?.extraConfig || {},
     });
     res.json({ authUrl });
   } catch (err) {
@@ -106,6 +230,7 @@ router.get('/:provider/callback', async (req, res) => {
       credentials: {
         accessToken: tokenData.accessToken,
         refreshToken: tokenData.refreshToken || null,
+        ...(stateData.extraConfig || {}),
       },
       connectedBy: stateData.userId,
       tokenExpiresAt: tokenData.expiresAt || null,
@@ -117,149 +242,50 @@ router.get('/:provider/callback', async (req, res) => {
   }
 });
 
-async function verifyProviderHealth(provider, accessToken) {
-  try {
-    if (provider === 'google') {
-      // Check Gmail profile first (works with gmail.readonly without requiring userinfo.email scope)
-      const gmailRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        signal: AbortSignal.timeout(10000),
-      });
-      if (gmailRes.ok) {
-        const gmailData = await gmailRes.json().catch(() => ({}));
-        return { ok: true, detail: gmailData.emailAddress || 'Google Workspace verified' };
-      }
-
-      // Fallback to tokeninfo for Google tokens scoped to Sheets/Calendar/Drive only
-      const infoRes = await fetch(
-        `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
-        { signal: AbortSignal.timeout(10000) }
-      );
-      const infoData = await infoRes.json().catch(() => ({}));
-      if (infoRes.ok && !infoData.error) {
-        return { ok: true, detail: infoData.email || 'Google Workspace token verified' };
-      }
-
-      const gmailErr = await gmailRes.json().catch(() => ({}));
-      return {
-        ok: false,
-        error: gmailErr.error?.message || infoData.error_description || `Google HTTP ${gmailRes.status}`,
-      };
-    }
-    if (provider === 'github') {
-      const r = await fetch('https://api.github.com/user', {
-        headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'FlowPilot-AI' },
-        signal: AbortSignal.timeout(10000),
-      });
-      const d = await r.json().catch(() => ({}));
-      return r.ok ? { ok: true, detail: `@${d.login}` } : { ok: false, error: d.message || `GitHub HTTP ${r.status}` };
-    }
-    if (provider === 'slack') {
-      const r = await fetch('https://slack.com/api/auth.test', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-        signal: AbortSignal.timeout(10000),
-      });
-      const d = await r.json().catch(() => ({}));
-      return d.ok ? { ok: true, detail: `${d.team} (@${d.user})` } : { ok: false, error: d.error || 'Slack auth.test failed' };
-    }
-    if (provider === 'notion') {
-      const r = await fetch('https://api.notion.com/v1/users/me', {
-        headers: { Authorization: `Bearer ${accessToken}`, 'Notion-Version': '2022-06-28' },
-        signal: AbortSignal.timeout(10000),
-      });
-      const d = await r.json().catch(() => ({}));
-      return r.ok ? { ok: true, detail: d.name || 'Notion verified' } : { ok: false, error: d.message || `Notion HTTP ${r.status}` };
-    }
-    return { ok: true, detail: 'Credentials present' };
-  } catch (err) {
-    return { ok: false, error: err.message || `${provider} health check request failed` };
-  }
-}
-
 router.post('/:integrationId/test', requireAuth, requireWorkspaceRole('editor'), async (req, res, next) => {
+  try {
+    const result = await runIntegrationHealthCheck({
+      workspaceId: req.workspaceId,
+      integrationId: req.params.integrationId,
+    });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Live model discovery for AI providers (Google Gemini & Groq)
+router.get('/:integrationId/models', requireAuth, requireWorkspaceRole('viewer'), async (req, res, next) => {
   try {
     const integration = await getIntegrationById(req.workspaceId, req.params.integrationId);
     if (!integration) throw new AppError(ERROR_CODES.NOT_FOUND, 'Integration not found', 404);
-    let creds;
-    try {
-      creds = await getDecryptedCredentials(req.workspaceId, integration.id);
-    } catch (decryptErr) {
-      const updated = await updateIntegrationStatus(req.workspaceId, integration.id, {
-        status: 'error',
-        lastError: 'Stored credentials could not be decrypted — please reconnect',
-      });
-      return res.json({
-        healthy: false,
-        message: 'Stored credentials could not be decrypted — please disconnect and reconnect',
-        integration: updated,
-      });
+    if (integration.provider !== 'google_gemini' && integration.provider !== 'groq') {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Model listing is only supported for AI providers', 400);
     }
-    if (!creds?.accessToken) {
-      const updated = await updateIntegrationStatus(req.workspaceId, integration.id, {
-        status: 'error',
-        lastError: 'No stored access token found',
+    const creds = await getDecryptedCredentials(req.workspaceId, integration.id);
+    if (!creds?.apiKey && !creds?.accessToken) {
+      throw new AppError(ERROR_CODES.INTEGRATION_AUTH_ERROR, 'Missing AI provider API key', 400);
+    }
+    const apiKey = creds.apiKey || creds.accessToken;
+    if (integration.provider === 'google_gemini') {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
+        signal: AbortSignal.timeout(10000),
       });
-      return res.json({ healthy: false, message: 'No stored access token found', integration: updated });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new AppError(ERROR_CODES.INTEGRATION_AUTH_ERROR, d.error?.message || 'Gemini API error', 400);
+      const models = (d.models || [])
+        .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map((m) => ({ id: m.name.replace(/^models\//, ''), displayName: m.displayName || m.name }));
+      return res.json({ models });
     }
-
-    let accessToken = creds.accessToken;
-    if (integration.provider === 'google' && creds.refreshToken) {
-      const exp = integration.token_expires_at ? new Date(integration.token_expires_at).getTime() : 0;
-      if (!exp || exp - Date.now() < 120000) {
-        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            client_id: config.oauth.google.clientId,
-            client_secret: config.oauth.google.clientSecret,
-            refresh_token: creds.refreshToken,
-            grant_type: 'refresh_token',
-          }),
-          signal: AbortSignal.timeout(10000),
-        });
-        const tokenData = await tokenRes.json().catch(() => ({}));
-        if (tokenRes.ok && tokenData.access_token) {
-          accessToken = tokenData.access_token;
-          await upsertIntegrationWithCredentials({
-            workspaceId: req.workspaceId,
-            provider: 'google',
-            providerAccountId: integration.provider_account_id,
-            accountLabel: integration.account_label,
-            scopes: integration.scopes_json,
-            credentials: { ...creds, accessToken },
-            connectedBy: integration.connected_by,
-            tokenExpiresAt: tokenData.expires_in ? new Date(Date.now() + tokenData.expires_in * 1000) : null,
-          });
-        } else if (!tokenRes.ok) {
-          const refreshErr = tokenData.error_description || tokenData.error || `Google refresh HTTP ${tokenRes.status}`;
-          const updated = await updateIntegrationStatus(req.workspaceId, integration.id, {
-            status: 'error',
-            lastError: refreshErr,
-          });
-          return res.json({
-            healthy: false,
-            message: `${refreshErr} — please disconnect and reconnect Google`,
-            integration: updated,
-          });
-        }
-      }
-    }
-
-    const check = await verifyProviderHealth(integration.provider, accessToken);
-    if (!check.ok) {
-      const updated = await updateIntegrationStatus(req.workspaceId, integration.id, {
-        status: 'error',
-        lastError: check.error,
-      });
-      return res.json({ healthy: false, message: check.error, integration: updated });
-    }
-
-    const updated = await updateIntegrationStatus(req.workspaceId, integration.id, {
-      status: 'connected',
-      lastError: null,
+    const r = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(10000),
     });
-    res.json({ healthy: true, message: check.detail, integration: updated });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new AppError(ERROR_CODES.INTEGRATION_AUTH_ERROR, d.error?.message || 'Groq API error', 400);
+    const models = (d.data || []).map((m) => ({ id: m.id, displayName: m.id }));
+    res.json({ models });
   } catch (err) {
     next(err);
   }
@@ -267,11 +293,42 @@ router.post('/:integrationId/test', requireAuth, requireWorkspaceRole('editor'),
 
 router.patch('/:integrationId/restrictions', requireAuth, requireWorkspaceRole('admin'), async (req, res, next) => {
   try {
-    const { accessMode } = z
-      .object({ accessMode: z.enum(['read_only', 'read_write', 'disabled']) })
-      .parse(req.body);
-    const updated = await updateIntegrationRestrictions(req.workspaceId, req.params.integrationId, accessMode);
-    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Integration not found', 404);
+    const existing = await getIntegrationById(req.workspaceId, req.params.integrationId);
+    if (!existing) throw new AppError(ERROR_CODES.NOT_FOUND, 'Integration not found', 404);
+
+    const body = z
+      .object({
+        accessMode: z.enum(['read_only', 'read_write', 'disabled']).optional(),
+        allowedPermissions: z.array(z.string()).optional(),
+      })
+      .parse(req.body || {});
+
+    const validIds = new Set(getProviderAccessOptions(existing.provider).map((o) => o.id));
+    let nextPermissions;
+    let nextMode;
+
+    if (Array.isArray(body.allowedPermissions)) {
+      const invalid = body.allowedPermissions.filter((id) => !validIds.has(id));
+      if (invalid.length > 0) {
+        throw new AppError(
+          ERROR_CODES.VALIDATION_ERROR,
+          `Unsupported permissions for ${existing.provider}: ${invalid.join(', ')}`,
+          400
+        );
+      }
+      nextPermissions = [...new Set(body.allowedPermissions)];
+      nextMode = deriveAccessModeFromPermissions(existing.provider, nextPermissions);
+    } else if (body.accessMode) {
+      nextMode = body.accessMode;
+      nextPermissions = computePermissionsForAccessMode(existing.provider, body.accessMode);
+    } else {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Provide either allowedPermissions or accessMode', 400);
+    }
+
+    const updated = await updateIntegrationRestrictions(req.workspaceId, req.params.integrationId, {
+      accessMode: nextMode,
+      allowedPermissions: nextPermissions,
+    });
     res.json({ integration: updated });
   } catch (err) {
     next(err);

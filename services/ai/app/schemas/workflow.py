@@ -48,3 +48,6 @@ class ExecuteAINodeRequest(BaseModel):
     input: Any = None
     workspaceId: str
     runId: str
+    providerOverride: Optional[str] = None
+    modelOverride: Optional[str] = None
+    apiKeyOverride: Optional[str] = None

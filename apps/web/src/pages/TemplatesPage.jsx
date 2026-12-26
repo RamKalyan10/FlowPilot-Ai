@@ -54,7 +54,7 @@ const BUILTIN_TEMPLATES = [
   },
 ];
 
-export function TemplatesPage() {
+export function TemplatesGallery() {
   const navigate = useNavigate();
 
   async function handleUseTemplate(tpl) {
@@ -66,52 +66,57 @@ export function TemplatesPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="border-b pb-6">
+    <div className="grid gap-4 md:grid-cols-2">
+      {BUILTIN_TEMPLATES.map((tpl) => (
+        <Card key={tpl.id} hover className="flex flex-col justify-between">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-2">
+              <Badge mono>{tpl.category}</Badge>
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {tpl.definition.nodes.length} nodes
+              </span>
+            </div>
+            <CardTitle className="mt-3 text-lg">{tpl.name}</CardTitle>
+            <CardDescription>{tpl.description}</CardDescription>
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+            <div className="rounded-xl border border-[var(--hairline)] bg-background/70 p-3.5">
+              <div className="verity-eyebrow mb-2.5 text-[10px]">Node Pipeline</div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {tpl.definition.nodes.map((node, idx) => (
+                  <div key={node.id} className="flex items-center gap-1.5">
+                    <span className="rounded-md border border-[var(--hairline-strong)] bg-surface px-2 py-1 font-mono text-[10px] text-foreground-secondary">
+                      {node.type}
+                    </span>
+                    {idx < tpl.definition.nodes.length - 1 && (
+                      <ArrowRight className="h-3 w-3 text-accent/70" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <Button size="sm" pill className="gap-1.5" onClick={() => handleUseTemplate(tpl)}>
+              Use Template
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+export function TemplatesPage() {
+  return (
+    <div className="space-y-6">
+      <div className="border-b pb-5">
         <span className="verity-section-pill">Blueprints</span>
-        <h1 className="mt-3 text-3xl font-medium tracking-[-0.03em] sm:text-4xl">Workflow Templates</h1>
-        <p className="mt-1.5 text-[15px] text-muted-foreground">Start from validated, production-ready workflow definitions</p>
+        <h1 className="mt-2.5 text-2xl font-medium tracking-[-0.03em] sm:text-3xl">Workflow Templates</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Start from validated, production-ready workflow definitions</p>
       </div>
-
-      <div className="grid gap-5 md:grid-cols-2">
-        {BUILTIN_TEMPLATES.map((tpl) => (
-          <Card key={tpl.id} hover className="flex flex-col justify-between">
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <Badge mono>{tpl.category}</Badge>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  {tpl.definition.nodes.length} nodes
-                </span>
-              </div>
-              <CardTitle className="mt-3 text-lg">{tpl.name}</CardTitle>
-              <CardDescription>{tpl.description}</CardDescription>
-            </CardHeader>
-
-            <CardContent className="space-y-5">
-              <div className="rounded-xl border border-[var(--hairline)] bg-background/70 p-3.5">
-                <div className="verity-eyebrow mb-2.5 text-[10px]">Node Pipeline</div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {tpl.definition.nodes.map((node, idx) => (
-                    <div key={node.id} className="flex items-center gap-1.5">
-                      <span className="rounded-md border border-[var(--hairline-strong)] bg-surface px-2 py-1 font-mono text-[10px] text-foreground-secondary">
-                        {node.type}
-                      </span>
-                      {idx < tpl.definition.nodes.length - 1 && (
-                        <ArrowRight className="h-3 w-3 text-accent/70" />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <Button size="sm" pill className="gap-1.5" onClick={() => handleUseTemplate(tpl)}>
-                Use Template
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <TemplatesGallery />
     </div>
   );
 }

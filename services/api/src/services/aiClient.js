@@ -45,3 +45,11 @@ export function diagnoseRunWithAi(payload, correlationId) {
 export function proposeRepairWithAi(payload, correlationId) {
   return callAiService('/internal/v1/workflows/repair-proposal', payload, correlationId);
 }
+
+export function copilotRespondWithAi(payload, correlationId) {
+  return callAiService('/internal/v1/copilot/respond', payload, correlationId);
+}
+
+export function copilotClassifyIntentWithAi(payload, correlationId) {
+  return callAiService('/internal/v1/copilot/classify-intent', payload, correlationId);
+}

@@ -1,6 +1,15 @@
 import crypto from 'node:crypto';
 import { getTidbPool } from '../config/databases.js';
 
+export async function findUserById(userId) {
+  const pool = getTidbPool();
+  const [rows] = await pool.query(
+    'SELECT id, firebase_uid, email, display_name, avatar_url, timezone, status, created_at, updated_at, last_login_at FROM users WHERE id = ? LIMIT 1',
+    [userId]
+  );
+  return rows[0] || null;
+}
+
 export async function findOrCreateUserByFirebase({ firebaseUid, email, displayName, avatarUrl }) {
   const pool = getTidbPool();
   const [rows] = await pool.query(

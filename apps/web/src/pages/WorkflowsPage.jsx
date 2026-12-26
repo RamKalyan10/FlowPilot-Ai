@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Loader2, Plus, Search, Sparkles, Trash2, Workflow } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
 import { useAppStore } from '@/stores/useAppStore';
@@ -11,14 +11,22 @@ import { Input } from '@/components/ui/input';
 
 export function WorkflowsPage() {
   const workspaceId = useAppStore((s) => s.activeWorkspaceId);
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('search') || '');
+  const statusFilter = searchParams.get('status') || '';
   const [feedback, setFeedback] = useState(null);
   const [pendingId, setPendingId] = useState(null);
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['workflows', workspaceId, search],
-    queryFn: () => apiRequest(`/workflows${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+    queryKey: ['workflows', workspaceId, search, statusFilter],
+    queryFn: () => {
+      const qs = new URLSearchParams();
+      if (search) qs.set('search', search);
+      if (statusFilter) qs.set('status', statusFilter);
+      const q = qs.toString();
+      return apiRequest(`/workflows${q ? `?${q}` : ''}`);
+    },
     enabled: Boolean(workspaceId),
   });
 

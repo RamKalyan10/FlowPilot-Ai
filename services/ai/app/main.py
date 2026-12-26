@@ -8,6 +8,15 @@ from app.schemas.workflow import (
     DiagnoseRunRequest,
     ExecuteAINodeRequest,
 )
+from app.schemas.copilot import (
+    CopilotRespondRequest,
+    ClassifyIntentRequest,
+    ClarifyRequest,
+    PlanActionsRequest,
+    ExplainRequest,
+)
+from app.copilot.orchestrator import build_copilot_graph, classify_intent
+from app.copilot.knowledge import build_knowledge_summary
 
 app = FastAPI(title="FlowPilot AI Service", version="1.0.0")
 
@@ -146,7 +155,11 @@ async def repair_proposal(req: DiagnoseRunRequest):
 
 @app.post("/internal/v1/nodes/execute", dependencies=[Depends(verify_internal_token)])
 async def execute_ai_node(req: ExecuteAINodeRequest):
-    llm = get_llm_provider()
+    llm = ConfigurableLLMProvider(
+        provider=req.providerOverride or req.config.get("aiProvider") if req.config.get("aiProvider") not in (None, "", "default") else req.providerOverride,
+        model=req.modelOverride or req.config.get("model"),
+        api_key=req.apiKeyOverride,
+    )
     raw_input = req.input if isinstance(req.input, str) else str(req.input)
     if len(raw_input) > 16000:
         raw_input = raw_input[:16000] + "\n...[truncated]"
@@ -171,5 +184,128 @@ async def execute_ai_node(req: ExecuteAINodeRequest):
         prompt = req.config.get("prompt") or req.config.get("instruction") or "Process the input."
         text = await llm.generate(f"{prompt}\n\nInput:\n{raw_input}")
         return {"output": {"text": text}, "usage": llm.get_usage()}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/copilot/respond", dependencies=[Depends(verify_internal_token)])
+async def copilot_respond(req: CopilotRespondRequest):
+    llm = get_llm_provider()
+    graph = build_copilot_graph(llm)
+    try:
+        result = await graph.ainvoke(
+            {
+                "workspace_id": req.workspaceId,
+                "user_id": req.userId,
+                "session_id": req.sessionId,
+                "message": req.message,
+                "input_mode": req.inputMode,
+                "requested_mode": req.mode,
+                "history": req.history[-20:],
+                "task_state": req.taskState,
+                "context": req.context,
+                "workspace_snapshot": req.workspaceSnapshot,
+                "tool_results": req.toolResults,
+                "preferences": req.preferences,
+            }
+        )
+        return {
+            "reply": result.get("reply", ""),
+            "mode": result.get("resolved_mode", "help"),
+            "intent": result.get("intent", "general.conversation"),
+            "confidence": result.get("confidence", 0.8),
+            "messageType": result.get("message_type", "text"),
+            "clarificationQuestions": result.get("clarification_questions", []),
+            "taskState": result.get("task_state"),
+            "workflow": result.get("workflow"),
+            "validation": result.get("validation"),
+            "workflowChangeProposal": result.get("workflow_change_proposal"),
+            "toolRequests": result.get("tool_requests", []),
+            "navigationAction": result.get("navigation_action"),
+            "suggestedActions": result.get("suggested_actions", []),
+            "securityNotes": result.get("security_notes", []),
+            "usage": llm.get_usage(),
+        }
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/copilot/classify-intent", dependencies=[Depends(verify_internal_token)])
+async def copilot_classify_intent(req: ClassifyIntentRequest):
+    llm = get_llm_provider()
+    try:
+        out = await classify_intent(
+            llm,
+            {
+                "message": req.message,
+                "requested_mode": req.mode,
+                "history": req.history,
+                "context": req.context,
+            },
+        )
+        return {**out, "usage": llm.get_usage()}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/copilot/clarify", dependencies=[Depends(verify_internal_token)])
+async def copilot_clarify(req: ClarifyRequest):
+    llm = get_llm_provider()
+    try:
+        res = await llm.generate_structured(
+            f"Identify essential missing workflow details for: {req.message}\n"
+            f"Existing task state: {req.taskState}\n"
+            f"Connected integrations: {req.connectedIntegrations}",
+            schema={
+                "type": "object",
+                "properties": {
+                    "missing_questions": {"type": "array", "items": {"type": "string"}},
+                    "ready": {"type": "boolean"},
+                },
+                "required": ["missing_questions", "ready"],
+            },
+        )
+        return {**res, "usage": llm.get_usage()}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/copilot/plan-actions", dependencies=[Depends(verify_internal_token)])
+async def copilot_plan_actions(req: PlanActionsRequest):
+    llm = get_llm_provider()
+    graph = build_copilot_graph(llm)
+    try:
+        res = await graph.ainvoke(
+            {
+                "workspace_id": req.workspaceId,
+                "user_id": req.userId,
+                "session_id": "plan-only",
+                "message": req.message,
+                "requested_mode": "navigate",
+                "context": req.context,
+                "workspace_snapshot": req.workspaceSnapshot,
+            }
+        )
+        return {
+            "toolRequests": res.get("tool_requests", []),
+            "navigationAction": res.get("navigation_action"),
+            "securityNotes": res.get("security_notes", []),
+            "usage": llm.get_usage(),
+        }
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/copilot/explain", dependencies=[Depends(verify_internal_token)])
+async def copilot_explain(req: ExplainRequest):
+    llm = get_llm_provider()
+    try:
+        knowledge = build_knowledge_summary(req.context.get("currentPage", ""))
+        text = await llm.generate(
+            f"Explain clearly for FlowPilot AI user:\nTopic: {req.topic}\n"
+            f"Knowledge:\n{knowledge}\nWorkspace snapshot: {req.workspaceSnapshot}",
+            system_prompt="You are Kernel, FlowPilot AI's Application Expert.",
+        )
+        return {"explanation": text, "usage": llm.get_usage()}
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
