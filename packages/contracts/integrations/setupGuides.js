@@ -690,7 +690,7 @@ export const PROVIDER_SETUP_GUIDES = {
     ],
     {
       navigationPath: ['Your Postgres Host (Neon/Render)', 'Connect / Connection String', 'Copy postgresql://... URI'],
-      tokenPreview: 'postgresql://user:pass@ep-host.aws.neon.tech/db?sslmode=require',
+      tokenPreview: 'postgresql://<user>:<password>@<host>.aws.neon.tech/db?sslmode=require',
       uiMock: {
         addressBar: 'console.neon.tech / dashboard.render.com',
         tabs: ['Dashboard', 'Connection Details', 'Roles'],
@@ -713,7 +713,7 @@ export const PROVIDER_SETUP_GUIDES = {
     ],
     {
       navigationPath: ['TiDB Cloud / MySQL Host', 'Your Cluster', 'Connect button', 'Copy mysql://... URI'],
-      tokenPreview: 'mysql://user:pass@gateway01.tidbcloud.com:4000/mydb',
+      tokenPreview: 'mysql://<user>:<password>@<host>.tidbcloud.com:4000/mydb',
       uiMock: {
         addressBar: 'tidbcloud.com -> Clusters -> Connect',
         tabs: ['Connect With', 'Parameters', 'CA Cert'],
@@ -761,7 +761,7 @@ export const PROVIDER_SETUP_GUIDES = {
     ],
     {
       navigationPath: ['MongoDB Atlas', 'Network Access (0.0.0.0/0)', 'Cluster -> Connect -> Drivers', 'Copy mongodb+srv://'],
-      tokenPreview: 'mongodb+srv://user:pass@cluster0.mongodb.net/mydb',
+      tokenPreview: 'mongodb+srv://<user>:<password>@<cluster>.mongodb.net/mydb',
       uiMock: {
         addressBar: 'cloud.mongodb.com',
         tabs: ['Database', 'Database Access', 'Network Access'],

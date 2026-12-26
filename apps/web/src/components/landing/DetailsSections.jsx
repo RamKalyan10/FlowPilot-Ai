@@ -14,6 +14,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { BrandMark } from '@/components/ui/brand-mark';
+import { useAppStore } from '@/stores/useAppStore';
 import { DispersionBandsShader } from '@/components/ui/DispersionBandsShader';
 
 const HOW_STEPS = [
@@ -75,6 +76,7 @@ const FAQS = [
 
 export function DetailsSections() {
   const [openFaq, setOpenFaq] = useState(0);
+  const user = useAppStore((s) => s.user);
 
   return (
     <>
@@ -347,19 +349,39 @@ export function DetailsSections() {
               Launch your workspace, describe your first workflow, and deploy with confidence.
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-3.5">
-              <Link
-                to="/auth?mode=register"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-[12px] bg-white px-7 text-[15.5px] font-medium text-[#09090b] transition-colors hover:bg-white/90"
-              >
-                Create Workspace
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                to="/auth"
-                className="inline-flex h-12 items-center justify-center rounded-[12px] border border-white/[0.14] bg-[#16191d]/90 px-7 text-[15.5px] font-medium text-white transition-colors hover:border-white/25 hover:bg-[#202429]"
-              >
-                Sign In
-              </Link>
+              {user ? (
+                <>
+                  <Link
+                    to="/dashboard"
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-[12px] bg-white px-7 text-[15.5px] font-medium text-[#09090b] transition-colors hover:bg-white/90"
+                  >
+                    Open Dashboard
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    to="/editor/new"
+                    className="inline-flex h-12 items-center justify-center rounded-[12px] border border-white/[0.14] bg-[#16191d]/90 px-7 text-[15.5px] font-medium text-white transition-colors hover:border-white/25 hover:bg-[#202429]"
+                  >
+                    Create Workflow
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/auth?mode=register"
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-[12px] bg-white px-7 text-[15.5px] font-medium text-[#09090b] transition-colors hover:bg-white/90"
+                  >
+                    Create Workspace
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    to="/auth"
+                    className="inline-flex h-12 items-center justify-center rounded-[12px] border border-white/[0.14] bg-[#16191d]/90 px-7 text-[15.5px] font-medium text-white transition-colors hover:border-white/25 hover:bg-[#202429]"
+                  >
+                    Sign In
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -390,10 +412,21 @@ export function DetailsSections() {
           <div>
             <div className="verity-eyebrow mb-4 text-white/80">Workspace</div>
             <ul className="space-y-3 text-[14.5px] text-white/60">
-              <li><Link to="/auth" className="transition-colors hover:text-white">Sign In</Link></li>
-              <li><Link to="/auth?mode=register" className="transition-colors hover:text-white">Create Account</Link></li>
-              <li><Link to="/dashboard" className="transition-colors hover:text-white">Dashboard</Link></li>
-              <li><Link to="/templates" className="transition-colors hover:text-white">Templates</Link></li>
+              {user ? (
+                <>
+                  <li><Link to="/dashboard" className="transition-colors hover:text-white">Dashboard</Link></li>
+                  <li><Link to="/workflows" className="transition-colors hover:text-white">My Workflows</Link></li>
+                  <li><Link to="/integrations" className="transition-colors hover:text-white">Integrations</Link></li>
+                  <li><Link to="/settings" className="transition-colors hover:text-white">Settings</Link></li>
+                </>
+              ) : (
+                <>
+                  <li><Link to="/auth" className="transition-colors hover:text-white">Sign In</Link></li>
+                  <li><Link to="/auth?mode=register" className="transition-colors hover:text-white">Create Account</Link></li>
+                  <li><Link to="/dashboard" className="transition-colors hover:text-white">Dashboard</Link></li>
+                  <li><Link to="/templates" className="transition-colors hover:text-white">Templates</Link></li>
+                </>
+              )}
             </ul>
           </div>
         </div>

@@ -982,7 +982,7 @@ export const PROVIDER_CATALOG = [
     credentialFields: [
       field('connectionUri', 'PostgreSQL Connection URI', 'string', {
         secret: true,
-        placeholder: 'postgresql://readonly_user:pass@db.example.com:5432/mydb?sslmode=require',
+        placeholder: 'postgresql://<user>:<password>@db.example.com:5432/mydb?sslmode=require',
         helpText: 'Use a least-privilege DB role and TLS (?sslmode=require). Private/metadata hosts are blocked by SSRF guard.',
       }),
     ],
@@ -1020,7 +1020,7 @@ export const PROVIDER_CATALOG = [
     credentialFields: [
       field('connectionUri', 'MySQL Connection URI', 'string', {
         secret: true,
-        placeholder: 'mysql://user:pass@gateway01.prod.aws.tidbcloud.com:4000/mydb?ssl={"rejectUnauthorized":true}',
+        placeholder: 'mysql://<user>:<password>@gateway01.prod.aws.tidbcloud.com:4000/mydb?ssl={"rejectUnauthorized":true}',
         helpText: 'Use TLS and least-privilege credentials. Private/metadata IPs are rejected.',
       }),
     ],
@@ -1098,7 +1098,7 @@ export const PROVIDER_CATALOG = [
     credentialFields: [
       field('connectionUri', 'MongoDB Atlas SRV URI', 'string', {
         secret: true,
-        placeholder: 'mongodb+srv://workflow_user:pass@cluster0.mongodb.net/mydb?retryWrites=true&w=majority',
+        placeholder: 'mongodb+srv://<user>:<password>@<cluster>.mongodb.net/<db>?retryWrites=true&w=majority',
         helpText: 'Use TLS (+srv) with a dedicated database user. Loopback/private hosts are blocked.',
       }),
       field('database', 'Default Database Name', 'string', {
@@ -1138,7 +1138,7 @@ export const PROVIDER_CATALOG = [
     credentialFields: [
       field('redisUrl', 'Redis TLS Connection URL', 'string', {
         secret: true,
-        placeholder: 'rediss://default:password@redis-12345.c1.us-east-1-2.ec2.cloud.redislabs.com:12345',
+        placeholder: 'rediss://default:<password>@<host>.cloud.redislabs.com:12345',
         helpText: 'Only allowlisted data-structure commands (GET/SET/DEL/TTL/HGET/HSET/LPUSH/LRANGE) are allowed.',
       }),
     ],

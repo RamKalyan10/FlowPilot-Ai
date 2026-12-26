@@ -8,10 +8,6 @@ import {
   PlusSquare,
   Plug,
   Activity,
-  CheckSquare,
-  LayoutTemplate,
-  BarChart3,
-  Bell,
   Settings,
   Sun,
   Moon,
@@ -39,7 +35,6 @@ const NAV_GROUPS = [
     label: 'Overview',
     items: [
       { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { to: '/analytics', label: 'Analytics', icon: BarChart3 },
     ],
   },
   {
@@ -60,7 +55,6 @@ const NAV_GROUPS = [
   {
     label: 'System',
     items: [
-      { to: '/notifications', label: 'Notifications', icon: Bell },
       { to: '/settings', label: 'Settings', icon: Settings },
     ],
   },
@@ -358,14 +352,6 @@ export function AppLayout() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Link
-                to="/notifications"
-                aria-label="Notifications"
-                className="relative flex h-8 w-8 items-center justify-center rounded-full border border-[var(--hairline)] bg-surface/80 text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground"
-              >
-                <Bell className="h-3.5 w-3.5" />
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />
-              </Link>
               <Link to="/generate" className="hidden sm:inline-flex">
                 <Button variant="outline" size="sm" pill className="gap-1.5 border-accent/35 bg-accent/10 text-xs text-foreground hover:bg-accent/20">
                   <Sparkles className="h-3.5 w-3.5 text-accent" />

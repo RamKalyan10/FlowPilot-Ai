@@ -1,11 +1,36 @@
 import { getTidbPool } from '../config/databases.js';
 
+export function formatDashboardMetrics({ wfCounts = {}, runCounts = {}, approvalCounts = {}, usage = {}, recentWorkflows = [], recentRuns = [] }) {
+  const totalWorkflows = Number(wfCounts.total_workflows ?? wfCounts.totalworkflows ?? wfCounts.totalWorkflows ?? 0);
+  const activeWorkflows = Number(wfCounts.active_workflows ?? wfCounts.activeworkflows ?? wfCounts.activeWorkflows ?? 0);
+  const totalRuns = Number(runCounts.total_runs ?? runCounts.totalruns ?? runCounts.totalRuns ?? 0);
+  const completedRuns = Number(runCounts.completed_runs ?? runCounts.completedruns ?? runCounts.completedRuns ?? 0);
+  const failedRuns = Number(runCounts.failed_runs ?? runCounts.failedruns ?? runCounts.failedRuns ?? 0);
+  const rawAvg = runCounts.avg_duration_ms ?? runCounts.avgdurationms ?? runCounts.avgDurationMs;
+  const pendingApprovals = Number(approvalCounts.pending_approvals ?? approvalCounts.pendingapprovals ?? approvalCounts.pendingApprovals ?? 0);
+  const monthlyRuns = Number(usage.monthly_runs ?? usage.monthlyruns ?? usage.monthlyRuns ?? 0);
+
+  return {
+    totalWorkflows,
+    activeWorkflows,
+    totalRuns,
+    completedRuns,
+    failedRuns,
+    successRate: totalRuns > 0 ? Math.round((completedRuns / totalRuns) * 1000) / 10 : null,
+    avgDurationMs: rawAvg !== null && rawAvg !== undefined ? Math.round(Number(rawAvg)) : null,
+    pendingApprovals,
+    monthlyRuns,
+    recentWorkflows,
+    recentRuns,
+  };
+}
+
 export async function getWorkspaceDashboardMetrics(workspaceId) {
   const pool = getTidbPool();
   const [[wfCounts]] = await pool.query(
     `SELECT
-       COUNT(*) AS totalWorkflows,
-       SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS activeWorkflows
+       COUNT(*) AS total_workflows,
+       SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_workflows
      FROM workflows
      WHERE workspace_id = ? AND status != 'archived'`,
     [workspaceId]
@@ -13,17 +38,17 @@ export async function getWorkspaceDashboardMetrics(workspaceId) {
 
   const [[runCounts]] = await pool.query(
     `SELECT
-       COUNT(*) AS totalRuns,
-       SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completedRuns,
-       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failedRuns,
-       AVG(CASE WHEN duration_ms IS NOT NULL THEN duration_ms ELSE NULL END) AS avgDurationMs
+       COUNT(*) AS total_runs,
+       SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_runs,
+       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed_runs,
+       AVG(CASE WHEN duration_ms IS NOT NULL THEN duration_ms ELSE NULL END) AS avg_duration_ms
      FROM workflow_runs
      WHERE workspace_id = ? AND created_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 30 DAY)`,
     [workspaceId]
   );
 
   const [[approvalCounts]] = await pool.query(
-    `SELECT COUNT(*) AS pendingApprovals
+    `SELECT COUNT(*) AS pending_approvals
      FROM approvals
      WHERE workspace_id = ? AND status = 'pending'`,
     [workspaceId]
@@ -49,28 +74,20 @@ export async function getWorkspaceDashboardMetrics(workspaceId) {
   );
 
   const [[usage]] = await pool.query(
-    `SELECT COALESCE(SUM(quantity), 0) AS monthlyRuns
+    `SELECT COALESCE(SUM(quantity), 0) AS monthly_runs
      FROM usage_records
      WHERE workspace_id = ? AND usage_type = 'workflow_run' AND created_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 30 DAY)`,
     [workspaceId]
   );
 
-  const totalRuns = Number(runCounts.totalRuns || 0);
-  const completedRuns = Number(runCounts.completedRuns || 0);
-
-  return {
-    totalWorkflows: Number(wfCounts.totalWorkflows || 0),
-    activeWorkflows: Number(wfCounts.activeWorkflows || 0),
-    totalRuns,
-    completedRuns,
-    failedRuns: Number(runCounts.failedRuns || 0),
-    successRate: totalRuns > 0 ? Math.round((completedRuns / totalRuns) * 1000) / 10 : null,
-    avgDurationMs: runCounts.avgDurationMs ? Math.round(Number(runCounts.avgDurationMs)) : null,
-    pendingApprovals: Number(approvalCounts.pendingApprovals || 0),
-    monthlyRuns: Number(usage.monthlyRuns || 0),
+  return formatDashboardMetrics({
+    wfCounts,
+    runCounts,
+    approvalCounts,
+    usage,
     recentWorkflows,
     recentRuns,
-  };
+  });
 }
 
 export async function listNotifications(workspaceId, userId) {

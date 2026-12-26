@@ -24,10 +24,6 @@ import { WorkflowsPage } from '@/pages/WorkflowsPage';
 import { WorkflowEditorPage } from '@/pages/WorkflowEditorPage';
 import { IntegrationsPage } from '@/pages/IntegrationsPage';
 import { ExecutionsPage } from '@/pages/ExecutionsPage';
-import { ApprovalsPage } from '@/pages/ApprovalsPage';
-import { TemplatesPage } from '@/pages/TemplatesPage';
-import { AnalyticsPage } from '@/pages/AnalyticsPage';
-import { NotificationsPage } from '@/pages/NotificationsPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 
 const queryClient = new QueryClient({
@@ -87,8 +83,8 @@ export function App() {
                 <Route path="/executions" element={<ExecutionsPage defaultTab="runs" />} />
                 <Route path="/approvals" element={<ExecutionsPage defaultTab="approvals" />} />
                 <Route path="/templates" element={<AIGeneratorPage defaultTab="templates" />} />
-                <Route path="/analytics" element={<AnalyticsPage />} />
-                <Route path="/notifications" element={<NotificationsPage />} />
+                <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/notifications" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>
             </Route>

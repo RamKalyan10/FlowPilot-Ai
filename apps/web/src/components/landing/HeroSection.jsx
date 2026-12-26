@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAppStore } from '@/stores/useAppStore';
 import {
   Activity,
   ArrowRight,
@@ -38,6 +39,8 @@ const TRACE_LOGS = [
 
 export function HeroSection() {
   const [studioTab, setStudioTab] = useState('graph');
+  const user = useAppStore((s) => s.user);
+  const startTarget = user ? '/dashboard' : '/auth?mode=register';
 
   return (
     <>
@@ -47,7 +50,7 @@ export function HeroSection() {
 
         <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center text-center">
           <Link
-            to="/auth?mode=register"
+            to={startTarget}
             className="animate-fade-up inline-flex items-center gap-2.5 rounded-full border border-white/[0.14] bg-white/[0.04] py-1.5 pl-1.5 pr-4 text-[13.5px] text-white/90 transition-colors hover:border-white/25 hover:bg-white/[0.07]"
           >
             <span className="rounded-full bg-[#21d2ed] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#050608]">
@@ -67,7 +70,7 @@ export function HeroSection() {
 
           <div className="animate-fade-up mt-10 flex flex-wrap items-center justify-center gap-3.5">
             <Link
-              to="/auth?mode=register"
+              to={startTarget}
               className="inline-flex h-12 items-center justify-center rounded-[12px] bg-white px-7 text-[15.5px] font-medium text-[#09090b] transition-colors hover:bg-white/90"
             >
               Start Building

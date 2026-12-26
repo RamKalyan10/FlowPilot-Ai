@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
+import { useAppStore } from '@/stores/useAppStore';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -17,6 +18,7 @@ import { BrandMark } from '@/components/ui/brand-mark';
 import { AmbientGradientBackdrop } from '@/components/ui/AmbientGradientBackdrop';
 
 export function AuthPage() {
+  const { user, authLoading } = useAppStore();
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState(searchParams.get('mode') === 'register' ? 'register' : 'login');
   const [email, setEmail] = useState('');
@@ -26,6 +28,10 @@ export function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const navigate = useNavigate();
+
+  if (!authLoading && user) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   async function handleGoogleAuth() {
     setError('');

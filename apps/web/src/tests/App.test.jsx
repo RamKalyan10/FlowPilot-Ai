@@ -58,4 +58,24 @@ describe('FlowPilot Frontend', () => {
     fireEvent.click(screen.getByRole('button', { name: /Logs/i }));
     expect(screen.getByText(/Activity Logs/i)).toBeInTheDocument();
   });
+
+  it('keeps signed-in users authenticated on LandingPage hero and shows Open Dashboard instead of Sign In', () => {
+    useAppStore.setState({
+      user: { uid: 'u-1', email: 'ram@flowpilot.ai', displayName: 'Ram' },
+      authLoading: false,
+    });
+
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByRole('link', { name: /^Sign In$/i })).not.toBeInTheDocument();
+    const dashboardLinks = screen.getAllByRole('link', { name: /Open Dashboard/i });
+    expect(dashboardLinks.length).toBeGreaterThanOrEqual(1);
+    expect(dashboardLinks[0]).toHaveAttribute('href', '/dashboard');
+    expect(screen.getByRole('link', { name: /Start Building/i })).toHaveAttribute('href', '/dashboard');
+    useAppStore.setState({ user: null, authLoading: true });
+  });
 });
