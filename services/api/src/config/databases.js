@@ -15,9 +15,8 @@ function translateSqlToPg(sql) {
   let idx = 0;
   let translated = sql
     .replace(/UTC_TIMESTAMP\(3\)/g, 'NOW()')
-    .replace(/DATE_SUB\(NOW\(\),\s*INTERVAL\s+(\d+)\s+DAY\)/gi, "(NOW() - INTERVAL '$1 days')")
-    .replace(/DATE_ADD\(NOW\(\),\s*INTERVAL\s+(\d+)\s+HOUR\)/gi, "(NOW() + INTERVAL '$1 hours')")
-    .replace(/DATE_ADD\(NOW\(\),\s*INTERVAL\s+(\d+)\s+SECOND\)/gi, "(NOW() + INTERVAL '$1 seconds')")
+    .replace(/DATE_SUB\(NOW\(\),\s*INTERVAL\s+(\d+)\s+(SECOND|MINUTE|HOUR|DAY)\)/gi, (_, n, unit) => `(NOW() - INTERVAL '${n} ${unit.toLowerCase()}s')`)
+    .replace(/DATE_ADD\(NOW\(\),\s*INTERVAL\s+(\d+)\s+(SECOND|MINUTE|HOUR|DAY)\)/gi, (_, n, unit) => `(NOW() + INTERVAL '${n} ${unit.toLowerCase()}s')`)
     .replace(/"active"/g, "'active'")
     .replace(/"pending"/g, "'pending'")
     .replace(/"owner"/g, "'owner'")

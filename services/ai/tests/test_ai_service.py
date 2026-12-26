@@ -78,3 +78,88 @@ def test_deterministic_validator_rejects_cycles():
     res = validate_workflow_json(cyclic)
     assert res["valid"] is False
     assert any(e["code"] == "CYCLE_DETECTED" for e in res["errors"])
+
+
+@pytest.mark.asyncio
+async def test_groq_429_falls_back_to_alternate_model(monkeypatch):
+    import httpx
+    from app.providers.openai_compat import ConfigurableLLMProvider
+
+    called_models = []
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, **kwargs):
+            req = httpx.Request("GET", url)
+            return httpx.Response(
+                200,
+                request=req,
+                json={"data": [{"id": "whisper-large-v3"}, {"id": "qwen/qwen3.8-27b"}, {"id": "openai/gpt-oss-120b"}]},
+            )
+
+        async def post(self, url, **kwargs):
+            model = kwargs["json"]["model"]
+            called_models.append(model)
+            req = httpx.Request("POST", url)
+            if model == "openai/gpt-oss-120b":
+                return httpx.Response(
+                    429,
+                    request=req,
+                    headers={"Retry-After": "12"},
+                    json={"error": {"message": "Rate limit reached for model openai/gpt-oss-120b"}},
+                )
+            return httpx.Response(
+                200,
+                request=req,
+                json={
+                    "choices": [{"message": {"content": "Fallback succeeded"}}],
+                    "usage": {"prompt_tokens": 5, "completion_tokens": 3},
+                },
+            )
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    ConfigurableLLMProvider._discovered_models_cache.clear()
+    provider = ConfigurableLLMProvider(
+        provider="openai",
+        model="openai/gpt-oss-120b",
+        api_key="test-key",
+        base_url="https://api.groq.com/openai/v1",
+    )
+    out = await provider.generate("hello")
+    assert out == "Fallback succeeded"
+    assert called_models == ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
+
+
+def test_upstream_429_returns_429_json_not_500(monkeypatch):
+    import httpx
+    from fastapi.testclient import TestClient
+    import app.main as main_mod
+
+    class Always429LLM(MockLLMProvider):
+        async def generate_structured(self, *args, **kwargs):
+            req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+            resp = httpx.Response(
+                429,
+                request=req,
+                json={"error": {"message": "Rate limit reached"}},
+            )
+            raise httpx.HTTPStatusError("HTTP 429 from openai: Rate limit reached", request=req, response=resp)
+
+    monkeypatch.setattr(main_mod, "get_llm_provider", lambda *a, **k: Always429LLM())
+    monkeypatch.setattr(main_mod.settings, "internal_service_token", "test-token")
+    client = TestClient(main_mod.app)
+    resp = client.post(
+        "/internal/v1/copilot/respond",
+        headers={"X-Internal-Service-Token": "test-token"},
+        json={"workspaceId": "ws-1", "userId": "u-1", "sessionId": "s-1", "message": "create workflow"},
+    )
+    assert resp.status_code == 429
+    assert "Rate limit reached" in resp.json()["detail"]

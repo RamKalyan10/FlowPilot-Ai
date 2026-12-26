@@ -42,6 +42,9 @@ class ConfigurableLLMProvider(LLMProvider):
             or (settings.gemini_api_key if self.provider == "gemini" else "")
         )
         self.usage = {"prompt_tokens": 0, "completion_tokens": 0, "calls": 0}
+        self._rate_limited_until: Dict[str, float] = {}
+
+    _discovered_models_cache: Dict[str, tuple[float, List[str]]] = {}
 
     def _ensure_configured(self):
         if not self.api_key:
@@ -49,20 +52,105 @@ class ConfigurableLLMProvider(LLMProvider):
                 f"LLM provider '{self.provider}' is not configured. Set LLM_API_KEY (or provider-specific key)."
             )
 
-    async def _post_with_retry(self, client: httpx.AsyncClient, url: str, **kwargs) -> httpx.Response:
+    @staticmethod
+    def _extract_error_detail(resp: httpx.Response) -> str:
+        try:
+            payload = resp.json()
+            err = payload.get("error") if isinstance(payload, dict) else None
+            if isinstance(err, dict) and err.get("message"):
+                return str(err["message"])
+            if isinstance(payload, dict) and payload.get("detail"):
+                return str(payload["detail"])
+        except Exception:
+            pass
+        return (resp.text or "").strip()[:300]
+
+    @staticmethod
+    def _parse_retry_after(resp: httpx.Response) -> Optional[float]:
+        raw = resp.headers.get("retry-after") or resp.headers.get("Retry-After")
+        if not raw:
+            return None
+        try:
+            return max(0.0, float(raw))
+        except ValueError:
+            return None
+
+    _GROQ_PREFERRED_FALLBACKS = (
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-20b",
+        "llama-3.3-70b-versatile",
+        "meta-llama/llama-4-scout-17b-16e-instruct",
+        "llama-3.1-8b-instant",
+    )
+    _NON_CHAT_MODEL_MARKERS = ("whisper", "orpheus", "prompt-guard", "safeguard", "tts", "stt", "guard")
+
+    async def _discover_groq_fallbacks(self, client: httpx.AsyncClient, base_url: str) -> List[str]:
+        now = asyncio.get_running_loop().time()
+        cached = self._discovered_models_cache.get(base_url)
+        if cached and cached[0] > now:
+            return cached[1]
+        if not hasattr(client, "get"):
+            return list(self._GROQ_PREFERRED_FALLBACKS)
+        try:
+            res = await client.get(
+                f"{base_url}/models",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+            )
+            if res.status_code == 200:
+                data = res.json().get("data", [])
+                live_ids = [
+                    m["id"]
+                    for m in data
+                    if isinstance(m, dict)
+                    and isinstance(m.get("id"), str)
+                    and not any(mark in m["id"].lower() for mark in self._NON_CHAT_MODEL_MARKERS)
+                ]
+                if live_ids:
+                    ordered = [m for m in self._GROQ_PREFERRED_FALLBACKS if m in live_ids]
+                    ordered.extend(m for m in live_ids if m not in ordered)
+                    self._discovered_models_cache[base_url] = (now + 300.0, ordered)
+                    return ordered
+        except Exception:
+            pass
+        return list(self._GROQ_PREFERRED_FALLBACKS)
+
+    async def _openai_models_to_try(self, client: httpx.AsyncClient, base_url: str) -> List[str]:
+        candidates = [self.model]
+        if "groq.com" in base_url.lower() or self.provider == "groq":
+            for fb in await self._discover_groq_fallbacks(client, base_url):
+                if fb not in candidates:
+                    candidates.append(fb)
+        now = asyncio.get_running_loop().time()
+        available = [m for m in candidates if self._rate_limited_until.get(m, 0.0) <= now]
+        return available or candidates
+
+    async def _post_with_retry(
+        self,
+        client: httpx.AsyncClient,
+        url: str,
+        *,
+        fast_failover_on_429: bool = False,
+        **kwargs,
+    ) -> httpx.Response:
         last_exc: Optional[Exception] = None
-        for attempt in range(3):
+        max_attempts = 2 if fast_failover_on_429 else 3
+        for attempt in range(max_attempts):
             try:
                 resp = await client.post(url, **kwargs)
                 if resp.status_code not in RETRYABLE_STATUS_CODES:
                     resp.raise_for_status()
                     return resp
-                last_exc = httpx.HTTPStatusError(
-                    f"HTTP {resp.status_code} from {self.provider}", request=resp.request, response=resp
-                )
+                detail = self._extract_error_detail(resp)
+                msg = f"HTTP {resp.status_code} from {self.provider}" + (f": {detail}" if detail else "")
+                last_exc = httpx.HTTPStatusError(msg, request=resp.request, response=resp)
+                retry_after = self._parse_retry_after(resp)
+                if fast_failover_on_429 and resp.status_code == 429 and (retry_after is None or retry_after > 2.5):
+                    break
+                delay = min(retry_after if retry_after is not None else 1.5 * (2 ** attempt), 5.0)
             except httpx.TransportError as exc:
                 last_exc = exc
-            await asyncio.sleep(2.0 * (2 ** attempt))
+                delay = 1.5 * (2 ** attempt)
+            await asyncio.sleep(delay)
         if last_exc:
             raise last_exc
         raise RuntimeError("LLM request failed after retries")
@@ -124,22 +212,49 @@ class ConfigurableLLMProvider(LLMProvider):
             messages.append({"role": "user", "content": prompt})
 
             base_url = (self.base_url_override or settings.llm_base_url).rstrip("/")
-            resp = await self._post_with_retry(
-                client,
-                f"{base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
-                json={
-                    "model": self.model,
-                    "messages": messages,
-                    "temperature": temperature,
-                    "max_tokens": max_tokens,
-                },
-            )
-            data = resp.json()
+            models_to_try = await self._openai_models_to_try(client, base_url)
+            last_exc: Optional[Exception] = None
+            resp: Optional[httpx.Response] = None
+            content: str = ""
+            for idx, model_name in enumerate(models_to_try):
+                has_fallback = idx < len(models_to_try) - 1
+                try:
+                    resp = await self._post_with_retry(
+                        client,
+                        f"{base_url}/chat/completions",
+                        fast_failover_on_429=has_fallback,
+                        headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                        json={
+                            "model": model_name,
+                            "messages": messages,
+                            "temperature": temperature,
+                            "max_tokens": max_tokens,
+                        },
+                    )
+                    data = resp.json()
+                    content = (data["choices"][0]["message"].get("content") or "").strip()
+                    if not content and has_fallback:
+                        resp = None
+                        continue
+                    break
+                except httpx.HTTPStatusError as exc:
+                    last_exc = exc
+                    status = exc.response.status_code if exc.response is not None else 0
+                    if status in (400, 404, 429, 503):
+                        retry_after = self._parse_retry_after(exc.response)
+                        cooldown = 300.0 if status == 404 else min(max(retry_after or 30.0, 10.0), 60.0)
+                        self._rate_limited_until[model_name] = asyncio.get_running_loop().time() + cooldown
+                        if has_fallback:
+                            continue
+                    raise
+            if resp is None:
+                if last_exc:
+                    raise last_exc
+                raise RuntimeError("LLM request failed after retries")
             self.usage["calls"] += 1
             self.usage["prompt_tokens"] += data.get("usage", {}).get("prompt_tokens", 0)
             self.usage["completion_tokens"] += data.get("usage", {}).get("completion_tokens", 0)
-            return data["choices"][0]["message"]["content"]
+            return content
 
     async def generate_structured(
         self,
@@ -155,10 +270,10 @@ class ConfigurableLLMProvider(LLMProvider):
         last_err: Optional[Exception] = None
         for _ in range(3):
             raw = await self.generate(
-                f"{prompt}\n\nJSON Schema:\n{json.dumps(schema)}",
+                f"{prompt}\n\nJSON Schema:\n{json.dumps(schema, separators=(',', ':'))}",
                 system_prompt=sys_msg,
                 temperature=temperature,
-                max_tokens=8192,
+                max_tokens=3072,
                 json_mode=True,
             )
             cleaned = raw.strip()

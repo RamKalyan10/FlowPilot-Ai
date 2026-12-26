@@ -90,23 +90,32 @@ async function refreshProviderAccessToken(workspaceId, integrationId, provider, 
   return updatedCreds;
 }
 
+export async function findConnectedIntegration({ pool, workspaceId, provider, preferredId }) {
+  const baseSql =
+    'SELECT id, connection_status, access_mode, allowed_permissions_json, token_expires_at FROM integrations WHERE workspace_id = ? AND connection_status = "connected"';
+
+  if (preferredId) {
+    const [byId] = await pool.query(`${baseSql} AND id = ? LIMIT 1`, [workspaceId, preferredId]);
+    if (byId.length > 0) return byId[0];
+  }
+
+  if (provider) {
+    const [byProvider] = await pool.query(`${baseSql} AND provider = ? ORDER BY updated_at DESC LIMIT 1`, [
+      workspaceId,
+      provider,
+    ]);
+    if (byProvider.length > 0) return byProvider[0];
+  }
+
+  return null;
+}
+
 export async function resolveIntegrationContext(workspaceId, provider, integrationId, nodeType, config = {}) {
   const pool = getTidbPool();
-  let query =
-    'SELECT id, connection_status, access_mode, allowed_permissions_json, token_expires_at FROM integrations WHERE workspace_id = ? AND connection_status = "connected"';
-  const params = [workspaceId];
+  const preferredId = config?.integrationId || integrationId;
+  const integration = await findConnectedIntegration({ pool, workspaceId, provider, preferredId });
 
-  if (integrationId) {
-    query += ' AND id = ?';
-    params.push(integrationId);
-  } else {
-    query += ' AND provider = ?';
-    params.push(provider);
-  }
-  query += ' LIMIT 1';
-
-  const [rows] = await pool.query(query, params);
-  if (rows.length === 0) {
+  if (!integration) {
     throw new AppError(
       ERROR_CODES.INTEGRATION_NOT_CONFIGURED,
       `No connected "${provider}" integration found for this workspace`,
@@ -114,7 +123,6 @@ export async function resolveIntegrationContext(workspaceId, provider, integrati
     );
   }
 
-  const integration = rows[0];
   const nodeDef = nodeType ? getNodeDefinition(nodeType) : null;
   const permCheck = isNodeAllowedByPermissions({
     nodeType,
@@ -147,8 +155,8 @@ export async function resolveIntegrationContext(workspaceId, provider, integrati
   return { creds, integration };
 }
 
-async function resolveIntegrationToken(workspaceId, provider, integrationId, nodeType) {
-  const { creds } = await resolveIntegrationContext(workspaceId, provider, integrationId, nodeType);
+async function resolveIntegrationToken(workspaceId, provider, integrationId, nodeType, config = {}) {
+  const { creds } = await resolveIntegrationContext(workspaceId, provider, integrationId, nodeType, config);
   return creds;
 }
 
@@ -310,7 +318,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
 
   // 7. Integration nodes
   if (node.type === 'gmail.list_messages') {
-    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const params = new URLSearchParams({ maxResults: String(config.maxResults || 10) });
     const labelIds = Array.isArray(config.labelIds) ? config.labelIds.filter(Boolean) : [];
     const hasSpamOrTrashLabel = labelIds.includes('SPAM') || labelIds.includes('TRASH');
@@ -341,7 +349,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'gmail.delete_messages') {
-    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     let ids = [];
 
     if (Array.isArray(config.messageIds) && config.messageIds.length > 0) {
@@ -399,7 +407,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'gmail.send_email') {
-    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const rawEmail = [
       `To: ${config.to}`,
       `Subject: ${config.subject}`,
@@ -417,7 +425,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'sheets.read_values') {
-    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const data = await callGoogleApi(
       `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(config.spreadsheetId)}/values/${encodeURIComponent(config.range)}`,
       creds.accessToken
@@ -426,7 +434,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'sheets.append_rows') {
-    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const data = await callGoogleApi(
       `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(config.spreadsheetId)}/values/${encodeURIComponent(config.range)}:append?valueInputOption=USER_ENTERED`,
       creds.accessToken,
@@ -436,7 +444,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'calendar.list_events') {
-    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const calId = encodeURIComponent(config.calendarId || 'primary');
     const data = await callGoogleApi(
       `https://www.googleapis.com/calendar/v3/calendars/${calId}/events?maxResults=${config.maxResults || 10}`,
@@ -446,7 +454,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'github.list_repositories') {
-    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
     const res = await fetch('https://api.github.com/user/repos?per_page=100&sort=updated', {
       headers: {
         Authorization: `Bearer ${creds.accessToken}`,
@@ -475,7 +483,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'drive.upload_file') {
-    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const metadata = { name: config.name || 'FlowPilot-Report', mimeType: config.mimeType || 'text/plain' };
     const folderRef = config.folderId || config.folderName;
     if (folderRef && typeof folderRef === 'string') {
@@ -535,7 +543,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'github.list_issues') {
-    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
     const res = await fetch(
       `https://api.github.com/repos/${config.repository}/issues?state=${config.state || 'open'}`,
       {
@@ -553,7 +561,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'github.create_issue') {
-    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
     const res = await fetch(`https://api.github.com/repos/${config.repository}/issues`, {
       method: 'POST',
       headers: {
@@ -571,7 +579,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'slack.send_message') {
-    const creds = await resolveIntegrationToken(workspaceId, 'slack', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'slack', node.integrationId, node.type, config);
     const res = await fetch('https://slack.com/api/chat.postMessage', {
       method: 'POST',
       headers: {
@@ -587,7 +595,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 
   if (node.type === 'notion.search_pages') {
-    const creds = await resolveIntegrationToken(workspaceId, 'notion', node.integrationId, node.type);
+    const creds = await resolveIntegrationToken(workspaceId, 'notion', node.integrationId, node.type, config);
     const res = await fetch('https://api.notion.com/v1/search', {
       method: 'POST',
       headers: {

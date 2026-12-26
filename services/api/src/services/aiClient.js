@@ -13,7 +13,7 @@ async function callAiService(path, body, correlationId) {
         ...(correlationId ? { 'X-Correlation-Id': correlationId } : {}),
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(60000),
     });
   } catch (err) {
     throw new AppError(ERROR_CODES.AI_SERVICE_ERROR, `AI service unreachable: ${err.message}`, 503);
@@ -21,9 +21,13 @@ async function callAiService(path, body, correlationId) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const defaultMsg =
+      res.status === 429
+        ? 'AI rate limit reached on the upstream model provider. Please wait a few seconds and retry.'
+        : `AI service returned ${res.status}`;
     throw new AppError(
       ERROR_CODES.AI_SERVICE_ERROR,
-      data?.detail || data?.message || `AI service returned ${res.status}`,
+      data?.detail || data?.message || defaultMsg,
       res.status >= 500 ? 502 : res.status
     );
   }

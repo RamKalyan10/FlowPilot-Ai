@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PROVIDER_EXECUTORS } from '../src/nodes/providers/index.js';
+import { findConnectedIntegration } from '../src/nodes/executors.js';
 
 function withMockFetch(handler, fn) {
   const original = globalThis.fetch;
@@ -120,4 +121,26 @@ test('database executors enforce SSRF checks before attempting driver sockets', 
     () => PROVIDER_EXECUTORS.redis('redis.get_key', { key: 'k' }, { redisUrl: 'redis://10.0.0.8:6379' }, integrationRW),
     /Blocked private\/metadata IP/
   );
+});
+
+test('findConnectedIntegration falls back to active provider connection when workflow has stale integrationId', async () => {
+  const queries = [];
+  const mockPool = {
+    query: async (sql, params) => {
+      queries.push({ sql, params });
+      if (sql.includes('AND id = ?')) return [[]]; // stale deleted integrationId
+      if (sql.includes('AND provider = ?')) return [[{ id: 'new-google-id', connection_status: 'connected' }]];
+      return [[]];
+    },
+  };
+
+  const found = await findConnectedIntegration({
+    pool: mockPool,
+    workspaceId: 'ws-1',
+    provider: 'google',
+    preferredId: 'old-deleted-google-id',
+  });
+
+  assert.equal(found?.id, 'new-google-id');
+  assert.equal(queries.length, 2);
 });

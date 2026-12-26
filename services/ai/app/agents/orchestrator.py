@@ -103,7 +103,7 @@ def build_generation_graph(llm: LLMProvider):
         catalog = load_catalog_snapshot()
         valid_node_types = [n["type"] for n in catalog.get("nodes", [])]
         provider_notes = "; ".join(
-            f"{p['provider']} ({', '.join(p.get('actions', [])[:6])}{'...' if len(p.get('actions', [])) > 6 else ''})"
+            f"{p['provider']} ({', '.join(p.get('actions', [])[:4])}{'...' if len(p.get('actions', [])) > 4 else ''})"
             for p in catalog.get("providers", [])
         )
         prev_errors = state.get("validation", {}).get("errors", [])

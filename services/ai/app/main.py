@@ -309,3 +309,18 @@ async def copilot_explain(req: ExplainRequest):
         return {"explanation": text, "usage": llm.get_usage()}
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
+
+
+import httpx as _httpx
+from fastapi.responses import JSONResponse as _JSONResponse
+
+
+@app.exception_handler(_httpx.HTTPStatusError)
+async def handle_upstream_http_error(_request, exc: _httpx.HTTPStatusError):
+    status_code = 429 if exc.response is not None and exc.response.status_code == 429 else 503
+    return _JSONResponse(status_code=status_code, content={"detail": str(exc)})
+
+
+@app.exception_handler(_httpx.TransportError)
+async def handle_upstream_transport_error(_request, exc: _httpx.TransportError):
+    return _JSONResponse(status_code=503, content={"detail": f"Upstream LLM connection failed: {exc}"})
