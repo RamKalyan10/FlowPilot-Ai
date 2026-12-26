@@ -62,22 +62,24 @@ describe('FlowPilot Copilot Frontend', () => {
 
     const launcher = screen.getByTestId('copilot-launcher');
     expect(screen.queryByTestId('copilot-panel')).not.toBeInTheDocument();
+    expect(launcher.textContent).toBe('');
+    expect(launcher.querySelector('img')).toHaveAttribute('src', '/kernel-logo.png');
 
     fireEvent.click(launcher);
     expect(screen.getByTestId('copilot-panel')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Kernel' })).toBeInTheDocument();
+    expect(screen.getAllByAltText('Kernel')[0]).toHaveAttribute('src', '/kernel-logo.png');
 
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(screen.queryByTestId('copilot-panel')).not.toBeInTheDocument();
   });
 
-  it('renders starter prompts, mode switcher, and voice fallback when SpeechRecognition is unavailable', () => {
+  it('renders starter prompts in auto mode without manual mode tabs and shows voice fallback', () => {
     useCopilotStore.setState({ isOpen: true });
     renderWithProviders(<CopilotPanel />);
 
-    expect(screen.getByRole('tab', { name: 'Build' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Navigate' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Help' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(useCopilotStore.getState().mode).toBe('auto');
     expect(screen.getByText(/Create my first automation/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Voice unsupported in this browser/i)).toBeInTheDocument();
   });

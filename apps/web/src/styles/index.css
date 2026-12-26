@@ -220,11 +220,41 @@
   animation: bands-drift 14s ease-in-out infinite;
 }
 
+@keyframes fp-levitate {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.fp-levitate {
+  animation: fp-levitate 3.2s ease-in-out infinite;
+}
+
+@keyframes fp-shadow-pulse {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(0.8);
+    opacity: 0.25;
+  }
+}
+
+.fp-levitate-shadow {
+  animation: fp-shadow-pulse 3.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-marquee,
   .animate-pulse-subtle,
-  .verity-bands-fallback {
+  .verity-bands-fallback,
+  .fp-levitate,
+  .fp-levitate-shadow {
     animation: none !important;
   }
 }

@@ -4,24 +4,13 @@ import {
   Minimize2,
   Plus,
   Settings2,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCopilotStore } from '@/stores/useCopilotStore';
-import { cn } from '@/lib/utils';
-
-const MODES = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'build', label: 'Build' },
-  { id: 'navigate', label: 'Navigate' },
-  { id: 'help', label: 'Help' },
-];
 
 export function CopilotHeader({ currentPage, onNewSession }) {
   const {
-    mode,
-    setMode,
     isFullscreen,
     setFullscreen,
     showHistory,
@@ -35,8 +24,8 @@ export function CopilotHeader({ currentPage, onNewSession }) {
     <header className="border-b px-4 py-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent/30 bg-accent/15 text-accent">
-            <Sparkles className="h-3.5 w-3.5" />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent/30 bg-accent/10">
+            <img src="/kernel-logo.png" alt="Kernel" className="h-6 w-6 object-contain" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -102,26 +91,6 @@ export function CopilotHeader({ currentPage, onNewSession }) {
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>
-      </div>
-
-      <div className="mt-2.5 flex items-center gap-1" role="tablist" aria-label="Kernel mode">
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            role="tab"
-            aria-selected={mode === m.id}
-            onClick={() => setMode(m.id)}
-            className={cn(
-              'rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors',
-              mode === m.id
-                ? 'bg-accent/15 text-accent border border-accent/35'
-                : 'text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground border border-transparent'
-            )}
-          >
-            {m.label}
-          </button>
-        ))}
       </div>
     </header>
   );

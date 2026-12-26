@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react';
 import { getContextualStarterPrompts } from '@/features/copilot/copilotFormatters';
 
 export function SuggestedPrompts({ currentPage, onSelect }) {
@@ -8,7 +7,7 @@ export function SuggestedPrompts({ currentPage, onSelect }) {
     <div className="space-y-3 py-4">
       <div className="rounded-xl border border-[var(--hairline)] bg-background/50 p-3.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-          <Sparkles className="h-3.5 w-3.5 text-accent" />
+          <img src="/kernel-logo.png" alt="Kernel" className="h-5 w-5 object-contain" />
           <span>Ask or speak naturally</span>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">

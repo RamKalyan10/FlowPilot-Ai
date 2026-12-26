@@ -39,7 +39,7 @@ export const useCopilotStore = create((set) => ({
   setFullscreen: (isFullscreen) => set({ isFullscreen: Boolean(isFullscreen) }),
   setShowHistory: (showHistory) => set({ showHistory: Boolean(showHistory), showSettings: false }),
   setShowSettings: (showSettings) => set({ showSettings: Boolean(showSettings), showHistory: false }),
-  setMode: (mode) => set({ mode }),
+  setMode: () => set({ mode: 'auto' }),
   setActiveSessionId: (activeSessionId) => {
     if (typeof window !== 'undefined') {
       if (activeSessionId) window.sessionStorage.setItem('fp_copilot_session_id', activeSessionId);

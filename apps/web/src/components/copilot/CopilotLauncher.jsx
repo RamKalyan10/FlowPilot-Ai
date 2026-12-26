@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useCopilotStore } from '@/stores/useCopilotStore';
 import { cn } from '@/lib/utils';
 
@@ -28,31 +28,38 @@ export function CopilotLauncher() {
     <button
       type="button"
       onClick={toggleOpen}
+      title={isOpen ? 'Close Kernel' : 'Open Kernel (Ctrl+K)'}
       aria-label={isOpen ? 'Close Kernel' : 'Open Kernel'}
       aria-expanded={isOpen}
       data-testid="copilot-launcher"
       className={cn(
-        'fixed right-5 bottom-5 z-40 inline-flex h-12 items-center gap-2.5 rounded-full border px-4 text-sm font-medium shadow-lg backdrop-blur-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'fixed right-10 bottom-6 z-40 inline-flex items-center justify-center rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         isOpen
-          ? 'border-[var(--hairline-strong)] bg-surface text-foreground hover:bg-surface-elevated'
-          : 'border-accent/40 bg-surface/95 text-foreground hover:border-accent hover:shadow-[0_0_24px_-6px_hsl(var(--accent)/0.55)]'
+          ? 'h-11 w-11 border border-[var(--hairline-strong)] bg-surface/95 text-foreground shadow-lg backdrop-blur-md hover:bg-surface-elevated'
+          : 'group flex-col bg-transparent p-1 hover:scale-110'
       )}
     >
-      <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-accent/15 text-accent">
-        {isOpen ? <X className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
-        {isStreaming && !isOpen && (
-          <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-accent animate-pulse" />
-        )}
-      </span>
-      <span className="hidden sm:inline">Kernel</span>
-      {!isOpen && (
-        <kbd className="hidden rounded border border-[var(--hairline-strong)] bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground md:inline">
-          Ctrl+K
-        </kbd>
-      )}
-      {!isOpen && unreadCount > 0 && (
-        <span className="inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-semibold text-accent-foreground">
-          {unreadCount}
+      {isOpen ? (
+        <X className="h-4 w-4" />
+      ) : (
+        <span className="relative flex flex-col items-center">
+          <img
+            src="/kernel-logo.png"
+            alt="Kernel"
+            className="fp-levitate h-[72px] w-[72px] object-contain drop-shadow-[0_10px_20px_hsl(var(--accent)/0.45)]"
+          />
+          <span
+            aria-hidden="true"
+            className="fp-levitate-shadow mt-1 h-1.5 w-11 rounded-full bg-accent/45 blur-[3px]"
+          />
+          {isStreaming && (
+            <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-accent animate-pulse" />
+          )}
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-semibold text-accent-foreground">
+              {unreadCount}
+            </span>
+          )}
         </span>
       )}
     </button>
