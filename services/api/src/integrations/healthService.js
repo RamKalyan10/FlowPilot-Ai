@@ -107,22 +107,6 @@ const HEALTH_VERIFIERS = {
     const d = await r.json().catch(() => ({}));
     return d.ok ? { ok: true, detail: `@${d.result?.username || d.result?.first_name}` } : { ok: false, error: d.description || 'Invalid Telegram bot token' };
   },
-  microsoft_outlook: async (token) => {
-    const r = await fetch('https://graph.microsoft.com/v1.0/me', {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10000),
-    });
-    const d = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, detail: d.userPrincipalName || d.mail || d.displayName } : { ok: false, error: d.error?.message || `Microsoft Graph HTTP ${r.status}` };
-  },
-  microsoft_onedrive: async (token) => {
-    const r = await fetch('https://graph.microsoft.com/v1.0/me/drive', {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10000),
-    });
-    const d = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, detail: `${d.driveType || 'personal'} drive (${d.owner?.user?.displayName || 'OneDrive'})` } : { ok: false, error: d.error?.message || `OneDrive HTTP ${r.status}` };
-  },
   zoom: async (token) => {
     const r = await fetch('https://api.zoom.us/v2/users/me', {
       headers: { Authorization: `Bearer ${token}` },
@@ -191,7 +175,16 @@ const HEALTH_VERIFIERS = {
       signal: AbortSignal.timeout(10000),
     });
     const d = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, detail: d.user?.username || d.user?.email || 'Vercel verified' } : { ok: false, error: d.error?.message || `Vercel HTTP ${r.status}` };
+    if (r.ok) return { ok: true, detail: d.user?.username || d.user?.email || 'Vercel verified' };
+    const pq = creds?.teamId ? `&teamId=${encodeURIComponent(creds.teamId)}` : '';
+    const pr = await fetch(`https://api.vercel.com/v9/projects?limit=1${pq}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10000),
+    });
+    const pd = await pr.json().catch(() => ({}));
+    return pr.ok
+      ? { ok: true, detail: `Vercel (${pd.projects?.length ?? 0} projects)` }
+      : { ok: false, error: d.error?.message || pd.error?.message || `Vercel HTTP ${r.status}` };
   },
   netlify: async (token) => {
     const r = await fetch('https://api.netlify.com/api/v1/user', {
@@ -235,15 +228,6 @@ const HEALTH_VERIFIERS = {
       signal: AbortSignal.timeout(10000),
     });
     return r.ok ? { ok: true, detail: domain } : { ok: false, error: `Freshsales HTTP ${r.status}` };
-  },
-  dropbox: async (token) => {
-    const r = await fetch('https://api.dropboxapi.com/2/users/get_current_account', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10000),
-    });
-    const d = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, detail: d.email || d.name?.display_name } : { ok: false, error: d.error_summary || `Dropbox HTTP ${r.status}` };
   },
   box: async (token) => {
     const r = await fetch('https://api.box.com/2.0/users/me', {
@@ -325,6 +309,13 @@ const HEALTH_VERIFIERS = {
     const d = await r.json().catch(() => ({}));
     return r.ok ? { ok: true, detail: `BigQuery (${creds.projectId})` } : { ok: false, error: d.error?.message || `BigQuery HTTP ${r.status}` };
   },
+  google_cloud_storage: async (_token, creds) => {
+    const gcpToken = await mintGcpServiceAccountToken(creds.serviceAccountJson, 'https://www.googleapis.com/auth/devstorage.read_only');
+    const url = `https://storage.googleapis.com/storage/v1/b?project=${encodeURIComponent(creds.projectId)}&maxResults=1`;
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${gcpToken}` }, signal: AbortSignal.timeout(10000) });
+    const d = await r.json().catch(() => ({}));
+    return r.ok ? { ok: true, detail: `Cloud Storage (${creds.projectId})` } : { ok: false, error: d.error?.message || `Cloud Storage HTTP ${r.status}` };
+  },
   tally: async (token) => {
     const r = await fetch('https://api.tally.so/forms', {
       headers: { Authorization: `Bearer ${token}` },
@@ -405,11 +396,11 @@ export async function runIntegrationHealthCheck({ workspaceId, integrationId }) 
   }
 
   let accessToken = creds.accessToken;
-  if (creds.refreshToken) {
+  if (creds.refreshToken || (integration.provider === 'vercel' && creds.installationId)) {
     const exp = integration.token_expires_at ? new Date(integration.token_expires_at).getTime() : 0;
     if (!exp || exp - Date.now() < 120000) {
       try {
-        const refreshed = await refreshOAuthAccessToken(integration.provider, creds.refreshToken);
+        const refreshed = await refreshOAuthAccessToken(integration.provider, creds.refreshToken, creds);
         if (refreshed?.accessToken) {
           accessToken = refreshed.accessToken;
           await upsertIntegrationWithCredentials({

@@ -2,11 +2,11 @@ from app.validators.workflow_validator import load_catalog_snapshot, validate_wo
 from app.providers.openai_compat import ConfigurableLLMProvider
 
 
-def test_catalog_snapshot_contains_36_providers():
+def test_catalog_snapshot_contains_34_providers():
     snap = load_catalog_snapshot()
     providers = {p["provider"] for p in snap.get("providers", [])}
-    assert len(providers) == 36
-    assert {"telegram", "hubspot", "postgresql", "tally", "zoho_books", "google_gemini", "groq"}.issubset(providers)
+    assert len(providers) == 34
+    assert {"telegram", "hubspot", "postgresql", "google_cloud_storage", "tally", "zoho_books", "google_gemini", "groq"}.issubset(providers)
 
 
 def test_validator_accepts_new_integration_nodes_and_rejects_unknown():

@@ -88,96 +88,6 @@ export const PROVIDER_NODE_DEFINITIONS = [
   }),
 
   // =========================================================================
-  // 2. MICROSOFT OUTLOOK
-  // =========================================================================
-  makeProviderNode({
-    type: 'microsoft_outlook.list_emails',
-    displayName: 'Outlook: List Emails',
-    description: 'List or search messages in Microsoft Outlook via Graph API.',
-    provider: 'microsoft_outlook',
-    configSchema: {
-      properties: {
-        search: { type: 'string', title: 'Search Query' },
-        top: { type: 'integer', title: 'Max Results', default: 10, minimum: 1, maximum: 50 },
-      },
-    },
-  }),
-  makeProviderNode({
-    type: 'microsoft_outlook.get_email',
-    displayName: 'Outlook: Get Email',
-    description: 'Retrieve a specific Outlook email and optional attachments metadata.',
-    provider: 'microsoft_outlook',
-    configSchema: {
-      required: ['messageId'],
-      properties: {
-        messageId: { type: 'string', title: 'Message ID' },
-        includeAttachments: { type: 'boolean', title: 'Include Attachments', default: false },
-      },
-    },
-  }),
-  makeProviderNode({
-    type: 'microsoft_outlook.send_email',
-    displayName: 'Outlook: Send Email',
-    description: 'Send an email via connected Microsoft Outlook account.',
-    provider: 'microsoft_outlook',
-    riskCategory: 'external_communication',
-    supportsIdempotency: false,
-    configSchema: {
-      required: ['to', 'subject', 'body'],
-      properties: {
-        to: { type: 'string', title: 'Recipient Email (comma-separated for multiple)' },
-        cc: { type: 'string', title: 'CC' },
-        subject: { type: 'string', title: 'Subject' },
-        body: { type: 'string', title: 'Body Content' },
-        contentType: { type: 'string', title: 'Format', enum: ['Text', 'HTML'], default: 'Text' },
-      },
-    },
-  }),
-  makeProviderNode({
-    type: 'microsoft_outlook.create_draft',
-    displayName: 'Outlook: Create Draft',
-    description: 'Create an Outlook email draft without sending.',
-    provider: 'microsoft_outlook',
-    riskCategory: 'write',
-    configSchema: {
-      required: ['to', 'subject', 'body'],
-      properties: {
-        to: { type: 'string', title: 'Recipient Email' },
-        subject: { type: 'string', title: 'Subject' },
-        body: { type: 'string', title: 'Draft Body' },
-      },
-    },
-  }),
-  makeProviderNode({
-    type: 'microsoft_outlook.list_calendar_events',
-    displayName: 'Outlook: List Calendar Events',
-    description: 'Retrieve upcoming events from your Microsoft Outlook calendar.',
-    provider: 'microsoft_outlook',
-    configSchema: {
-      properties: {
-        top: { type: 'integer', title: 'Max Events', default: 10, minimum: 1, maximum: 50 },
-      },
-    },
-  }),
-  makeProviderNode({
-    type: 'microsoft_outlook.create_calendar_event',
-    displayName: 'Outlook: Create Calendar Event',
-    description: 'Create an event on Microsoft Outlook Calendar.',
-    provider: 'microsoft_outlook',
-    riskCategory: 'write',
-    configSchema: {
-      required: ['subject', 'startDateTime', 'endDateTime'],
-      properties: {
-        subject: { type: 'string', title: 'Event Subject' },
-        startDateTime: { type: 'string', title: 'Start ISO Datetime' },
-        endDateTime: { type: 'string', title: 'End ISO Datetime' },
-        timeZone: { type: 'string', title: 'Time Zone', default: 'UTC' },
-        body: { type: 'string', title: 'Description' },
-      },
-    },
-  }),
-
-  // =========================================================================
   // 3. ZOOM (FREE/BASIC ENTITLEMENT SAFE)
   // =========================================================================
   makeProviderNode({
@@ -998,126 +908,6 @@ export const PROVIDER_NODE_DEFINITIONS = [
   }),
 
   // =========================================================================
-  // 16. MICROSOFT ONEDRIVE
-  // =========================================================================
-  makeProviderNode({
-    type: 'microsoft_onedrive.list_files',
-    displayName: 'OneDrive: List Files',
-    description: 'List files and folders inside your OneDrive root or subfolder.',
-    provider: 'microsoft_onedrive',
-    configSchema: {
-      properties: {
-        folderPath: { type: 'string', title: 'Folder Path (empty for root)' },
-        top: { type: 'integer', title: 'Max Items', default: 25 },
-      },
-    },
-  }),
-  makeProviderNode({
-    type: 'microsoft_onedrive.search_files',
-    displayName: 'OneDrive: Search Files',
-    description: 'Search files in Microsoft OneDrive.',
-    provider: 'microsoft_onedrive',
-    configSchema: { required: ['query'], properties: { query: { type: 'string', title: 'Search Query' } } },
-  }),
-  makeProviderNode({
-    type: 'microsoft_onedrive.upload_file',
-    displayName: 'OneDrive: Upload Text File',
-    description: 'Upload a file (<= 4 MB) to OneDrive.',
-    provider: 'microsoft_onedrive',
-    riskCategory: 'write',
-    configSchema: {
-      required: ['path', 'content'],
-      properties: {
-        path: { type: 'string', title: 'File Path (e.g. Reports/summary.txt)' },
-        content: { type: 'string', title: 'File Content' },
-      },
-    },
-  }),
-  makeProviderNode({
-    type: 'microsoft_onedrive.download_file',
-    displayName: 'OneDrive: Download File Content',
-    description: 'Download file metadata and text content from OneDrive.',
-    provider: 'microsoft_onedrive',
-    configSchema: { required: ['itemId'], properties: { itemId: { type: 'string', title: 'OneDrive Item ID' } } },
-  }),
-  makeProviderNode({
-    type: 'microsoft_onedrive.create_folder',
-    displayName: 'OneDrive: Create Folder',
-    description: 'Create a folder in Microsoft OneDrive.',
-    provider: 'microsoft_onedrive',
-    riskCategory: 'write',
-    configSchema: {
-      required: ['folderName'],
-      properties: {
-        parentPath: { type: 'string', title: 'Parent Path (optional)' },
-        folderName: { type: 'string', title: 'Folder Name' },
-      },
-    },
-  }),
-
-  // =========================================================================
-  // 17. DROPBOX
-  // =========================================================================
-  makeProviderNode({
-    type: 'dropbox.list_folder',
-    displayName: 'Dropbox: List Folder',
-    description: 'List files and folders inside a Dropbox path.',
-    provider: 'dropbox',
-    configSchema: { properties: { path: { type: 'string', title: 'Folder Path (empty for root)', default: '' } } },
-  }),
-  makeProviderNode({
-    type: 'dropbox.search_files',
-    displayName: 'Dropbox: Search Files',
-    description: 'Search files in Dropbox by keyword.',
-    provider: 'dropbox',
-    configSchema: {
-      required: ['query'],
-      properties: {
-        query: { type: 'string', title: 'Search Query' },
-        path: { type: 'string', title: 'Folder Scope (optional)' },
-      },
-    },
-  }),
-  makeProviderNode({
-    type: 'dropbox.upload_file',
-    displayName: 'Dropbox: Upload File',
-    description: 'Upload content to a file path in Dropbox.',
-    provider: 'dropbox',
-    riskCategory: 'write',
-    configSchema: {
-      required: ['path', 'content'],
-      properties: {
-        path: { type: 'string', title: 'Target Path (must start with /)' },
-        content: { type: 'string', title: 'File Content' },
-        mode: { type: 'string', title: 'Write Mode', enum: ['add', 'overwrite'], default: 'overwrite' },
-      },
-    },
-  }),
-  makeProviderNode({
-    type: 'dropbox.download_file',
-    displayName: 'Dropbox: Download File',
-    description: 'Download text file contents from Dropbox.',
-    provider: 'dropbox',
-    configSchema: { required: ['path'], properties: { path: { type: 'string', title: 'File Path (starts with /)' } } },
-  }),
-  makeProviderNode({
-    type: 'dropbox.create_folder',
-    displayName: 'Dropbox: Create Folder',
-    description: 'Create a folder in Dropbox.',
-    provider: 'dropbox',
-    riskCategory: 'write',
-    configSchema: { required: ['path'], properties: { path: { type: 'string', title: 'Folder Path (starts with /)' } } },
-  }),
-  makeProviderNode({
-    type: 'dropbox.create_shared_link',
-    displayName: 'Dropbox: Create Shared Link',
-    description: 'Create or retrieve a Dropbox shared link for a file or folder.',
-    provider: 'dropbox',
-    riskCategory: 'write',
-    configSchema: { required: ['path'], properties: { path: { type: 'string', title: 'File or Folder Path' } } },
-  }),
-
-  // =========================================================================
   // 18. BOX
   // =========================================================================
   makeProviderNode({
@@ -1692,6 +1482,67 @@ export const PROVIDER_NODE_DEFINITIONS = [
         sql: { type: 'string', title: 'Standard SQL Query' },
         queryParameters: { type: 'array', title: 'BigQuery Named QueryParameters JSON', default: [] },
         maximumBytesBilled: { type: 'string', title: 'Max Bytes Billed Guard', default: '1073741824' },
+      },
+    },
+  }),
+
+  // =========================================================================
+  // 26B. GOOGLE CLOUD STORAGE
+  // =========================================================================
+  makeProviderNode({
+    type: 'google_cloud_storage.list_buckets',
+    displayName: 'Cloud Storage: List Buckets',
+    description: 'List Cloud Storage buckets inside the connected GCP project.',
+    provider: 'google_cloud_storage',
+    configSchema: {
+      properties: {
+        prefix: { type: 'string', title: 'Bucket Name Prefix (optional)' },
+        maxResults: { type: 'integer', title: 'Max Results', default: 50, minimum: 1, maximum: 500 },
+      },
+    },
+  }),
+  makeProviderNode({
+    type: 'google_cloud_storage.list_objects',
+    displayName: 'Cloud Storage: List Objects',
+    description: 'List files/objects inside a Google Cloud Storage bucket.',
+    provider: 'google_cloud_storage',
+    configSchema: {
+      required: ['bucket'],
+      properties: {
+        bucket: { type: 'string', title: 'Bucket Name' },
+        prefix: { type: 'string', title: 'Object Prefix / Folder' },
+        maxResults: { type: 'integer', title: 'Max Results', default: 100, minimum: 1, maximum: 1000 },
+      },
+    },
+  }),
+  makeProviderNode({
+    type: 'google_cloud_storage.get_object',
+    displayName: 'Cloud Storage: Get Object',
+    description: 'Download object metadata or text/JSON content from a Cloud Storage bucket.',
+    provider: 'google_cloud_storage',
+    configSchema: {
+      required: ['bucket', 'objectName'],
+      properties: {
+        bucket: { type: 'string', title: 'Bucket Name' },
+        objectName: { type: 'string', title: 'Object Path / Name' },
+        asText: { type: 'boolean', title: 'Download Content as Text', default: true },
+      },
+    },
+  }),
+  makeProviderNode({
+    type: 'google_cloud_storage.upload_object',
+    displayName: 'Cloud Storage: Upload Object',
+    description: 'Upload text or JSON content as an object into a Cloud Storage bucket.',
+    provider: 'google_cloud_storage',
+    riskCategory: 'write',
+    supportsIdempotency: false,
+    configSchema: {
+      required: ['bucket', 'objectName', 'content'],
+      properties: {
+        bucket: { type: 'string', title: 'Bucket Name' },
+        objectName: { type: 'string', title: 'Object Path / Name' },
+        content: { type: 'string', title: 'Content' },
+        contentType: { type: 'string', title: 'Content Type', default: 'text/plain; charset=utf-8' },
       },
     },
   }),

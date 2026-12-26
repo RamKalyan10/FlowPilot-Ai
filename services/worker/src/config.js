@@ -38,18 +38,12 @@ export const workerConfig = {
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
   },
   oauth: {
-    microsoft: {
-      clientId: process.env.MICROSOFT_CLIENT_ID || '',
-      clientSecret: process.env.MICROSOFT_CLIENT_SECRET || '',
-      tenantId: process.env.MICROSOFT_TENANT_ID || 'common',
-    },
     zoom: { clientId: process.env.ZOOM_CLIENT_ID || '', clientSecret: process.env.ZOOM_CLIENT_SECRET || '' },
     zoho: {
       clientId: process.env.ZOHO_CLIENT_ID || '',
       clientSecret: process.env.ZOHO_CLIENT_SECRET || '',
       accountsUrl: process.env.ZOHO_ACCOUNTS_URL || 'https://accounts.zoho.in',
     },
-    dropbox: { clientId: process.env.DROPBOX_CLIENT_ID || '', clientSecret: process.env.DROPBOX_CLIENT_SECRET || '' },
     box: { clientId: process.env.BOX_CLIENT_ID || '', clientSecret: process.env.BOX_CLIENT_SECRET || '' },
     gitlab: {
       clientId: process.env.GITLAB_CLIENT_ID || '',
@@ -58,6 +52,10 @@ export const workerConfig = {
     },
     asana: { clientId: process.env.ASANA_CLIENT_ID || '', clientSecret: process.env.ASANA_CLIENT_SECRET || '' },
     bitbucket: { clientId: process.env.BITBUCKET_CLIENT_ID || '', clientSecret: process.env.BITBUCKET_CLIENT_SECRET || '' },
+    vercel: {
+      clientId: process.env.VERCEL_CLIENT_ID || '',
+      clientSecret: process.env.VERCEL_CLIENT_SECRET || '',
+    },
   },
 };
 

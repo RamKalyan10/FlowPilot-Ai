@@ -484,3 +484,74 @@ export async function executeBigQuery(action, config, creds, integration) {
 
   throw new AppError(ERROR_CODES.VALIDATION_ERROR, `Unsupported BigQuery action: ${action}`, 400);
 }
+
+export async function executeGoogleCloudStorage(action, config, creds, integration) {
+  const isWrite = action === 'google_cloud_storage.upload_object';
+  if (isWrite) assertWritePermission(integration, 'google_cloud_storage', action);
+  const scope = isWrite
+    ? 'https://www.googleapis.com/auth/devstorage.read_write'
+    : 'https://www.googleapis.com/auth/devstorage.read_only';
+  const token = await mintGcpAccessToken(creds.serviceAccountJson, scope);
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  const base = 'https://storage.googleapis.com/storage/v1';
+
+  if (action === 'google_cloud_storage.list_buckets') {
+    const params = new URLSearchParams({
+      project: creds.projectId,
+      maxResults: String(Math.min(Number(config.maxResults || 50), 500)),
+    });
+    if (config.prefix) params.set('prefix', String(config.prefix));
+    return providerFetch(`${base}/b?${params.toString()}`, { headers }, { provider: 'Google Cloud Storage' });
+  }
+
+  if (action === 'google_cloud_storage.list_objects') {
+    const params = new URLSearchParams({
+      maxResults: String(Math.min(Number(config.maxResults || 100), 1000)),
+    });
+    if (config.prefix) params.set('prefix', String(config.prefix));
+    return providerFetch(
+      `${base}/b/${encodeURIComponent(config.bucket)}/o?${params.toString()}`,
+      { headers },
+      { provider: 'Google Cloud Storage' }
+    );
+  }
+
+  if (action === 'google_cloud_storage.get_object') {
+    const url = `${base}/b/${encodeURIComponent(config.bucket)}/o/${encodeURIComponent(config.objectName)}`;
+    const meta = await providerFetch(url, { headers }, { provider: 'Google Cloud Storage' });
+    if (config.asText === false) {
+      return { metadata: meta };
+    }
+    const contentRes = await fetch(`${url}?alt=media`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(20000),
+    });
+    const text = await contentRes.text();
+    if (!contentRes.ok) {
+      throw new AppError(ERROR_CODES.INTEGRATION_ERROR, `Google Cloud Storage HTTP ${contentRes.status}: ${text.slice(0, 200)}`, 502);
+    }
+    return { metadata: meta, content: text };
+  }
+
+  if (action === 'google_cloud_storage.upload_object') {
+    const bodyText = typeof config.content === 'string' ? config.content : JSON.stringify(config.content ?? '', null, 2);
+    const params = new URLSearchParams({
+      uploadType: 'media',
+      name: String(config.objectName),
+    });
+    return providerFetch(
+      `https://storage.googleapis.com/upload/storage/v1/b/${encodeURIComponent(config.bucket)}/o?${params.toString()}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': config.contentType || 'text/plain; charset=utf-8',
+        },
+        body: bodyText,
+      },
+      { provider: 'Google Cloud Storage', supportsRetry: false }
+    );
+  }
+
+  throw new AppError(ERROR_CODES.VALIDATION_ERROR, `Unsupported Google Cloud Storage action: ${action}`, 400);
+}

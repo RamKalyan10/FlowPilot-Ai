@@ -12,16 +12,6 @@ function getWorkerRefreshConfig(provider) {
       clientId: workerConfig.google.clientId,
       clientSecret: workerConfig.google.clientSecret,
     },
-    microsoft_outlook: {
-      url: `https://login.microsoftonline.com/${o.microsoft?.tenantId || 'common'}/oauth2/v2.0/token`,
-      clientId: o.microsoft?.clientId,
-      clientSecret: o.microsoft?.clientSecret,
-    },
-    microsoft_onedrive: {
-      url: `https://login.microsoftonline.com/${o.microsoft?.tenantId || 'common'}/oauth2/v2.0/token`,
-      clientId: o.microsoft?.clientId,
-      clientSecret: o.microsoft?.clientSecret,
-    },
     zoom: { url: 'https://zoom.us/oauth/token', clientId: o.zoom?.clientId, clientSecret: o.zoom?.clientSecret, basic: true },
     zoho_crm: {
       url: `${(o.zoho?.accountsUrl || 'https://accounts.zoho.in').replace(/\/$/, '')}/oauth/v2/token`,
@@ -33,7 +23,6 @@ function getWorkerRefreshConfig(provider) {
       clientId: o.zoho?.clientId,
       clientSecret: o.zoho?.clientSecret,
     },
-    dropbox: { url: 'https://api.dropboxapi.com/oauth2/token', clientId: o.dropbox?.clientId, clientSecret: o.dropbox?.clientSecret },
     box: { url: 'https://api.box.com/oauth2/token', clientId: o.box?.clientId, clientSecret: o.box?.clientSecret },
     gitlab: {
       url: `${(o.gitlab?.baseUrl || 'https://gitlab.com').replace(/\/$/, '')}/oauth/token`,
@@ -47,17 +36,29 @@ function getWorkerRefreshConfig(provider) {
       clientSecret: o.bitbucket?.clientSecret,
       basic: true,
     },
+    vercel: {
+      url: 'https://api.vercel.com/v2/oauth/access_token',
+      clientId: o.vercel?.clientId,
+      clientSecret: o.vercel?.clientSecret,
+      basic: true,
+    },
   };
   return map[provider] || null;
 }
 
 async function refreshProviderAccessToken(workspaceId, integrationId, provider, creds) {
   const cfg = getWorkerRefreshConfig(provider);
-  if (!cfg || !creds?.refreshToken || !cfg.clientId || !cfg.clientSecret) {
+  const isVercelClientCreds = provider === 'vercel' && creds?.installationId && !creds?.refreshToken;
+  if (!cfg || (!creds?.refreshToken && !isVercelClientCreds) || !cfg.clientId || !cfg.clientSecret) {
     return null;
   }
   const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
-  const form = new URLSearchParams({ refresh_token: creds.refreshToken, grant_type: 'refresh_token' });
+  const form = isVercelClientCreds
+    ? new URLSearchParams({
+        grant_type: 'client_credentials',
+        installation_id: String(creds.installationId),
+      })
+    : new URLSearchParams({ refresh_token: creds.refreshToken, grant_type: 'refresh_token' });
   if (cfg.basic) {
     headers.Authorization = `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString('base64')}`;
   } else {
@@ -73,7 +74,7 @@ async function refreshProviderAccessToken(workspaceId, integrationId, provider, 
   const updatedCreds = {
     ...creds,
     accessToken: data.access_token,
-    refreshToken: data.refresh_token || creds.refreshToken,
+    refreshToken: data.refresh_token || creds.refreshToken || null,
   };
   const encrypted = encryptCredentialDoc(updatedCreds);
   const db = await getMongoDb();
@@ -81,7 +82,11 @@ async function refreshProviderAccessToken(workspaceId, integrationId, provider, 
     { integrationId, workspaceId },
     { $set: { ...encrypted, updatedAt: new Date() } }
   );
-  const expiresAt = data.expires_in ? new Date(Date.now() + Number(data.expires_in) * 1000) : null;
+  const expiresAt = data.expires_in
+    ? new Date(Date.now() + Number(data.expires_in) * 1000)
+    : isVercelClientCreds
+      ? new Date(Date.now() + 3600 * 1000)
+      : null;
   const pool = getTidbPool();
   await pool.query(
     'UPDATE integrations SET token_expires_at = ?, last_synced_at = UTC_TIMESTAMP(3), last_error = NULL, updated_at = UTC_TIMESTAMP(3) WHERE id = ?',
@@ -145,7 +150,7 @@ export async function resolveIntegrationContext(workspaceId, provider, integrati
   }
   let creds = decryptCredentialDoc(doc);
 
-  if (creds.refreshToken) {
+  if (creds.refreshToken || (provider === 'vercel' && creds.installationId)) {
     const exp = integration.token_expires_at ? new Date(integration.token_expires_at).getTime() : 0;
     if (!exp || exp - Date.now() < 120000) {
       const refreshed = await refreshProviderAccessToken(workspaceId, integration.id, provider, creds);
@@ -406,6 +411,15 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     }
   }
 
+  if (node.type === 'gmail.read_message') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const data = await callGoogleApi(
+      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(config.messageId)}?format=${encodeURIComponent(config.format || 'full')}`,
+      creds.accessToken
+    );
+    return { output: data, selectedPort: 'output' };
+  }
+
   if (node.type === 'gmail.send_email') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const rawEmail = [
@@ -420,6 +434,24 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
       'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
       creds.accessToken,
       { method: 'POST', body: JSON.stringify({ raw: encoded }) }
+    );
+    return { output: data, selectedPort: 'output' };
+  }
+
+  if (node.type === 'gmail.create_draft') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const rawEmail = [
+      `To: ${config.to}`,
+      `Subject: ${config.subject}`,
+      'Content-Type: text/plain; charset="UTF-8"',
+      '',
+      config.body || '',
+    ].join('\r\n');
+    const encoded = Buffer.from(rawEmail).toString('base64url');
+    const data = await callGoogleApi(
+      'https://gmail.googleapis.com/gmail/v1/users/me/drafts',
+      creds.accessToken,
+      { method: 'POST', body: JSON.stringify({ message: { raw: encoded } }) }
     );
     return { output: data, selectedPort: 'output' };
   }
@@ -443,12 +475,41 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     return { output: data, selectedPort: 'output' };
   }
 
+  if (node.type === 'sheets.update_cells') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const data = await callGoogleApi(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(config.spreadsheetId)}/values/${encodeURIComponent(config.range)}?valueInputOption=USER_ENTERED`,
+      creds.accessToken,
+      { method: 'PUT', body: JSON.stringify({ values: config.values || [] }) }
+    );
+    return { output: data, selectedPort: 'output' };
+  }
+
   if (node.type === 'calendar.list_events') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const calId = encodeURIComponent(config.calendarId || 'primary');
     const data = await callGoogleApi(
       `https://www.googleapis.com/calendar/v3/calendars/${calId}/events?maxResults=${config.maxResults || 10}`,
       creds.accessToken
+    );
+    return { output: data, selectedPort: 'output' };
+  }
+
+  if (node.type === 'calendar.create_event') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const calId = encodeURIComponent(config.calendarId || 'primary');
+    const data = await callGoogleApi(
+      `https://www.googleapis.com/calendar/v3/calendars/${calId}/events`,
+      creds.accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          summary: config.summary,
+          description: config.description || '',
+          start: { dateTime: config.startTime },
+          end: { dateTime: config.endTime },
+        }),
+      }
     );
     return { output: data, selectedPort: 'output' };
   }
@@ -540,6 +601,121 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error?.message || `Google Drive API error (${res.status})`);
     return { output: data, selectedPort: 'output' };
+  }
+
+  if (node.type === 'drive.list_files') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const params = new URLSearchParams({
+      pageSize: String(config.pageSize || 20),
+      fields: 'files(id,name,mimeType,modifiedTime,webViewLink)',
+    });
+    if (config.query) params.set('q', String(config.query));
+    const data = await callGoogleApi(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, creds.accessToken);
+    return { output: data, selectedPort: 'output' };
+  }
+
+  if (node.type === 'docs.create_document') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const doc = await callGoogleApi('https://docs.googleapis.com/v1/documents', creds.accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ title: config.title || 'Untitled FlowPilot Document' }),
+    });
+    if (config.content && doc.documentId) {
+      const text = typeof config.content === 'string' ? config.content : JSON.stringify(config.content, null, 2);
+      await callGoogleApi(
+        `https://docs.googleapis.com/v1/documents/${encodeURIComponent(doc.documentId)}:batchUpdate`,
+        creds.accessToken,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            requests: [{ insertText: { location: { index: 1 }, text } }],
+          }),
+        }
+      );
+    }
+    return {
+      output: {
+        documentId: doc.documentId,
+        title: doc.title,
+        url: `https://docs.google.com/document/d/${doc.documentId}/edit`,
+      },
+      selectedPort: 'output',
+    };
+  }
+
+  if (node.type === 'docs.get_document') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const doc = await callGoogleApi(
+      `https://docs.googleapis.com/v1/documents/${encodeURIComponent(config.documentId)}`,
+      creds.accessToken
+    );
+    const textParts = [];
+    for (const elem of doc.body?.content || []) {
+      for (const pElem of elem.paragraph?.elements || []) {
+        if (pElem.textRun?.content) textParts.push(pElem.textRun.content);
+      }
+    }
+    return {
+      output: {
+        documentId: doc.documentId,
+        title: doc.title,
+        revisionId: doc.revisionId,
+        text: textParts.join(''),
+      },
+      selectedPort: 'output',
+    };
+  }
+
+  if (node.type === 'docs.append_text') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const doc = await callGoogleApi(
+      `https://docs.googleapis.com/v1/documents/${encodeURIComponent(config.documentId)}`,
+      creds.accessToken
+    );
+    const content = doc.body?.content || [];
+    const lastEndIndex = content.length > 0 ? Math.max(1, (content[content.length - 1].endIndex || 2) - 1) : 1;
+    const text = typeof config.text === 'string' ? config.text : JSON.stringify(config.text, null, 2);
+    const updated = await callGoogleApi(
+      `https://docs.googleapis.com/v1/documents/${encodeURIComponent(config.documentId)}:batchUpdate`,
+      creds.accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          requests: [{ insertText: { location: { index: lastEndIndex }, text } }],
+        }),
+      }
+    );
+    return { output: { documentId: doc.documentId, replies: updated.replies || [] }, selectedPort: 'output' };
+  }
+
+  if (node.type === 'forms.create_form') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const info = { title: config.title || 'Untitled Form' };
+    if (config.documentTitle) info.documentTitle = config.documentTitle;
+    const data = await callGoogleApi('https://forms.googleapis.com/v1/forms', creds.accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ info }),
+    });
+    return { output: data, selectedPort: 'output' };
+  }
+
+  if (node.type === 'forms.get_form') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const data = await callGoogleApi(
+      `https://forms.googleapis.com/v1/forms/${encodeURIComponent(config.formId)}`,
+      creds.accessToken
+    );
+    return { output: data, selectedPort: 'output' };
+  }
+
+  if (node.type === 'forms.list_responses') {
+    const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const pageSize = Math.min(Number(config.pageSize || 50), 200);
+    const data = await callGoogleApi(
+      `https://forms.googleapis.com/v1/forms/${encodeURIComponent(config.formId)}/responses?pageSize=${pageSize}`,
+      creds.accessToken
+    );
+    return { output: { responses: data.responses || [], count: (data.responses || []).length }, selectedPort: 'output' };
   }
 
   if (node.type === 'github.list_issues') {

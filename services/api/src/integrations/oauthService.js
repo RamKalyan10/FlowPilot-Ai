@@ -60,28 +60,6 @@ function getOAuthProviderConfig(provider) {
       defaultLabel: 'Notion Workspace',
       defaultAccountId: 'notion-ws',
     },
-    microsoft_outlook: {
-      authUrl: `https://login.microsoftonline.com/${config.oauth.microsoft.tenantId}/oauth2/v2.0/authorize`,
-      tokenUrl: `https://login.microsoftonline.com/${config.oauth.microsoft.tenantId}/oauth2/v2.0/token`,
-      clientId: config.oauth.microsoft.clientId,
-      clientSecret: config.oauth.microsoft.clientSecret,
-      redirectUri: callback,
-      pkce: true,
-      extraAuthParams: { response_mode: 'query' },
-      defaultLabel: 'Microsoft Outlook',
-      defaultAccountId: 'outlook-user',
-    },
-    microsoft_onedrive: {
-      authUrl: `https://login.microsoftonline.com/${config.oauth.microsoft.tenantId}/oauth2/v2.0/authorize`,
-      tokenUrl: `https://login.microsoftonline.com/${config.oauth.microsoft.tenantId}/oauth2/v2.0/token`,
-      clientId: config.oauth.microsoft.clientId,
-      clientSecret: config.oauth.microsoft.clientSecret,
-      redirectUri: callback,
-      pkce: true,
-      extraAuthParams: { response_mode: 'query' },
-      defaultLabel: 'Microsoft OneDrive',
-      defaultAccountId: 'onedrive-user',
-    },
     zoom: {
       authUrl: 'https://zoom.us/oauth/authorize',
       tokenUrl: 'https://zoom.us/oauth/token',
@@ -145,6 +123,17 @@ function getOAuthProviderConfig(provider) {
       defaultLabel: 'Netlify Account',
       defaultAccountId: 'netlify-user',
     },
+    vercel: {
+      authUrl: `https://vercel.com/integrations/${encodeURIComponent(config.oauth.vercel.slug || 'flowpilot-ai')}/new`,
+      tokenUrl: 'https://api.vercel.com/v2/oauth/access_token',
+      clientId: config.oauth.vercel.clientId,
+      clientSecret: config.oauth.vercel.clientSecret,
+      redirectUri: callback,
+      pkce: false,
+      installUrlOnly: true,
+      defaultLabel: 'Vercel Account',
+      defaultAccountId: 'vercel-user',
+    },
     hubspot: {
       authUrl: 'https://app.hubspot.com/oauth/authorize',
       tokenUrl: 'https://api.hubapi.com/oauth/v1/token',
@@ -178,17 +167,6 @@ function getOAuthProviderConfig(provider) {
       extraAuthParams: { access_type: 'offline', prompt: 'consent' },
       defaultLabel: 'Zoho Books',
       defaultAccountId: 'zoho-books-org',
-    },
-    dropbox: {
-      authUrl: 'https://www.dropbox.com/oauth2/authorize',
-      tokenUrl: 'https://api.dropboxapi.com/oauth2/token',
-      clientId: config.oauth.dropbox.clientId,
-      clientSecret: config.oauth.dropbox.clientSecret,
-      redirectUri: callback,
-      pkce: true,
-      extraAuthParams: { token_access_type: 'offline' },
-      defaultLabel: 'Dropbox Account',
-      defaultAccountId: 'dropbox-user',
     },
     box: {
       authUrl: 'https://account.box.com/api/oauth2/authorize',
@@ -243,6 +221,10 @@ export async function createOAuthAuthorizationUrl({ provider, workspaceId, userI
     'EX',
     STATE_TTL_SECONDS
   );
+
+  if (oauthCfg.installUrlOnly) {
+    return `${oauthCfg.authUrl}?${new URLSearchParams({ state }).toString()}`;
+  }
 
   const scopes = requestedScopes?.length ? requestedScopes : spec.scopes;
   const params = new URLSearchParams({
@@ -341,25 +323,42 @@ export async function exchangeOAuthCode({ provider, code, codeVerifier }) {
   return {
     accessToken: data.access_token,
     refreshToken: data.refresh_token || null,
-    expiresAt: data.expires_in ? new Date(Date.now() + Number(data.expires_in) * 1000) : null,
+    expiresAt: data.expires_in
+      ? new Date(Date.now() + Number(data.expires_in) * 1000)
+      : provider === 'vercel' && data.installation_id
+        ? new Date(Date.now() + 3600 * 1000)
+        : null,
     scopes: typeof data.scope === 'string' ? data.scope.split(/[\s,]+/).filter(Boolean) : [],
-    providerAccountId: data.workspace_id || data.account_id || data.user_id || oauthCfg.defaultAccountId,
-    accountLabel: data.workspace_name || data.team_name || oauthCfg.defaultLabel,
+    providerAccountId: data.installation_id || data.workspace_id || data.account_id || data.user_id || oauthCfg.defaultAccountId,
+    accountLabel: data.team_id ? `${oauthCfg.defaultLabel} (${data.team_id})` : data.workspace_name || data.team_name || oauthCfg.defaultLabel,
+    installationId: data.installation_id || null,
+    teamId: data.team_id || null,
   };
 }
 
-export async function refreshOAuthAccessToken(provider, refreshToken) {
+export async function refreshOAuthAccessToken(provider, refreshToken, creds = {}) {
   const oauthCfg = getOAuthProviderConfig(provider);
-  if (!oauthCfg || !refreshToken || !oauthCfg.clientId || !oauthCfg.clientSecret) {
+  if (!oauthCfg || !oauthCfg.clientId || !oauthCfg.clientSecret) {
+    return null;
+  }
+
+  const isVercelClientCreds = provider === 'vercel' && creds?.installationId && !refreshToken;
+  if (!refreshToken && !isVercelClientCreds) {
     return null;
   }
 
   const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
-  const form = new URLSearchParams({
-    grant_type: 'refresh_token',
-    refresh_token: refreshToken,
-  });
-  if (oauthCfg.basicAuthTokenExchange) {
+  const form = isVercelClientCreds
+    ? new URLSearchParams({
+        grant_type: 'client_credentials',
+        installation_id: String(creds.installationId),
+      })
+    : new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+      });
+
+  if (oauthCfg.basicAuthTokenExchange || isVercelClientCreds) {
     const basic = Buffer.from(`${oauthCfg.clientId}:${oauthCfg.clientSecret}`).toString('base64');
     headers.Authorization = `Basic ${basic}`;
   } else {
@@ -375,12 +374,16 @@ export async function refreshOAuthAccessToken(provider, refreshToken) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) {
-    const errMsg = data.error_description || data.error || `Token refresh HTTP ${res.status}`;
+    const errMsg = data.error_description || data.error?.message || data.error || `Token refresh HTTP ${res.status}`;
     throw new AppError(ERROR_CODES.INTEGRATION_AUTH_ERROR, errMsg, 401);
   }
   return {
     accessToken: data.access_token,
-    refreshToken: data.refresh_token || refreshToken,
-    expiresAt: data.expires_in ? new Date(Date.now() + Number(data.expires_in) * 1000) : null,
+    refreshToken: data.refresh_token || refreshToken || null,
+    expiresAt: data.expires_in
+      ? new Date(Date.now() + Number(data.expires_in) * 1000)
+      : isVercelClientCreds
+        ? new Date(Date.now() + 3600 * 1000)
+        : null,
   };
 }

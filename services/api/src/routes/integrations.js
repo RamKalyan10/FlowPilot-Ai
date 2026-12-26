@@ -206,7 +206,7 @@ function getPrimaryAppUrl() {
 router.get('/:provider/callback', async (req, res) => {
   const appUrl = getPrimaryAppUrl();
   try {
-    const { code, state, error } = req.query;
+    const { code, state, error, configurationId, teamId } = req.query;
     if (error) {
       return res.redirect(`${appUrl}/integrations?error=${encodeURIComponent(String(error))}`);
     }
@@ -221,6 +221,9 @@ router.get('/:provider/callback', async (req, res) => {
       codeVerifier: stateData.codeVerifier,
     });
 
+    const installationId = tokenData.installationId || (configurationId ? String(configurationId) : null);
+    const resolvedTeamId = tokenData.teamId || (teamId ? String(teamId) : null);
+
     await upsertIntegrationWithCredentials({
       workspaceId: stateData.workspaceId,
       provider: stateData.provider,
@@ -230,6 +233,8 @@ router.get('/:provider/callback', async (req, res) => {
       credentials: {
         accessToken: tokenData.accessToken,
         refreshToken: tokenData.refreshToken || null,
+        ...(installationId ? { installationId } : {}),
+        ...(resolvedTeamId ? { teamId: resolvedTeamId } : {}),
         ...(stateData.extraConfig || {}),
       },
       connectedBy: stateData.userId,

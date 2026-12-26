@@ -1,6 +1,5 @@
 import {
   executeTelegram,
-  executeMicrosoftOutlook,
   executeZoom,
   executeTodoist,
   executeAsana,
@@ -18,8 +17,6 @@ import {
   executeFreshsales,
 } from './devToolsAndCrm.js';
 import {
-  executeMicrosoftOneDrive,
-  executeDropbox,
   executeBox,
   executeMiro,
   executeTally,
@@ -35,11 +32,11 @@ import {
   executeMongoDbAtlas,
   executeRedisProvider,
   executeBigQuery,
+  executeGoogleCloudStorage,
 } from './databases.js';
 
 export const PROVIDER_EXECUTORS = {
   telegram: executeTelegram,
-  microsoft_outlook: executeMicrosoftOutlook,
   zoom: executeZoom,
   todoist: executeTodoist,
   asana: executeAsana,
@@ -53,8 +50,6 @@ export const PROVIDER_EXECUTORS = {
   hubspot: executeHubSpot,
   zoho_crm: executeZohoCrm,
   freshsales: executeFreshsales,
-  microsoft_onedrive: executeMicrosoftOneDrive,
-  dropbox: executeDropbox,
   box: executeBox,
   miro: executeMiro,
   supabase: executeSupabase,
@@ -64,6 +59,7 @@ export const PROVIDER_EXECUTORS = {
   mongodb_atlas: executeMongoDbAtlas,
   redis: executeRedisProvider,
   google_bigquery: executeBigQuery,
+  google_cloud_storage: executeGoogleCloudStorage,
   tally: executeTally,
   zoho_books: executeZohoBooks,
   google_gemini: executeGoogleGemini,

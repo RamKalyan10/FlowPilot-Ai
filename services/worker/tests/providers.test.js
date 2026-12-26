@@ -36,7 +36,6 @@ test('HTTP/REST/AI provider executors execute actions cleanly with mocked provid
 
   const cases = [
     ['telegram', 'telegram.send_message', { chatId: '100', text: 'hi' }, () => jsonResp({ ok: true, result: { message_id: 99, chat: { id: 100 } } })],
-    ['microsoft_outlook', 'microsoft_outlook.list_emails', { top: 5 }, () => jsonResp({ value: [{ id: 'm1', subject: 'Hello' }] })],
     ['zoom', 'zoom.list_meetings', { type: 'upcoming' }, () => jsonResp({ meetings: [{ id: 111, topic: 'Standup' }] })],
     ['todoist', 'todoist.create_task', { content: 'Ship feature' }, () => jsonResp({ id: 't1', content: 'Ship feature' })],
     ['asana', 'asana.create_task', { name: 'Audit integrations' }, () => jsonResp({ data: { gid: 'a1', name: 'Audit integrations' } })],
@@ -50,8 +49,6 @@ test('HTTP/REST/AI provider executors execute actions cleanly with mocked provid
     ['hubspot', 'hubspot.search_objects', { objectType: 'contacts', query: 'a@b.com' }, () => jsonResp({ total: 1, results: [{ id: 'c1' }] })],
     ['zoho_crm', 'zoho_crm.list_records', { moduleName: 'Leads' }, () => jsonResp({ data: [{ id: 'z1' }] })],
     ['freshsales', 'freshsales.search_records', { query: 'acme' }, () => jsonResp([{ id: 'f1' }])],
-    ['microsoft_onedrive', 'microsoft_onedrive.list_files', {}, () => jsonResp({ value: [{ id: 'od1', name: 'doc.txt' }] })],
-    ['dropbox', 'dropbox.list_folder', { path: '' }, () => jsonResp({ entries: [{ name: 'file.txt' }] })],
     ['box', 'box.list_folder', { folderId: '0' }, () => jsonResp({ entries: [{ id: 'b1' }] })],
     ['miro', 'miro.list_boards', {}, () => jsonResp({ data: [{ id: 'm1', name: 'Roadmap' }] })],
     ['supabase', 'supabase.select_rows', { table: 'leads' }, () => jsonResp([{ id: 1 }])],

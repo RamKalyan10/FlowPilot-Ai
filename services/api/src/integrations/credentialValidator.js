@@ -145,7 +145,7 @@ export async function validateAndNormalizeDirectCredentials(provider, rawInput =
     credentials = { accessToken: 'db-uri-stored', redisUrl: uri };
     accountLabel = parsed.hostname;
     providerAccountId = `redis-${parsed.hostname}`;
-  } else if (provider === 'firebase' || provider === 'google_bigquery') {
+  } else if (provider === 'firebase' || provider === 'google_bigquery' || provider === 'google_cloud_storage') {
     const projectId = String(rawInput.projectId || '').trim();
     const sa = parseServiceAccountJson(rawInput.serviceAccountJson);
     const resolvedProject = projectId || sa.project_id;

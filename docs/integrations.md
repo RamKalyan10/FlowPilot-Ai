@@ -17,8 +17,6 @@ ${API_BASE_URL}/api/v1/integrations/<provider>/callback
 ```
 
 Examples on Render:
-- `microsoft_outlook`: `https://your-api.onrender.com/api/v1/integrations/microsoft_outlook/callback`
-- `microsoft_onedrive`: `https://your-api.onrender.com/api/v1/integrations/microsoft_onedrive/callback`
 - `zoom`: `https://your-api.onrender.com/api/v1/integrations/zoom/callback`
 - `zoho_crm`: `https://your-api.onrender.com/api/v1/integrations/zoho_crm/callback`
 - `zoho_books`: `https://your-api.onrender.com/api/v1/integrations/zoho_books/callback`
@@ -49,7 +47,6 @@ Database integrations (`supabase`, `postgresql`, `mysql`, `firebase`, `mongodb_a
 | `discord` | Communication | Bot Token | Bot Token in UI or `DISCORD_BOT_TOKEN` | `discord.send_message` | Bot must be invited with channel permissions |
 | `webhooks` | Developer Tools | HMAC Secret | Generated per workflow | `trigger.webhook` | Built-in signed HTTP receiver |
 | `telegram` | Communication | Bot Token | `@BotFather` Bot Token (+ optional `TELEGRAM_WEBHOOK_SECRET`) | `send_message`, `send_media`, `get_updates` + Webhook | Bots cannot message users until user chats first |
-| `microsoft_outlook` | Communication | OAuth 2.0 (PKCE) | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID=common` | `list_emails`, `get_email`, `send_email`, `create_draft`, `list_calendar_events`, `create_calendar_event` + Email Poll | Personal accounts use `/common`; shared org mailboxes require M365 Business |
 | `zoom` | Communication | OAuth 2.0 (PKCE) | `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` | `get_current_user`, `list_meetings`, `get_meeting`, `create_meeting` + Meeting Poll | Free Basic caps group meetings at 40 min; cloud recordings/webinars require paid Zoom plan |
 | `todoist` | Project Management | API Token / OAuth | UI API Token (`Settings -> Integrations -> Developer`) or `TODOIST_CLIENT_ID` | `list_projects`, `list_tasks`, `create_task`, `update_task`, `complete_task`, `reopen_task`, `delete_task` + Task Poll | Free plan allows 5 active projects |
 | `asana` | Project Management | PAT / OAuth (PKCE) | UI PAT or `ASANA_CLIENT_ID`, `ASANA_CLIENT_SECRET` | `list_workspaces`, `list_projects`, `list_tasks`, `create_task`, `update_task` | Free workspaces capped at 150 API req/min; Portfolios require paid |
@@ -63,8 +60,6 @@ Database integrations (`supabase`, `postgresql`, `mysql`, `firebase`, `mongodb_a
 | `hubspot` | CRM | Private App Token / OAuth | UI Private App Token (`pat-...`) or `HUBSPOT_CLIENT_ID` | `list_objects`, `search_objects`, `create_contact`, `update_contact`, `create_company`, `create_deal` + Contact Poll | Search API limited to 5 req/s on Free CRM |
 | `zoho_crm` | CRM | OAuth 2.0 | `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_ACCOUNTS_URL` | `list_records`, `search_records`, `create_record`, `update_record` + Lead Poll | Region-locked domains (`.com` vs `.in`); daily API credits apply |
 | `freshsales` | CRM | Domain + API Key | UI Freshsales Domain + API Key | `search_records`, `create_record`, `update_record` | Strict hourly API quota on Free plan |
-| `microsoft_onedrive` | Storage | OAuth 2.0 (PKCE) | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID=common` | `list_files`, `search_files`, `upload_file`, `download_file`, `create_folder` + File Poll | Simple upload capped at 4 MB; SharePoint sites require Business |
-| `dropbox` | Storage | OAuth 2.0 (PKCE) | `DROPBOX_CLIENT_ID`, `DROPBOX_CLIENT_SECRET` | `list_folder`, `search_files`, `upload_file`, `download_file`, `create_folder`, `create_shared_link` + Folder Poll | 2 GB Basic storage; short-lived tokens auto-refreshed |
 | `box` | Storage | OAuth 2.0 (PKCE) / Dev Token | `BOX_CLIENT_ID`, `BOX_CLIENT_SECRET` (or 60-min Developer Token in UI) | `list_folder`, `search_files`, `upload_file`, `download_file`, `create_folder`, `create_shared_link` | **Single-user Developer / Individual tier is not for multi-user commercial production; Developer Tokens expire after 60 minutes** |
 | `miro` | Storage | OAuth 2.0 / Token | `MIRO_CLIENT_ID`+`SECRET` or Access Token in UI | `list_boards`, `list_items`, `create_sticky_note`, `update_item` | Free plan capped at 3 editable boards |
 | `supabase` | Databases | Project URL + Key | UI HTTPS Project URL + `anon` / `service_role` Key | `list_tables`, `select_rows`, `insert_rows`, `update_rows` + DB Webhook | Free projects pause after 7 days inactivity; defaults Read-Only |

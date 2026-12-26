@@ -22,9 +22,9 @@ function mockJsonResponse(body, status = 200) {
   });
 }
 
-test('catalog exposes all 36 providers and accurate metadata flags', () => {
+test('catalog exposes all 34 providers and accurate metadata flags', () => {
   const providers = getCatalogWithStatus();
-  assert.equal(providers.length, 36);
+  assert.equal(providers.length, 34);
   const pgSpec = getProviderSpec('postgresql');
   assert.equal(pgSpec.isDatabase, true);
   assert.equal(pgSpec.isConfigured(), true);
@@ -91,8 +91,6 @@ test('validateAndNormalizeDirectCredentials verifies bot tokens, AI keys, and re
 test('verifyProviderHealth verifies HTTP/OAuth/AI providers and reports 401 errors accurately', async () => {
   const providers = [
     'telegram',
-    'microsoft_outlook',
-    'microsoft_onedrive',
     'zoom',
     'todoist',
     'asana',
@@ -106,7 +104,6 @@ test('verifyProviderHealth verifies HTTP/OAuth/AI providers and reports 401 erro
     'hubspot',
     'zoho_crm',
     'freshsales',
-    'dropbox',
     'box',
     'miro',
     'tally',
@@ -145,4 +142,33 @@ test('GCP JWT helper signature sanity check', () => {
   const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
   assert.ok(pem.includes('BEGIN PRIVATE KEY'));
+});
+
+test('vercel supports hybrid oauth2 + client_credentials short-lived token refresh', async () => {
+  const { refreshOAuthAccessToken } = await import('../src/integrations/oauthService.js');
+  const { config } = await import('../src/config/env.js');
+  const spec = getProviderSpec('vercel');
+  assert.equal(spec.authType, 'oauth2');
+  assert.equal(spec.isConfigured(), true);
+
+  const prev = { ...config.oauth.vercel };
+  config.oauth.vercel.clientId = 'oac_test';
+  config.oauth.vercel.clientSecret = 'sec_test';
+  try {
+    await withMockFetch(
+      (url, init) => {
+        assert.equal(url, 'https://api.vercel.com/v2/oauth/access_token');
+        assert.match(String(init.body), /grant_type=client_credentials/);
+        assert.match(String(init.body), /installation_id=icfg_123/);
+        return mockJsonResponse({ access_token: 'vcel_short_lived_ok', expires_in: 3600 });
+      },
+      async () => {
+        const refreshed = await refreshOAuthAccessToken('vercel', null, { installationId: 'icfg_123' });
+        assert.equal(refreshed.accessToken, 'vcel_short_lived_ok');
+        assert.ok(refreshed.expiresAt instanceof Date);
+      }
+    );
+  } finally {
+    Object.assign(config.oauth.vercel, prev);
+  }
 });

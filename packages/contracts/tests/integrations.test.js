@@ -23,7 +23,6 @@ import {
 
 const EXPECTED_30_NEW = [
   'telegram',
-  'microsoft_outlook',
   'zoom',
   'todoist',
   'asana',
@@ -37,8 +36,6 @@ const EXPECTED_30_NEW = [
   'hubspot',
   'zoho_crm',
   'freshsales',
-  'microsoft_onedrive',
-  'dropbox',
   'box',
   'miro',
   'supabase',
@@ -48,26 +45,30 @@ const EXPECTED_30_NEW = [
   'mongodb_atlas',
   'redis',
   'google_bigquery',
+  'google_cloud_storage',
   'tally',
   'zoho_books',
   'google_gemini',
   'groq',
 ];
 
-test('catalog registers all 6 existing + 30 new providers with valid metadata and actions', () => {
+test('catalog registers all 6 existing + 28 new providers with valid metadata and actions', () => {
   const providerIds = new Set(PROVIDER_CATALOG.map((p) => p.provider));
-  assert.equal(PROVIDER_CATALOG.length, 36);
+  assert.equal(PROVIDER_CATALOG.length, 34);
   for (const id of EXPECTED_30_NEW) {
     assert.ok(providerIds.has(id), `Missing provider ${id}`);
     const actions = listProviderNodeTypes(id);
     assert.ok(actions.length >= 2, `Expected at least 2 actions for ${id}, got ${actions.length}`);
   }
+  const googleActions = new Set(listProviderNodeTypes('google'));
+  assert.ok(googleActions.has('docs.create_document'));
+  assert.ok(googleActions.has('forms.list_responses'));
   const vercel = PROVIDER_CATALOG.find((p) => p.provider === 'vercel');
   assert.equal(vercel.freeTier.commercialUseAllowed, false);
 });
 
 test('every provider node passes workflow validation', () => {
-  assert.ok(PROVIDER_NODE_DEFINITIONS.length >= 130);
+  assert.ok(PROVIDER_NODE_DEFINITIONS.length >= 120);
   for (const nodeDef of PROVIDER_NODE_DEFINITIONS) {
     const sampleConfig = {};
     for (const reqField of nodeDef.configSchema?.required || []) {

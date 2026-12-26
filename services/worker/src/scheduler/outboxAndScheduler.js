@@ -119,18 +119,6 @@ export async function processDueSchedules() {
 }
 
 const POLLING_SPECS = {
-  microsoft_outlook: {
-    action: 'microsoft_outlook.list_emails',
-    config: { top: 5 },
-    extractLatest: (res) => res?.messages?.[0],
-    extractId: (item) => item?.id,
-  },
-  microsoft_onedrive: {
-    action: 'microsoft_onedrive.list_files',
-    config: { top: 5 },
-    extractLatest: (res) => res?.value?.[0],
-    extractId: (item) => item?.id,
-  },
   zoom: {
     action: 'zoom.list_meetings',
     config: { type: 'upcoming', pageSize: 5 },
@@ -154,12 +142,6 @@ const POLLING_SPECS = {
     config: { moduleName: 'Leads', perPage: 5 },
     extractLatest: (res) => res?.data?.[0],
     extractId: (item) => item?.id,
-  },
-  dropbox: {
-    action: 'dropbox.list_folder',
-    config: { path: '' },
-    extractLatest: (res) => res?.entries?.[0],
-    extractId: (item) => item?.id || item?.rev,
   },
 };
 

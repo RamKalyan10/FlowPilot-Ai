@@ -10,7 +10,7 @@ This guide covers **both**:
 
 | Setup Model | Count | Integrations | Who Configures Credentials? |
 |---|---:|---|---|
-| **OAuth-Only** | **9** | Google Workspace, GitHub, Slack, Microsoft Outlook, Microsoft OneDrive, Zoom, Dropbox, Zoho CRM, Zoho Books | **Admin** creates OAuth App in provider portal + adds env vars → **User** clicks Connect & signs in |
+| **OAuth-Only** | **6** | Google Workspace, GitHub, Slack, Zoom, Zoho CRM, Zoho Books | **Admin** creates OAuth App in provider portal + adds env vars → **User** clicks Connect & signs in |
 | **Hybrid (OAuth or User Token)** | **9** | Notion, Todoist, Asana, GitLab, Bitbucket, Netlify, HubSpot, Box, Miro | **Already works right now** if User pastes their own Token/PAT; optional Admin OAuth env vars enable 1-click sign-in |
 | **User Self-Service Token / URI / JSON** | **17** | Discord, Telegram, Azure DevOps, Jenkins, Vercel, Docker Hub, Freshsales, Supabase, PostgreSQL, MySQL / TiDB, Firebase, MongoDB Atlas, Redis, Google BigQuery, Tally, Google Gemini, Groq | **User** pastes their own API Key, Bot Token, PAT, TLS URI, or Service Account JSON directly in FlowPilot UI *(encrypted with AES-256-GCM)* |
 | **Built-in** | **1** | Webhooks | **No connection required** — configure directly on the workflow canvas |
@@ -78,27 +78,7 @@ Replace `<YOUR_RENDER_API_DOMAIN>` with your deployed Express API host (e.g. `fl
   SLACK_SIGNING_SECRET=...
   ```
 
-#### 4. Microsoft Outlook & OneDrive (`microsoft_outlook` + `microsoft_onedrive` — 1 Azure App)
-- **Portal:** [Azure Portal → App registrations](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade)
-- **Redirect URIs (add ALL needed under Web):**
-  - `http://localhost:4000/api/v1/integrations/microsoft_outlook/callback`
-  - `http://localhost:4000/api/v1/integrations/microsoft_onedrive/callback`
-  - `https://<YOUR_RENDER_API_DOMAIN>/api/v1/integrations/microsoft_outlook/callback`
-  - `https://<YOUR_RENDER_API_DOMAIN>/api/v1/integrations/microsoft_onedrive/callback`
-- **Steps:**
-  1. Click **+ New registration**.
-  2. For **Supported account types**, choose **"Accounts in any organizational directory and personal Microsoft accounts"** (required so free `@outlook.com` / `@hotmail.com` accounts work!).
-  3. Add the **Web** Redirect URIs above under **Authentication**.
-  4. Open **Certificates & secrets → + New client secret** and copy the **Value** immediately (not the Secret ID).
-  5. Under **API permissions → Add a permission → Microsoft Graph → Delegated**, add `User.Read`, `Mail.ReadWrite`, `Mail.Send`, `Calendars.ReadWrite`, `Files.ReadWrite`, `offline_access`.
-- **Backend Variables:**
-  ```env
-  MICROSOFT_CLIENT_ID=...
-  MICROSOFT_CLIENT_SECRET=...
-  MICROSOFT_TENANT_ID=common
-  ```
-
-#### 5. Zoom (`zoom`)
+#### 4. Zoom (`zoom`)
 - **Portal:** [Zoom App Marketplace → Develop → Build App](https://marketplace.zoom.us/develop/create)
 - **Redirect URI:** `<API_BASE_URL>/api/v1/integrations/zoom/callback`
 - **Steps:**
@@ -109,19 +89,6 @@ Replace `<YOUR_RENDER_API_DOMAIN>` with your deployed Express API host (e.g. `fl
   ```env
   ZOOM_CLIENT_ID=...
   ZOOM_CLIENT_SECRET=...
-  ```
-
-#### 6. Dropbox (`dropbox`)
-- **Portal:** [Dropbox App Console](https://www.dropbox.com/developers/apps)
-- **Redirect URIs:** `<API_BASE_URL>/api/v1/integrations/dropbox/callback`
-- **Steps:**
-  1. Click **Create app → Scoped access → Full Dropbox** (or App folder).
-  2. Open the **Permissions** tab, check `files.metadata.read`, `files.metadata.write`, `files.content.read`, `files.content.write`, `sharing.write`, and **click Submit at the bottom** *(easy to miss — OAuth fails if skipped!)*.
-  3. Open **Settings → OAuth 2 → Redirect URIs** and copy App key & App secret.
-- **Backend Variables:**
-  ```env
-  DROPBOX_CLIENT_ID=...
-  DROPBOX_CLIENT_SECRET=...
   ```
 
 #### 7. Zoho CRM & Zoho Books (`zoho_crm` + `zoho_books` — 1 Zoho App)
@@ -203,14 +170,7 @@ Inside FlowPilot → **Integrations**, click **ⓘ** on any card to preview step
   4. **Important:** Open your new bot (`t.me/<your_bot>`) and tap **Start** (or add it to your group/channel as Admin) before testing — Telegram blocks bots from messaging users first.
 - **Unlocks:** `telegram.send_message`, `telegram.send_media`, `telegram.get_updates` + webhook trigger.
 
-#### 5. Microsoft Outlook
-- **Method:** 1-Click OAuth 2.0
-- **Steps:**
-  1. Click **Connect** on Microsoft Outlook.
-  2. Sign in with your `@outlook.com`, `@hotmail.com`, or Microsoft 365 work account and click **Accept**.
-- **Unlocks:** `microsoft_outlook.list_emails`, `get_email`, `send_email`, `create_draft`, `list_calendar_events`, `create_calendar_event` + email poll trigger.
-
-#### 6. Zoom
+#### 5. Zoom
 - **Method:** 1-Click OAuth 2.0
 - **Steps:**
   1. Click **Connect** on Zoom, log in to your Zoom account (Free Basic or Pro), and click **Allow**.
@@ -342,16 +302,6 @@ Inside FlowPilot → **Integrations**, click **ⓘ** on any card to preview step
   3. Open the **Configuration** tab → copy **Internal Integration Secret (`ntn_...`)** and paste it into FlowPilot **Connect**.
   4. **Crucial step in Notion:** Open every Notion page or database you want automated → click **`•••`** (top-right) → **Connections** → select your FlowPilot integration. Without this, Notion returns 0 pages.
 - **Unlocks:** `notion.search_pages`, `create_page`, `query_database`.
-
-#### 22. Microsoft OneDrive
-- **Method:** 1-Click OAuth 2.0
-- **Steps:** Click **Connect** on OneDrive, sign in with your personal Microsoft or M365 account, and click **Accept**.
-- **Unlocks:** `microsoft_onedrive.list_files`, `search_files`, `upload_file`, `download_file`, `create_folder` + file poll trigger.
-
-#### 23. Dropbox
-- **Method:** 1-Click OAuth 2.0
-- **Steps:** Click **Connect** on Dropbox, log in to Dropbox, and click **Allow**.
-- **Unlocks:** `dropbox.list_folder`, `search_files`, `upload_file`, `download_file`, `create_folder`, `create_shared_link` + folder poll trigger.
 
 #### 24. Box
 - **Method:** 60-min Developer Token *(or OAuth 2.0 if enabled)*

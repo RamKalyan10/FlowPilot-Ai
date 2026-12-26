@@ -20,13 +20,13 @@ export const PROVIDER_SETUP_GUIDES = {
   google: guide(
     'Google Account Permissions',
     'https://myaccount.google.com/permissions',
-    'Sign in with your Google account in one click to connect Gmail, Google Sheets, Calendar, and Drive.',
+    'Sign in with your Google account in one click to connect Gmail, Docs, Sheets, Forms, Calendar, and Drive.',
     [
       'Click Connect on the Google Workspace card in FlowPilot.',
       'Choose the Gmail or Google Workspace account you want to automate.',
-      'If prompted during Testing mode, click Continue / Allow so FlowPilot can request Gmail, Drive, Sheets, and Calendar permissions.',
-      'Make sure the permission checkboxes (Gmail, Sheets, Calendar, Drive) are checked and click Continue.',
-      'Once redirected back to FlowPilot, click Manage anytime to restrict specific access (e.g. Mail Read vs Mail Send vs Mail Delete).',
+      'If prompted during Testing mode, click Continue / Allow so FlowPilot can request Gmail, Docs, Sheets, Forms, Calendar, and Drive permissions.',
+      'Make sure the permission checkboxes are checked and click Continue.',
+      'Once redirected back to FlowPilot, click Manage anytime to restrict specific access (e.g. Mail Read vs Docs Write vs Forms Read).',
     ],
     {
       navigationPath: ['FlowPilot', 'Click Connect', 'Sign in with Google', 'Allow Permissions', 'Connected'],
@@ -38,7 +38,7 @@ export const PROVIDER_SETUP_GUIDES = {
         primaryButton: 'Continue',
         highlights: [
           { area: 'Account selection', action: 'Sign in with your personal Gmail or Google Workspace email' },
-          { area: 'Permissions screen', action: 'Check Gmail, Drive, Sheets & Calendar boxes -> click Continue' },
+          { area: 'Permissions screen', action: 'Check Gmail, Docs, Drive, Sheets, Forms & Calendar boxes -> click Continue' },
         ],
       },
     }
@@ -93,30 +93,6 @@ export const PROVIDER_SETUP_GUIDES = {
       },
     }
   ),
-  microsoft_outlook: guide(
-    'Microsoft Account Consent',
-    'https://account.live.com/consent/Manage',
-    'Sign in with your personal Outlook/Hotmail or work Microsoft 365 account to automate emails and calendar events.',
-    [
-      'Click Connect on the Microsoft Outlook card in FlowPilot.',
-      'Sign in with your Outlook, Hotmail, Live, or Microsoft 365 email address.',
-      'Review the Mail and Calendar permissions and click Accept / Yes.',
-      'Once returned to FlowPilot, open Manage anytime to toggle Mail Read, Mail Write, or Calendar permissions.',
-    ],
-    {
-      navigationPath: ['FlowPilot', 'Click Connect', 'Microsoft Sign-In', 'Accept Permissions'],
-      tokenPreview: '1-Click Microsoft Sign-In',
-      uiMock: {
-        addressBar: 'login.microsoftonline.com',
-        tabs: ['Sign in', 'Permissions requested', 'Connected'],
-        activeTab: 'Permissions requested',
-        primaryButton: 'Accept',
-        highlights: [
-          { area: 'Personal or Work account', action: 'Sign in with @outlook.com, @hotmail.com, or M365 work email' },
-        ],
-      },
-    }
-  ),
   zoom: guide(
     'Zoom Installed Apps',
     'https://marketplace.zoom.us/user/installed',
@@ -161,54 +137,6 @@ export const PROVIDER_SETUP_GUIDES = {
         primaryButton: 'Accept',
         highlights: [
           { area: 'Zoho CRM Region', action: 'Ensure your Zoho account matches the active region (.in / .com / .eu)' },
-        ],
-      },
-    }
-  ),
-  microsoft_onedrive: guide(
-    'Microsoft Account Consent',
-    'https://account.live.com/consent/Manage',
-    'Sign in with your Microsoft account to browse, upload, download, and organize OneDrive files.',
-    [
-      'Click Connect on the OneDrive card in FlowPilot.',
-      'Sign in with your personal Microsoft or Microsoft 365 account.',
-      'Click Accept to allow FlowPilot to read and upload files in your OneDrive.',
-      'Use Manage on the card anytime to switch between Read-Only and Read & Write file permissions.',
-    ],
-    {
-      navigationPath: ['FlowPilot', 'Click Connect', 'Microsoft Sign-In', 'Accept File Access'],
-      tokenPreview: '1-Click Microsoft OneDrive Sign-In',
-      uiMock: {
-        addressBar: 'login.microsoftonline.com',
-        tabs: ['Sign in', 'OneDrive Access', 'Connected'],
-        activeTab: 'OneDrive Access',
-        primaryButton: 'Accept',
-        highlights: [
-          { area: 'File Permissions', action: 'Approve Files.ReadWrite to enable reading and uploading files' },
-        ],
-      },
-    }
-  ),
-  dropbox: guide(
-    'Dropbox Connected Apps',
-    'https://www.dropbox.com/account/connected_apps',
-    'Sign in with your Dropbox account to list folders, search files, upload/download, and generate share links.',
-    [
-      'Click Connect on the Dropbox card in FlowPilot.',
-      'Sign in to your Dropbox account if prompted.',
-      'Review the file & sharing permissions and click Allow.',
-      'Once redirected back to FlowPilot, your Dropbox connection is ready for workflows.',
-    ],
-    {
-      navigationPath: ['FlowPilot', 'Click Connect', 'Dropbox Sign-In', 'Click Allow'],
-      tokenPreview: '1-Click Dropbox Sign-In',
-      uiMock: {
-        addressBar: 'dropbox.com/oauth2/authorize',
-        tabs: ['Sign in', 'App Permissions', 'Allow'],
-        activeTab: 'App Permissions',
-        primaryButton: 'Allow',
-        highlights: [
-          { area: 'Permissions', action: 'Click Allow so FlowPilot can list, upload, and share files' },
         ],
       },
     }
@@ -486,24 +414,24 @@ export const PROVIDER_SETUP_GUIDES = {
     }
   ),
   vercel: guide(
-    'Vercel Account Tokens',
+    'Vercel Integrations & Tokens',
     'https://vercel.com/account/tokens',
-    'Connect your Vercel account to inspect projects, check deployments, and trigger builds.',
+    'Connect your Vercel account or Team in one click via Vercel OAuth (or paste a personal Vercel Access Token).',
     [
-      'Open vercel.com and click your Profile Avatar (top-right) -> Account Settings -> Tokens (or go to vercel.com/account/tokens).',
-      'In Create Token: enter "FlowPilot" as Token Name, choose Scope (Full Account or your Team), pick an expiration, and click Create.',
-      'Copy the generated token and paste it into FlowPilot Connect (only add Team ID if the token is scoped to a Team).',
+      'Click Connect on the Vercel card in FlowPilot to install and authorize the Vercel integration in one click.',
+      'Select your Personal Account or Vercel Team and pick the projects FlowPilot can monitor or deploy.',
+      'Or, to use a personal token instead: open vercel.com/account/tokens, create a token, and paste it under manual credentials.',
     ],
     {
-      navigationPath: ['Vercel Dashboard', 'Avatar -> Account Settings', 'Tokens', 'Create'],
-      tokenPreview: 'vcel_••••••••••••••••••••',
+      navigationPath: ['FlowPilot', 'Click Connect', 'Vercel Install / Authorize', 'Connected'],
+      tokenPreview: '1-Click Vercel OAuth (or vcel_... Token)',
       uiMock: {
-        addressBar: 'vercel.com/account/tokens',
-        tabs: ['General', 'Authentication', 'Tokens'],
-        activeTab: 'Tokens',
-        primaryButton: 'Create',
+        addressBar: 'vercel.com/integrations/flowpilot-ai/new',
+        tabs: ['Choose Account / Team', 'Select Projects', 'Add Integration'],
+        activeTab: 'Choose Account / Team',
+        primaryButton: 'Add Integration',
         highlights: [
-          { area: 'Team ID (optional)', action: 'Leave blank for Personal Hobby accounts; copy from Team Settings for Teams' },
+          { area: 'Team or Personal', action: 'Select the Vercel account/team and approve project & deployment scopes' },
         ],
       },
     }
@@ -817,6 +745,30 @@ export const PROVIDER_SETUP_GUIDES = {
         primaryButton: 'Add key -> JSON',
         highlights: [
           { area: 'Roles needed', action: 'BigQuery Data Viewer + BigQuery Job User' },
+        ],
+      },
+    }
+  ),
+  google_cloud_storage: guide(
+    'Google Cloud Storage Service Accounts',
+    'https://console.cloud.google.com/iam-admin/serviceaccounts',
+    'Connect Google Cloud Storage buckets using a GCP Service Account JSON key.',
+    [
+      'Open Google Cloud Console -> IAM & Admin -> Service Accounts -> click + Create Service Account.',
+      'Grant role: "Storage Object Viewer" (read-only) or "Storage Object User" / "Storage Admin" (for listing buckets & uploading objects).',
+      'Click the Service Account -> Keys tab -> Add key -> Create new key -> JSON -> Create to download the key file.',
+      'Paste the full .json contents + your GCP Project ID into FlowPilot Connect.',
+    ],
+    {
+      navigationPath: ['Google Cloud', 'IAM & Admin -> Service Accounts', 'Keys tab', 'Add key -> JSON'],
+      tokenPreview: 'GCP Project ID + {"type":"service_account",...}',
+      uiMock: {
+        addressBar: 'console.cloud.google.com/iam-admin/serviceaccounts',
+        tabs: ['Details', 'Permissions', 'Keys'],
+        activeTab: 'Keys',
+        primaryButton: 'Add key -> JSON',
+        highlights: [
+          { area: 'Roles needed', action: 'Storage Object Viewer or Storage Object User' },
         ],
       },
     }

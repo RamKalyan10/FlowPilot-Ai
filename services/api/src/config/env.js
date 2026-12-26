@@ -65,11 +65,6 @@ export const config = {
       redirectUri: process.env.NOTION_REDIRECT_URI || 'http://localhost:4000/api/v1/integrations/notion/callback',
       apiToken: process.env.NOTION_API_TOKEN || '',
     },
-    microsoft: {
-      clientId: process.env.MICROSOFT_CLIENT_ID || '',
-      clientSecret: process.env.MICROSOFT_CLIENT_SECRET || '',
-      tenantId: process.env.MICROSOFT_TENANT_ID || 'common',
-    },
     zoom: {
       clientId: process.env.ZOOM_CLIENT_ID || '',
       clientSecret: process.env.ZOOM_CLIENT_SECRET || '',
@@ -95,6 +90,11 @@ export const config = {
       clientId: process.env.NETLIFY_CLIENT_ID || '',
       clientSecret: process.env.NETLIFY_CLIENT_SECRET || '',
     },
+    vercel: {
+      clientId: process.env.VERCEL_CLIENT_ID || '',
+      clientSecret: process.env.VERCEL_CLIENT_SECRET || '',
+      slug: process.env.VERCEL_INTEGRATION_SLUG || 'flowpilot-ai',
+    },
     hubspot: {
       clientId: process.env.HUBSPOT_CLIENT_ID || '',
       clientSecret: process.env.HUBSPOT_CLIENT_SECRET || '',
@@ -105,10 +105,6 @@ export const config = {
       accountsUrl: process.env.ZOHO_ACCOUNTS_URL || 'https://accounts.zoho.in',
       crmApiUrl: process.env.ZOHO_CRM_API_URL || 'https://www.zohoapis.in',
       booksApiUrl: process.env.ZOHO_BOOKS_API_URL || 'https://www.zohoapis.in/books/v3',
-    },
-    dropbox: {
-      clientId: process.env.DROPBOX_CLIENT_ID || '',
-      clientSecret: process.env.DROPBOX_CLIENT_SECRET || '',
     },
     box: {
       clientId: process.env.BOX_CLIENT_ID || '',

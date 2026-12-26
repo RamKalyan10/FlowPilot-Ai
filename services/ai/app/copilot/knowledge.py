@@ -10,7 +10,7 @@ FLOWPILOT_KNOWLEDGE = {
         "generator": "/generate — Natural-language AI Workflow Generator powered by LangGraph.",
         "workflows": "/workflows — Automation Library to search, open, activate, pause, or delete workflows.",
         "editor": "/editor/:workflowId — React Flow visual builder for nodes, edges, config JSON, validation, simulation, test run, live run, and version saving.",
-        "integrations": "/integrations — Hub for 36 integrations (OAuth 2.0, API Keys, PATs, Bot Tokens, Databases, and AI Providers like Google Gemini and Groq) with AES-256-GCM credential vault and read_only / read_write / disabled access restrictions.",
+        "integrations": "/integrations — Hub for 34 integrations (OAuth 2.0, API Keys, PATs, Bot Tokens, Databases, and AI Providers like Google Gemini and Groq) with AES-256-GCM credential vault and read_only / read_write / disabled access restrictions.",
         "executions": "/executions — Real-time execution history, node-by-node timing/output/error inspection, AI failure diagnosis, retry, cancel, and inline human approval.",
         "approvals": "/approvals — Human-in-the-loop review queue to approve or reject sensitive writes, external communications, and destructive actions.",
         "templates": "/templates — Pre-built workflow templates ready to clone into your workspace.",
@@ -31,7 +31,7 @@ FLOWPILOT_KNOWLEDGE = {
         "AI Nodes: ai.generate_text, ai.summarize, ai.classify, ai.extract, ai.structured_output, ai.transform",
         "Logic & Flow: logic.if_else (JSON Logic condition, 'true'/'false' output ports), logic.filter, logic.switch, flow.delay, flow.approval, flow.loop, flow.parallel",
         "Data & HTTP: data.transform (safe template mapping like {{nodes.prev.output}}), http.request (SSRF-protected outbound HTTP)",
-        "Integrations: gmail.*, sheets.*, calendar.*, drive.*, github.*, slack.*, notion.*, discord.*, telegram.*, microsoft_outlook.*, zoom.*, todoist.*, asana.*, gitlab.*, bitbucket.*, azure_devops.*, jenkins.*, vercel.*, netlify.*, docker_hub.*, hubspot.*, zoho_crm.*, freshsales.*, microsoft_onedrive.*, dropbox.*, box.*, miro.*, supabase.*, postgresql.*, mysql.*, firebase.*, mongodb_atlas.*, redis.*, google_bigquery.*, tally.*, zoho_books.*, google_gemini.*, groq.*",
+        "Integrations: gmail.*, docs.*, sheets.*, forms.*, calendar.*, drive.*, github.*, slack.*, notion.*, discord.*, telegram.*, zoom.*, todoist.*, asana.*, gitlab.*, bitbucket.*, azure_devops.*, jenkins.*, vercel.*, netlify.*, docker_hub.*, hubspot.*, zoho_crm.*, freshsales.*, box.*, miro.*, supabase.*, postgresql.*, mysql.*, firebase.*, mongodb_atlas.*, redis.*, google_bigquery.*, google_cloud_storage.*, tally.*, zoho_books.*, google_gemini.*, groq.*",
     ],
     "execution_modes": {
         "simulate": "Dry-run using fixtures and mock adapters with zero external side effects.",

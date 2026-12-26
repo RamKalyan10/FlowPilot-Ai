@@ -18,9 +18,6 @@ function checkOAuthConfigured(provider) {
       return Boolean(config.oauth.slack.clientId && config.oauth.slack.clientSecret);
     case 'notion':
       return Boolean((config.oauth.notion.clientId && config.oauth.notion.clientSecret) || config.oauth.notion.apiToken);
-    case 'microsoft_outlook':
-    case 'microsoft_onedrive':
-      return Boolean(config.oauth.microsoft.clientId && config.oauth.microsoft.clientSecret);
     case 'zoom':
       return Boolean(config.oauth.zoom.clientId && config.oauth.zoom.clientSecret);
     case 'todoist':
@@ -33,13 +30,13 @@ function checkOAuthConfigured(provider) {
       return Boolean(config.oauth.bitbucket.clientId && config.oauth.bitbucket.clientSecret);
     case 'netlify':
       return Boolean(config.oauth.netlify.clientId && config.oauth.netlify.clientSecret);
+    case 'vercel':
+      return Boolean(config.oauth.vercel.clientId && config.oauth.vercel.clientSecret);
     case 'hubspot':
       return Boolean(config.oauth.hubspot.clientId && config.oauth.hubspot.clientSecret);
     case 'zoho_crm':
     case 'zoho_books':
       return Boolean(config.oauth.zoho.clientId && config.oauth.zoho.clientSecret);
-    case 'dropbox':
-      return Boolean(config.oauth.dropbox.clientId && config.oauth.dropbox.clientSecret);
     case 'box':
       return Boolean(config.oauth.box.clientId && config.oauth.box.clientSecret);
     case 'miro':

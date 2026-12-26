@@ -83,7 +83,6 @@ const PROVIDER_ICON_URLS = {
   discord: 'https://cdn.simpleicons.org/discord',
   webhooks: 'https://api.iconify.design/lucide/webhook.svg?color=%230694b4&width=64&height=64',
   telegram: 'https://cdn.simpleicons.org/telegram',
-  microsoft_outlook: 'https://api.iconify.design/vscode-icons/file-type-outlook.svg?width=64&height=64',
   zoom: 'https://cdn.simpleicons.org/zoom',
   todoist: 'https://cdn.simpleicons.org/todoist',
   asana: 'https://cdn.simpleicons.org/asana',
@@ -99,8 +98,6 @@ const PROVIDER_ICON_URLS = {
   freshsales: makeSvgDataUrl(
     '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><path fill="#25C16F" d="M16 3C8.82 3 3 8.82 3 16v9.5A3.5 3.5 0 0 0 6.5 29H16c7.18 0 13-5.82 13-13S23.18 3 16 3Z"/><path fill="#fff" d="M11.5 11.5h9v2.8h-6.1v2.2h5.1v2.7h-5.1v4h-2.9v-11.7Z"/></svg>'
   ),
-  microsoft_onedrive: 'https://api.iconify.design/logos/microsoft-onedrive.svg?width=64&height=64',
-  dropbox: 'https://cdn.simpleicons.org/dropbox',
   box: 'https://cdn.simpleicons.org/box',
   miro: 'https://cdn.simpleicons.org/miro',
   supabase: 'https://cdn.simpleicons.org/supabase',
@@ -110,6 +107,7 @@ const PROVIDER_ICON_URLS = {
   mongodb_atlas: 'https://cdn.simpleicons.org/mongodb',
   redis: 'https://cdn.simpleicons.org/redis',
   google_bigquery: 'https://cdn.simpleicons.org/googlebigquery',
+  google_cloud_storage: 'https://cdn.simpleicons.org/googlecloud',
   tally: makeSvgDataUrl(
     '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><rect x="4" y="5" width="24" height="5" rx="2.5" fill="#F81CE5"/><rect x="4" y="13.5" width="18" height="5" rx="2.5" fill="#111827"/><rect x="4" y="22" width="12" height="5" rx="2.5" fill="#111827"/></svg>'
   ),

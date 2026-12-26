@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-25T03:29:40.320Z",
+  "generatedAt": "2026-12-26T10:53:25.619Z",
   "providers": [
     {
       "provider": "google",
-      "name": "Google Workspace (Gmail, Sheets, Calendar, Drive)",
+      "name": "Google Workspace (Gmail, Docs, Sheets, Forms, Calendar, Drive)",
       "category": "Communication",
       "authType": "oauth2",
       "isDatabase": false,
@@ -21,7 +21,13 @@
         "calendar.list_events",
         "calendar.create_event",
         "drive.list_files",
-        "drive.upload_file"
+        "drive.upload_file",
+        "docs.create_document",
+        "docs.get_document",
+        "docs.append_text",
+        "forms.create_form",
+        "forms.get_form",
+        "forms.list_responses"
       ],
       "triggers": [
         {
@@ -159,34 +165,6 @@
       ],
       "restrictions": [
         "Bots cannot initiate conversations with users until the user messages the bot first."
-      ]
-    },
-    {
-      "provider": "microsoft_outlook",
-      "name": "Microsoft Outlook",
-      "category": "Communication",
-      "authType": "oauth2",
-      "isDatabase": false,
-      "isAIProvider": false,
-      "actions": [
-        "microsoft_outlook.list_emails",
-        "microsoft_outlook.get_email",
-        "microsoft_outlook.send_email",
-        "microsoft_outlook.create_draft",
-        "microsoft_outlook.list_calendar_events",
-        "microsoft_outlook.create_calendar_event"
-      ],
-      "triggers": [
-        {
-          "type": "trigger.email_event",
-          "mode": "polling",
-          "event": "outlook.new_message",
-          "description": "Polls Microsoft Graph /me/messages for new emails"
-        }
-      ],
-      "restrictions": [
-        "Use /common tenant endpoint for personal Microsoft accounts.",
-        "Shared mailbox delegation and organization eDiscovery require Microsoft 365 Business/Enterprise accounts."
       ]
     },
     {
@@ -380,7 +358,7 @@
       "provider": "vercel",
       "name": "Vercel",
       "category": "Developer Tools",
-      "authType": "api_key",
+      "authType": "oauth2",
       "isDatabase": false,
       "isAIProvider": false,
       "actions": [
@@ -517,60 +495,6 @@
       "triggers": [],
       "restrictions": [
         "Lead scoring, custom modules, and high API quotas require Growth/Pro/Enterprise plans."
-      ]
-    },
-    {
-      "provider": "microsoft_onedrive",
-      "name": "Microsoft OneDrive",
-      "category": "Storage",
-      "authType": "oauth2",
-      "isDatabase": false,
-      "isAIProvider": false,
-      "actions": [
-        "microsoft_onedrive.list_files",
-        "microsoft_onedrive.search_files",
-        "microsoft_onedrive.upload_file",
-        "microsoft_onedrive.download_file",
-        "microsoft_onedrive.create_folder"
-      ],
-      "triggers": [
-        {
-          "type": "trigger.app_event",
-          "mode": "polling",
-          "event": "onedrive.file_changed",
-          "description": "Polls OneDrive /me/drive/root/delta for file changes"
-        }
-      ],
-      "restrictions": [
-        "SharePoint site drives, sensitivity labels, and tenant compliance audit logs require Business/Enterprise M365.",
-        "Simple PUT upload endpoint is limited to files <= 4 MB (larger uploads require upload sessions)."
-      ]
-    },
-    {
-      "provider": "dropbox",
-      "name": "Dropbox",
-      "category": "Storage",
-      "authType": "oauth2",
-      "isDatabase": false,
-      "isAIProvider": false,
-      "actions": [
-        "dropbox.list_folder",
-        "dropbox.search_files",
-        "dropbox.upload_file",
-        "dropbox.download_file",
-        "dropbox.create_folder",
-        "dropbox.create_shared_link"
-      ],
-      "triggers": [
-        {
-          "type": "trigger.app_event",
-          "mode": "polling",
-          "event": "dropbox.file_changed",
-          "description": "Polls Dropbox list_folder/continue cursor for new or updated files"
-        }
-      ],
-      "restrictions": [
-        "Team namespaces require Dropbox Business accounts."
       ]
     },
     {
@@ -786,6 +710,24 @@
       "restrictions": [
         "BigQuery Sandbox tables expire after 60 days and disallow DML writes without billing.",
         "Workflow enforces maximumBytesBilled safety guard and parameterized queries only."
+      ]
+    },
+    {
+      "provider": "google_cloud_storage",
+      "name": "Google Cloud Storage",
+      "category": "Storage",
+      "authType": "service_account",
+      "isDatabase": false,
+      "isAIProvider": false,
+      "actions": [
+        "google_cloud_storage.list_buckets",
+        "google_cloud_storage.list_objects",
+        "google_cloud_storage.get_object",
+        "google_cloud_storage.upload_object"
+      ],
+      "triggers": [],
+      "restrictions": [
+        "Requires billing enabled on the GCP project to create standard buckets beyond sandbox quotas."
       ]
     },
     {
@@ -1471,6 +1413,73 @@
       ]
     },
     {
+      "type": "docs.create_document",
+      "displayName": "Google Docs: Create Document",
+      "description": "Create a new Google Doc with an optional initial body.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "write",
+      "requiredFields": [
+        "title"
+      ]
+    },
+    {
+      "type": "docs.get_document",
+      "displayName": "Google Docs: Read Document",
+      "description": "Read a Google Doc title and extracted plain text content.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "documentId"
+      ]
+    },
+    {
+      "type": "docs.append_text",
+      "displayName": "Google Docs: Append Text",
+      "description": "Append text to the end of an existing Google Doc.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "write",
+      "requiredFields": [
+        "documentId",
+        "text"
+      ]
+    },
+    {
+      "type": "forms.create_form",
+      "displayName": "Google Forms: Create Form",
+      "description": "Create a new Google Form in Google Drive.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "write",
+      "requiredFields": [
+        "title"
+      ]
+    },
+    {
+      "type": "forms.get_form",
+      "displayName": "Google Forms: Get Form",
+      "description": "Retrieve Google Form structure, responder URI, and questions.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "formId"
+      ]
+    },
+    {
+      "type": "forms.list_responses",
+      "displayName": "Google Forms: List Responses",
+      "description": "Retrieve submitted responses for a Google Form.",
+      "category": "integration",
+      "provider": "google",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "formId"
+      ]
+    },
+    {
       "type": "notion.search_pages",
       "displayName": "Notion: Search Pages",
       "description": "Search pages and databases in Notion.",
@@ -1567,74 +1576,6 @@
       "provider": "telegram",
       "riskCategory": "read_only",
       "requiredFields": []
-    },
-    {
-      "type": "microsoft_outlook.list_emails",
-      "displayName": "Outlook: List Emails",
-      "description": "List or search messages in Microsoft Outlook via Graph API.",
-      "category": "integration",
-      "provider": "microsoft_outlook",
-      "riskCategory": "read_only",
-      "requiredFields": []
-    },
-    {
-      "type": "microsoft_outlook.get_email",
-      "displayName": "Outlook: Get Email",
-      "description": "Retrieve a specific Outlook email and optional attachments metadata.",
-      "category": "integration",
-      "provider": "microsoft_outlook",
-      "riskCategory": "read_only",
-      "requiredFields": [
-        "messageId"
-      ]
-    },
-    {
-      "type": "microsoft_outlook.send_email",
-      "displayName": "Outlook: Send Email",
-      "description": "Send an email via connected Microsoft Outlook account.",
-      "category": "integration",
-      "provider": "microsoft_outlook",
-      "riskCategory": "external_communication",
-      "requiredFields": [
-        "to",
-        "subject",
-        "body"
-      ]
-    },
-    {
-      "type": "microsoft_outlook.create_draft",
-      "displayName": "Outlook: Create Draft",
-      "description": "Create an Outlook email draft without sending.",
-      "category": "integration",
-      "provider": "microsoft_outlook",
-      "riskCategory": "write",
-      "requiredFields": [
-        "to",
-        "subject",
-        "body"
-      ]
-    },
-    {
-      "type": "microsoft_outlook.list_calendar_events",
-      "displayName": "Outlook: List Calendar Events",
-      "description": "Retrieve upcoming events from your Microsoft Outlook calendar.",
-      "category": "integration",
-      "provider": "microsoft_outlook",
-      "riskCategory": "read_only",
-      "requiredFields": []
-    },
-    {
-      "type": "microsoft_outlook.create_calendar_event",
-      "displayName": "Outlook: Create Calendar Event",
-      "description": "Create an event on Microsoft Outlook Calendar.",
-      "category": "integration",
-      "provider": "microsoft_outlook",
-      "riskCategory": "write",
-      "requiredFields": [
-        "subject",
-        "startDateTime",
-        "endDateTime"
-      ]
     },
     {
       "type": "zoom.get_current_user",
@@ -2298,125 +2239,6 @@
       ]
     },
     {
-      "type": "microsoft_onedrive.list_files",
-      "displayName": "OneDrive: List Files",
-      "description": "List files and folders inside your OneDrive root or subfolder.",
-      "category": "integration",
-      "provider": "microsoft_onedrive",
-      "riskCategory": "read_only",
-      "requiredFields": []
-    },
-    {
-      "type": "microsoft_onedrive.search_files",
-      "displayName": "OneDrive: Search Files",
-      "description": "Search files in Microsoft OneDrive.",
-      "category": "integration",
-      "provider": "microsoft_onedrive",
-      "riskCategory": "read_only",
-      "requiredFields": [
-        "query"
-      ]
-    },
-    {
-      "type": "microsoft_onedrive.upload_file",
-      "displayName": "OneDrive: Upload Text File",
-      "description": "Upload a file (<= 4 MB) to OneDrive.",
-      "category": "integration",
-      "provider": "microsoft_onedrive",
-      "riskCategory": "write",
-      "requiredFields": [
-        "path",
-        "content"
-      ]
-    },
-    {
-      "type": "microsoft_onedrive.download_file",
-      "displayName": "OneDrive: Download File Content",
-      "description": "Download file metadata and text content from OneDrive.",
-      "category": "integration",
-      "provider": "microsoft_onedrive",
-      "riskCategory": "read_only",
-      "requiredFields": [
-        "itemId"
-      ]
-    },
-    {
-      "type": "microsoft_onedrive.create_folder",
-      "displayName": "OneDrive: Create Folder",
-      "description": "Create a folder in Microsoft OneDrive.",
-      "category": "integration",
-      "provider": "microsoft_onedrive",
-      "riskCategory": "write",
-      "requiredFields": [
-        "folderName"
-      ]
-    },
-    {
-      "type": "dropbox.list_folder",
-      "displayName": "Dropbox: List Folder",
-      "description": "List files and folders inside a Dropbox path.",
-      "category": "integration",
-      "provider": "dropbox",
-      "riskCategory": "read_only",
-      "requiredFields": []
-    },
-    {
-      "type": "dropbox.search_files",
-      "displayName": "Dropbox: Search Files",
-      "description": "Search files in Dropbox by keyword.",
-      "category": "integration",
-      "provider": "dropbox",
-      "riskCategory": "read_only",
-      "requiredFields": [
-        "query"
-      ]
-    },
-    {
-      "type": "dropbox.upload_file",
-      "displayName": "Dropbox: Upload File",
-      "description": "Upload content to a file path in Dropbox.",
-      "category": "integration",
-      "provider": "dropbox",
-      "riskCategory": "write",
-      "requiredFields": [
-        "path",
-        "content"
-      ]
-    },
-    {
-      "type": "dropbox.download_file",
-      "displayName": "Dropbox: Download File",
-      "description": "Download text file contents from Dropbox.",
-      "category": "integration",
-      "provider": "dropbox",
-      "riskCategory": "read_only",
-      "requiredFields": [
-        "path"
-      ]
-    },
-    {
-      "type": "dropbox.create_folder",
-      "displayName": "Dropbox: Create Folder",
-      "description": "Create a folder in Dropbox.",
-      "category": "integration",
-      "provider": "dropbox",
-      "riskCategory": "write",
-      "requiredFields": [
-        "path"
-      ]
-    },
-    {
-      "type": "dropbox.create_shared_link",
-      "displayName": "Dropbox: Create Shared Link",
-      "description": "Create or retrieve a Dropbox shared link for a file or folder.",
-      "category": "integration",
-      "provider": "dropbox",
-      "riskCategory": "write",
-      "requiredFields": [
-        "path"
-      ]
-    },
-    {
       "type": "box.list_folder",
       "displayName": "Box: List Folder Items",
       "description": "List files and folders inside a Box folder ID (0 for root).",
@@ -2914,6 +2736,51 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "sql"
+      ]
+    },
+    {
+      "type": "google_cloud_storage.list_buckets",
+      "displayName": "Cloud Storage: List Buckets",
+      "description": "List Cloud Storage buckets inside the connected GCP project.",
+      "category": "integration",
+      "provider": "google_cloud_storage",
+      "riskCategory": "read_only",
+      "requiredFields": []
+    },
+    {
+      "type": "google_cloud_storage.list_objects",
+      "displayName": "Cloud Storage: List Objects",
+      "description": "List files/objects inside a Google Cloud Storage bucket.",
+      "category": "integration",
+      "provider": "google_cloud_storage",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "bucket"
+      ]
+    },
+    {
+      "type": "google_cloud_storage.get_object",
+      "displayName": "Cloud Storage: Get Object",
+      "description": "Download object metadata or text/JSON content from a Cloud Storage bucket.",
+      "category": "integration",
+      "provider": "google_cloud_storage",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "bucket",
+        "objectName"
+      ]
+    },
+    {
+      "type": "google_cloud_storage.upload_object",
+      "displayName": "Cloud Storage: Upload Object",
+      "description": "Upload text or JSON content as an object into a Cloud Storage bucket.",
+      "category": "integration",
+      "provider": "google_cloud_storage",
+      "riskCategory": "write",
+      "requiredFields": [
+        "bucket",
+        "objectName",
+        "content"
       ]
     },
     {

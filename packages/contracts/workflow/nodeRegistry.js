@@ -872,6 +872,101 @@ export const NODE_DEFINITIONS = [
     },
   }),
 
+  // === INTEGRATIONS: GOOGLE DOCS ===
+  makeNode({
+    type: 'docs.create_document',
+    displayName: 'Google Docs: Create Document',
+    description: 'Create a new Google Doc with an optional initial body.',
+    category: 'integration',
+    provider: 'google',
+    riskCategory: 'write',
+    configSchema: {
+      type: 'object',
+      required: ['title'],
+      properties: {
+        title: { type: 'string', title: 'Document Title' },
+        content: { type: 'string', title: 'Initial Text Content' },
+      },
+    },
+  }),
+  makeNode({
+    type: 'docs.get_document',
+    displayName: 'Google Docs: Read Document',
+    description: 'Read a Google Doc title and extracted plain text content.',
+    category: 'integration',
+    provider: 'google',
+    configSchema: {
+      type: 'object',
+      required: ['documentId'],
+      properties: {
+        documentId: { type: 'string', title: 'Document ID' },
+      },
+    },
+  }),
+  makeNode({
+    type: 'docs.append_text',
+    displayName: 'Google Docs: Append Text',
+    description: 'Append text to the end of an existing Google Doc.',
+    category: 'integration',
+    provider: 'google',
+    riskCategory: 'write',
+    configSchema: {
+      type: 'object',
+      required: ['documentId', 'text'],
+      properties: {
+        documentId: { type: 'string', title: 'Document ID' },
+        text: { type: 'string', title: 'Text to Append' },
+      },
+    },
+  }),
+
+  // === INTEGRATIONS: GOOGLE FORMS ===
+  makeNode({
+    type: 'forms.create_form',
+    displayName: 'Google Forms: Create Form',
+    description: 'Create a new Google Form in Google Drive.',
+    category: 'integration',
+    provider: 'google',
+    riskCategory: 'write',
+    configSchema: {
+      type: 'object',
+      required: ['title'],
+      properties: {
+        title: { type: 'string', title: 'Form Title' },
+        documentTitle: { type: 'string', title: 'Drive Document Title (optional)' },
+      },
+    },
+  }),
+  makeNode({
+    type: 'forms.get_form',
+    displayName: 'Google Forms: Get Form',
+    description: 'Retrieve Google Form structure, responder URI, and questions.',
+    category: 'integration',
+    provider: 'google',
+    configSchema: {
+      type: 'object',
+      required: ['formId'],
+      properties: {
+        formId: { type: 'string', title: 'Form ID' },
+      },
+    },
+  }),
+  makeNode({
+    type: 'forms.list_responses',
+    displayName: 'Google Forms: List Responses',
+    description: 'Retrieve submitted responses for a Google Form.',
+    category: 'integration',
+    provider: 'google',
+    configSchema: {
+      type: 'object',
+      required: ['formId'],
+      properties: {
+        formId: { type: 'string', title: 'Form ID' },
+        pageSize: { type: 'integer', default: 50, title: 'Max Responses' },
+      },
+    },
+  }),
+
   // === INTEGRATIONS: NOTION ===
   makeNode({
     type: 'notion.search_pages',
