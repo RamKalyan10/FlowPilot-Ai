@@ -1,5 +1,6 @@
 import { getFirebaseClientAuth, getStoredSessionToken, setStoredSessionToken, clearStoredSession } from '@/lib/firebase';
 import { useAppStore } from '@/stores/useAppStore';
+import { reportApiFailure } from '@/observability/telemetry';
 
 const API_BASE = import.meta.env.DEV
   ? '/api/v1'
@@ -66,6 +67,7 @@ export async function apiRequest(path, options = {}) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    reportApiFailure(path, res.status);
     const msg = data?.error?.message || `Request failed (${res.status})`;
     const err = new Error(msg);
     err.code = data?.error?.code;

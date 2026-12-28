@@ -1,9 +1,18 @@
 import asyncio
 import json
+import time
 import httpx
 from typing import Any, Dict, List, Optional
+from opentelemetry import trace
 from app.providers.base import LLMProvider
 from app.config import settings
+from app.observability import (
+    AI_MODEL_INVOCATIONS_TOTAL,
+    AI_MODEL_LATENCY_SECONDS,
+    record_token_usage,
+)
+
+_llm_tracer = trace.get_tracer("flowpilot-ai.llm")
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
@@ -164,97 +173,129 @@ class ConfigurableLLMProvider(LLMProvider):
         json_mode: bool = False,
     ) -> str:
         self._ensure_configured()
-        async with httpx.AsyncClient(timeout=40.0) as client:
-            if self.provider == "anthropic":
-                resp = await self._post_with_retry(
-                    client,
-                    "https://api.anthropic.com/v1/messages",
-                    headers={
-                        "x-api-key": self.api_key,
-                        "anthropic-version": "2023-06-01",
-                        "content-type": "application/json",
-                    },
-                    json={
-                        "model": self.model,
-                        "max_tokens": max_tokens,
-                        "temperature": temperature,
-                        "system": system_prompt or "You are FlowPilot AI.",
-                        "messages": [{"role": "user", "content": prompt}],
-                    },
-                )
-                data = resp.json()
-                self.usage["calls"] += 1
-                self.usage["prompt_tokens"] += data.get("usage", {}).get("input_tokens", 0)
-                self.usage["completion_tokens"] += data.get("usage", {}).get("output_tokens", 0)
-                return data["content"][0]["text"]
+        call_start = time.perf_counter()
+        active_model = self.model
+        with _llm_tracer.start_as_current_span(
+            "llm.generate",
+            attributes={"llm.provider": self.provider, "llm.model": self.model},
+        ):
+            try:
+                async with httpx.AsyncClient(timeout=40.0) as client:
+                    if self.provider == "anthropic":
+                        resp = await self._post_with_retry(
+                            client,
+                            "https://api.anthropic.com/v1/messages",
+                            headers={
+                                "x-api-key": self.api_key,
+                                "anthropic-version": "2023-06-01",
+                                "content-type": "application/json",
+                            },
+                            json={
+                                "model": self.model,
+                                "max_tokens": max_tokens,
+                                "temperature": temperature,
+                                "system": system_prompt or "You are FlowPilot AI.",
+                                "messages": [{"role": "user", "content": prompt}],
+                            },
+                        )
+                        data = resp.json()
+                        usage = data.get("usage", {})
+                        in_tok = int(usage.get("input_tokens", 0) or 0)
+                        out_tok = int(usage.get("output_tokens", 0) or 0)
+                        self.usage["calls"] += 1
+                        self.usage["prompt_tokens"] += in_tok
+                        self.usage["completion_tokens"] += out_tok
+                        AI_MODEL_INVOCATIONS_TOTAL.labels(provider=self.provider, model=active_model, result="success").inc()
+                        AI_MODEL_LATENCY_SECONDS.labels(provider=self.provider, model=active_model).observe(time.perf_counter() - call_start)
+                        record_token_usage(self.provider, active_model, in_tok, out_tok)
+                        return data["content"][0]["text"]
 
-            if self.provider == "gemini":
-                gen_config: Dict[str, Any] = {"temperature": temperature, "maxOutputTokens": max_tokens}
-                if json_mode:
-                    gen_config["responseMimeType"] = "application/json"
-                body: Dict[str, Any] = {
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": gen_config,
-                }
-                if system_prompt:
-                    body["systemInstruction"] = {"parts": [{"text": system_prompt}]}
+                    if self.provider == "gemini":
+                        gen_config: Dict[str, Any] = {"temperature": temperature, "maxOutputTokens": max_tokens}
+                        if json_mode:
+                            gen_config["responseMimeType"] = "application/json"
+                        body: Dict[str, Any] = {
+                            "contents": [{"parts": [{"text": prompt}]}],
+                            "generationConfig": gen_config,
+                        }
+                        if system_prompt:
+                            body["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
-                resp = await self._post_with_retry(client, url, json=body)
-                data = resp.json()
-                self.usage["calls"] += 1
-                return data["candidates"][0]["content"]["parts"][0]["text"]
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
+                        resp = await self._post_with_retry(client, url, json=body)
+                        data = resp.json()
+                        meta = data.get("usageMetadata", {}) if isinstance(data, dict) else {}
+                        in_tok = int(meta.get("promptTokenCount", 0) or 0)
+                        out_tok = int(meta.get("candidatesTokenCount", 0) or 0)
+                        self.usage["calls"] += 1
+                        self.usage["prompt_tokens"] += in_tok
+                        self.usage["completion_tokens"] += out_tok
+                        AI_MODEL_INVOCATIONS_TOTAL.labels(provider=self.provider, model=active_model, result="success").inc()
+                        AI_MODEL_LATENCY_SECONDS.labels(provider=self.provider, model=active_model).observe(time.perf_counter() - call_start)
+                        record_token_usage(self.provider, active_model, in_tok, out_tok)
+                        return data["candidates"][0]["content"]["parts"][0]["text"]
 
-            # Default: OpenAI / OpenAI-compatible (OpenAI, Groq, OpenRouter, Ollama)
-            messages = []
-            if system_prompt:
-                messages.append({"role": "system", "content": system_prompt})
-            messages.append({"role": "user", "content": prompt})
+                    # Default: OpenAI / OpenAI-compatible (OpenAI, Groq, OpenRouter, Ollama)
+                    messages = []
+                    if system_prompt:
+                        messages.append({"role": "system", "content": system_prompt})
+                    messages.append({"role": "user", "content": prompt})
 
-            base_url = (self.base_url_override or settings.llm_base_url).rstrip("/")
-            models_to_try = await self._openai_models_to_try(client, base_url)
-            last_exc: Optional[Exception] = None
-            resp: Optional[httpx.Response] = None
-            content: str = ""
-            for idx, model_name in enumerate(models_to_try):
-                has_fallback = idx < len(models_to_try) - 1
-                try:
-                    resp = await self._post_with_retry(
-                        client,
-                        f"{base_url}/chat/completions",
-                        fast_failover_on_429=has_fallback,
-                        headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
-                        json={
-                            "model": model_name,
-                            "messages": messages,
-                            "temperature": temperature,
-                            "max_tokens": max_tokens,
-                        },
-                    )
-                    data = resp.json()
-                    content = (data["choices"][0]["message"].get("content") or "").strip()
-                    if not content and has_fallback:
-                        resp = None
-                        continue
-                    break
-                except httpx.HTTPStatusError as exc:
-                    last_exc = exc
-                    status = exc.response.status_code if exc.response is not None else 0
-                    if status in (400, 404, 429, 503):
-                        retry_after = self._parse_retry_after(exc.response)
-                        cooldown = 300.0 if status == 404 else min(max(retry_after or 30.0, 10.0), 60.0)
-                        self._rate_limited_until[model_name] = asyncio.get_running_loop().time() + cooldown
-                        if has_fallback:
-                            continue
-                    raise
-            if resp is None:
-                if last_exc:
-                    raise last_exc
-                raise RuntimeError("LLM request failed after retries")
-            self.usage["calls"] += 1
-            self.usage["prompt_tokens"] += data.get("usage", {}).get("prompt_tokens", 0)
-            self.usage["completion_tokens"] += data.get("usage", {}).get("completion_tokens", 0)
-            return content
+                    base_url = (self.base_url_override or settings.llm_base_url).rstrip("/")
+                    models_to_try = await self._openai_models_to_try(client, base_url)
+                    last_exc: Optional[Exception] = None
+                    resp: Optional[httpx.Response] = None
+                    content: str = ""
+                    for idx, model_name in enumerate(models_to_try):
+                        active_model = model_name
+                        has_fallback = idx < len(models_to_try) - 1
+                        try:
+                            resp = await self._post_with_retry(
+                                client,
+                                f"{base_url}/chat/completions",
+                                fast_failover_on_429=has_fallback,
+                                headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                                json={
+                                    "model": model_name,
+                                    "messages": messages,
+                                    "temperature": temperature,
+                                    "max_tokens": max_tokens,
+                                },
+                            )
+                            data = resp.json()
+                            content = (data["choices"][0]["message"].get("content") or "").strip()
+                            if not content and has_fallback:
+                                resp = None
+                                continue
+                            break
+                        except httpx.HTTPStatusError as exc:
+                            last_exc = exc
+                            status = exc.response.status_code if exc.response is not None else 0
+                            if status in (400, 404, 429, 503):
+                                retry_after = self._parse_retry_after(exc.response)
+                                cooldown = 300.0 if status == 404 else min(max(retry_after or 30.0, 10.0), 60.0)
+                                self._rate_limited_until[model_name] = asyncio.get_running_loop().time() + cooldown
+                                if has_fallback:
+                                    continue
+                            raise
+                    if resp is None:
+                        if last_exc:
+                            raise last_exc
+                        raise RuntimeError("LLM request failed after retries")
+                    usage = data.get("usage", {})
+                    in_tok = int(usage.get("prompt_tokens", 0) or 0)
+                    out_tok = int(usage.get("completion_tokens", 0) or 0)
+                    self.usage["calls"] += 1
+                    self.usage["prompt_tokens"] += in_tok
+                    self.usage["completion_tokens"] += out_tok
+                    AI_MODEL_INVOCATIONS_TOTAL.labels(provider=self.provider, model=active_model, result="success").inc()
+                    AI_MODEL_LATENCY_SECONDS.labels(provider=self.provider, model=active_model).observe(time.perf_counter() - call_start)
+                    record_token_usage(self.provider, active_model, in_tok, out_tok)
+                    return content
+            except Exception:
+                AI_MODEL_INVOCATIONS_TOTAL.labels(provider=self.provider, model=active_model, result="error").inc()
+                AI_MODEL_LATENCY_SECONDS.labels(provider=self.provider, model=active_model).observe(time.perf_counter() - call_start)
+                raise
 
     async def generate_structured(
         self,

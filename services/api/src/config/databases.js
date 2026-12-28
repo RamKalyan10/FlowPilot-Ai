@@ -3,13 +3,10 @@ import pg from 'pg';
 import dns from 'node:dns';
 import { MongoClient } from 'mongodb';
 import Redis from 'ioredis';
-import pino from 'pino';
 import { config } from './env.js';
+import { logger } from '../observability/logger.js';
 
-export const logger = pino({
-  level: process.env.LOG_LEVEL || 'info',
-  redact: ['req.headers.authorization', 'password', 'token', 'accessToken', 'refreshToken', 'secret'],
-});
+export { logger };
 
 function translateSqlToPg(sql) {
   let idx = 0;

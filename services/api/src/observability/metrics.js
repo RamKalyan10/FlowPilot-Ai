@@ -1,0 +1,222 @@
+import crypto from 'node:crypto';
+import promClient from 'prom-client';
+import { config } from '../config/env.js';
+
+export const apiRegistry = new promClient.Registry();
+
+apiRegistry.setDefaultLabels({
+  service: 'flowpilot-api',
+  environment: config.nodeEnv || 'development',
+});
+
+if (config.nodeEnv !== 'test') {
+  promClient.collectDefaultMetrics({
+    register: apiRegistry,
+    prefix: 'flowpilot_process_',
+    eventLoopMonitoringPrecision: 20,
+  });
+}
+
+const SLOW_THRESHOLD_MS = Number(process.env.SLOW_HTTP_THRESHOLD_MS || 1000);
+
+export const httpRequestsTotal = new promClient.Counter({
+  name: 'flowpilot_http_requests_total',
+  help: 'Total number of HTTP requests handled by FlowPilot API',
+  labelNames: ['method', 'route', 'status_class', 'status'],
+  registers: [apiRegistry],
+});
+
+export const httpErrorsTotal = new promClient.Counter({
+  name: 'flowpilot_http_errors_total',
+  help: 'Total HTTP 4xx and 5xx responses returned by FlowPilot API',
+  labelNames: ['method', 'route', 'status_class'],
+  registers: [apiRegistry],
+});
+
+export const httpSlowRequestsTotal = new promClient.Counter({
+  name: 'flowpilot_http_slow_requests_total',
+  help: 'Total HTTP requests exceeding slow endpoint threshold',
+  labelNames: ['method', 'route'],
+  registers: [apiRegistry],
+});
+
+export const httpRequestDuration = new promClient.Histogram({
+  name: 'flowpilot_http_request_duration_seconds',
+  help: 'HTTP request latency distribution in seconds',
+  labelNames: ['method', 'route', 'status_class'],
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+  registers: [apiRegistry],
+});
+
+export const apiUptimeGauge = new promClient.Gauge({
+  name: 'flowpilot_api_uptime_seconds',
+  help: 'FlowPilot API process uptime in seconds',
+  registers: [apiRegistry],
+});
+
+export const dependencyHealthGauge = new promClient.Gauge({
+  name: 'flowpilot_dependency_health',
+  help: 'Health of backend dependencies (1 = healthy, 0 = unhealthy)',
+  labelNames: ['dependency'],
+  registers: [apiRegistry],
+});
+
+export const workflowCreationsTotal = new promClient.Counter({
+  name: 'flowpilot_workflow_creations_total',
+  help: 'Workflow definitions created via API',
+  labelNames: ['status'],
+  registers: [apiRegistry],
+});
+
+export const workflowExecutionRequestsTotal = new promClient.Counter({
+  name: 'flowpilot_workflow_execution_requests_total',
+  help: 'Workflow execution requests submitted via API',
+  labelNames: ['mode', 'trigger_type'],
+  registers: [apiRegistry],
+});
+
+export const integrationOperationsTotal = new promClient.Counter({
+  name: 'flowpilot_integration_operations_total',
+  help: 'Integration management operations (connect, callback, test, disconnect)',
+  labelNames: ['provider', 'operation', 'result'],
+  registers: [apiRegistry],
+});
+
+export const integrationDurationSeconds = new promClient.Histogram({
+  name: 'flowpilot_integration_duration_seconds',
+  help: 'Integration API check and OAuth operation duration in seconds',
+  labelNames: ['provider', 'operation'],
+  buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+  registers: [apiRegistry],
+});
+
+export const integrationErrorsTotal = new promClient.Counter({
+  name: 'flowpilot_integration_errors_total',
+  help: 'Integration errors categorized by provider and error_type',
+  labelNames: ['provider', 'error_type'],
+  registers: [apiRegistry],
+});
+
+export const webVitalsHistogram = new promClient.Histogram({
+  name: 'flowpilot_web_vitals',
+  help: 'Real user Web Vitals reported by FlowPilot web client (LCP/INP/FCP/TTFB in ms, CLS scalar)',
+  labelNames: ['metric', 'route', 'rating'],
+  buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 50, 100, 300, 800, 1800, 4000],
+  registers: [apiRegistry],
+});
+
+export const frontendErrorsTotal = new promClient.Counter({
+  name: 'flowpilot_frontend_errors_total',
+  help: 'Client-side JavaScript errors and unhandled rejections',
+  labelNames: ['type', 'route'],
+  registers: [apiRegistry],
+});
+
+export const frontendApiFailuresTotal = new promClient.Counter({
+  name: 'flowpilot_frontend_api_failures_total',
+  help: 'API failures observed from browser client',
+  labelNames: ['route', 'status_class'],
+  registers: [apiRegistry],
+});
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HEX_ID_RE = /^[0-9a-f]{16,}$/i;
+const NUM_ID_RE = /^\d+$/;
+
+export function sanitizeRoutePath(rawPath = '/') {
+  const clean = String(rawPath).split('?')[0] || '/';
+  const segments = clean.split('/').map((seg) => {
+    if (!seg) return seg;
+    if (UUID_RE.test(seg) || HEX_ID_RE.test(seg) || NUM_ID_RE.test(seg)) return ':id';
+    return seg;
+  });
+  return segments.join('/') || '/';
+}
+
+export function normalizeRoute(req) {
+  if (req.route?.path) {
+    const base = req.baseUrl || '';
+    const routePath = typeof req.route.path === 'string' ? req.route.path : '';
+    return `${base}${routePath}` || '/';
+  }
+  return sanitizeRoutePath(req.originalUrl || req.path || '/');
+}
+
+export function statusClass(code) {
+  if (code >= 500) return '5xx';
+  if (code >= 400) return '4xx';
+  if (code >= 300) return '3xx';
+  if (code >= 200) return '2xx';
+  return '1xx';
+}
+
+export function httpMetricsMiddleware(req, res, next) {
+  if (req.path === '/metrics') {
+    return next();
+  }
+  const startNs = process.hrtime.bigint();
+  res.on('finish', () => {
+    const durationSec = Number(process.hrtime.bigint() - startNs) / 1e9;
+    const route = normalizeRoute(req);
+    const method = req.method || 'GET';
+    const cls = statusClass(res.statusCode);
+    const status = String(res.statusCode);
+
+    httpRequestsTotal.inc({ method, route, status_class: cls, status });
+    httpRequestDuration.observe({ method, route, status_class: cls }, durationSec);
+    if (res.statusCode >= 400) {
+      httpErrorsTotal.inc({ method, route, status_class: cls });
+    }
+    if (durationSec * 1000 >= SLOW_THRESHOLD_MS) {
+      httpSlowRequestsTotal.inc({ method, route });
+    }
+  });
+  next();
+}
+
+export function getExpectedMetricsToken() {
+  return process.env.METRICS_AUTH_TOKEN || '';
+}
+
+function isLoopbackIp(ip = '') {
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
+export function metricsAuthMiddleware(req, res, next) {
+  const expected = getExpectedMetricsToken();
+  const isProd = (process.env.NODE_ENV || config.nodeEnv) === 'production';
+
+  if (!expected) {
+    if (isProd) {
+      return res.status(503).json({ error: { code: 'METRICS_DISABLED', message: 'METRICS_AUTH_TOKEN is required in production' } });
+    }
+    const clientIp = req.ip || req.socket?.remoteAddress || '';
+    if (isLoopbackIp(clientIp)) {
+      return next();
+    }
+    return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Metrics authentication required' } });
+  }
+
+  const authHeader = String(req.headers.authorization || '');
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const provided = bearerToken || String(req.headers['x-metrics-token'] || '');
+
+  if (
+    !provided ||
+    provided.length !== expected.length ||
+    !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected))
+  ) {
+    return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid metrics token' } });
+  }
+  return next();
+}
+
+export async function renderMetricsResponse(_req, res) {
+  apiUptimeGauge.set(process.uptime());
+  res.setHeader('Content-Type', apiRegistry.contentType);
+  res.end(await apiRegistry.metrics());
+}
+
+export function setDependencyHealth(dependency, ok) {
+  dependencyHealthGauge.set({ dependency }, ok ? 1 : 0);
+}

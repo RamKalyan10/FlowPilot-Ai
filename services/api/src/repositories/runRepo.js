@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getTidbPool, getMongoDb } from '../config/databases.js';
+import { injectTraceContext } from '../observability/tracing.js';
 
 export async function createWorkflowRunWithOutbox({
   workspaceId,
@@ -47,7 +48,14 @@ export async function createWorkflowRunWithOutbox({
       [
         outboxId,
         runId,
-        JSON.stringify({ runId, workflowId, workspaceId, workflowVersion, executionMode }),
+        JSON.stringify({
+          runId,
+          workflowId,
+          workspaceId,
+          workflowVersion,
+          executionMode,
+          traceContext: injectTraceContext(),
+        }),
       ]
     );
 

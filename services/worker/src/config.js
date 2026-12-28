@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import dotenv from 'dotenv';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -8,11 +9,67 @@ import dns from 'node:dns';
 import { MongoClient } from 'mongodb';
 import Redis from 'ioredis';
 import pino from 'pino';
+import { getActiveTraceIds } from './observability/tracing.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
-export const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
+const REDACT_PATHS = [
+  'password',
+  'token',
+  'accessToken',
+  'refreshToken',
+  'secret',
+  'apiKey',
+  'privateKey',
+  'connectionString',
+  '*.password',
+  '*.token',
+  '*.accessToken',
+  '*.refreshToken',
+  '*.secret',
+  '*.apiKey',
+  '*.privateKey',
+];
+
+const LEVEL_NAMES = { 10: 'TRACE', 20: 'DEBUG', 30: 'INFO', 40: 'WARN', 50: 'ERROR', 60: 'FATAL' };
+
+function buildWorkerLogDest() {
+  if (process.env.LOG_FILE_ENABLED !== 'true' || process.env.NODE_ENV === 'test') return undefined;
+  const logDir = path.resolve(__dirname, '../../../logs');
+  fs.mkdirSync(logDir, { recursive: true });
+  return pino.multistream([
+    { stream: process.stdout },
+    { stream: fs.createWriteStream(path.join(logDir, 'worker.log'), { flags: 'a' }) },
+  ]);
+}
+
+export const logger = pino(
+  {
+    level: process.env.LOG_LEVEL?.toLowerCase() || 'info',
+    base: {
+      service: 'flowpilot-worker',
+      environment: process.env.NODE_ENV || 'development',
+      version: process.env.APP_VERSION || '1.0.0',
+    },
+    timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
+    messageKey: 'message',
+    formatters: {
+      level(_label, number) {
+        return { log_level: LEVEL_NAMES[number] || 'INFO' };
+      },
+    },
+    redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
+    mixin() {
+      const { traceId, spanId } = getActiveTraceIds();
+      const extra = {};
+      if (traceId) extra.trace_id = traceId;
+      if (spanId) extra.span_id = spanId;
+      return extra;
+    },
+  },
+  buildWorkerLogDest()
+);
 
 export const workerConfig = {
   tidb: {

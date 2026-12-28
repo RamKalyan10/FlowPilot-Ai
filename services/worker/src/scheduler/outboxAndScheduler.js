@@ -21,7 +21,7 @@ export async function processOutboxBatch(runQueue) {
       if (evt.event_type === 'run.dispatched') {
         await runQueue.add(
           'workflow-run',
-          { runId: payload.runId },
+          { runId: payload.runId, traceContext: payload.traceContext || null },
           { jobId: `run_${payload.runId}`, attempts: 3, backoff: { type: 'exponential', delay: 2000 } }
         );
       } else if (evt.event_type === 'run.approval_resolved') {
@@ -31,6 +31,7 @@ export async function processOutboxBatch(runQueue) {
             runId: payload.runId,
             resumeFromNodeId: payload.nodeId,
             approvalDecision: payload.decision,
+            traceContext: payload.traceContext || null,
           },
           { jobId: `resume_${payload.runId}_${payload.approvalId}`, attempts: 3 }
         );

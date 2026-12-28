@@ -23,6 +23,10 @@ import { listWorkspaceIntegrations } from '../repositories/integrationRepo.js';
 import { syncScheduleForWorkflow } from '../repositories/scheduleRepo.js';
 import { generateWorkflowWithAi } from '../services/aiClient.js';
 import { simulateWorkflow } from '../services/simulationService.js';
+import {
+  workflowCreationsTotal,
+  workflowExecutionRequestsTotal,
+} from '../observability/metrics.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -102,6 +106,7 @@ router.post('/', requireWorkspaceRole('editor'), async (req, res, next) => {
       status,
       changeSummary,
     });
+    workflowCreationsTotal.inc({ status });
 
     res.status(201).json({ workflow, validation });
   } catch (err) {
@@ -217,6 +222,10 @@ async function enqueueRunHandler(executionMode) {
         input: req.body?.input || {},
         idempotencyKey,
         triggeredByUserId: req.user.id,
+      });
+      workflowExecutionRequestsTotal.inc({
+        mode: executionMode || 'live',
+        trigger_type: workflow.trigger_type || 'manual',
       });
 
       res.status(202).json({ run });

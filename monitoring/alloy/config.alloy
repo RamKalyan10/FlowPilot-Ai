@@ -1,0 +1,83 @@
+logging {
+  level  = "info"
+  format = "json"
+}
+
+// 1. Collect structured JSON logs written by host services when LOG_FILE_ENABLED=true
+local.file_match "flowpilot_host_logs" {
+  path_targets = [
+    { "__path__" = "/var/log/flowpilot/*.log" },
+  ]
+  sync_period = "5s"
+}
+
+loki.source.file "flowpilot_files" {
+  targets    = local.file_match.flowpilot_host_logs.targets
+  forward_to = [loki.process.flowpilot_json.receiver]
+}
+
+// 2. Also discover FlowPilot Docker container logs if services run inside Compose
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "flowpilot_containers" {
+  targets = discovery.docker.containers.targets
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.flowpilot_containers.output
+  forward_to = [loki.process.flowpilot_json.receiver]
+}
+
+// 3. Parse JSON fields, keep label cardinality strictly low (service, environment, log_level),
+// and attach trace_id / request_id / error_type as searchable Loki structured metadata.
+loki.process "flowpilot_json" {
+  stage.json {
+    expressions = {
+      service     = "service",
+      environment = "environment",
+      log_level   = "log_level",
+      trace_id    = "trace_id",
+      request_id  = "request_id",
+      error_type  = "error_type",
+      timestamp   = "timestamp",
+    }
+  }
+
+  stage.labels {
+    values = {
+      service     = "",
+      environment = "",
+      log_level   = "",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      trace_id   = "",
+      request_id = "",
+      error_type = "",
+    }
+  }
+
+  stage.timestamp {
+    source            = "timestamp"
+    format            = "RFC3339Nano"
+    action_on_failure = "fudge"
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

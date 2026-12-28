@@ -1,0 +1,86 @@
+{
+  "uid": "flowpilot-integrations",
+  "title": "05 - Integrations Monitoring",
+  "tags": ["flowpilot", "integrations", "connectors"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "templating": {
+    "list": [
+      {
+        "name": "provider",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(flowpilot_integration_requests_total, provider)",
+        "includeAll": true,
+        "multi": true,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total Integration Calls (24h)",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(increase(flowpilot_integration_requests_total{provider=~\"$provider\"}[24h])) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Integration Success Rate",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit" } },
+      "targets": [{ "expr": "sum(increase(flowpilot_integration_requests_total{provider=~\"$provider\", result=\"success\"}[24h])) / clamp_min(sum(increase(flowpilot_integration_requests_total{provider=~\"$provider\"}[24h])), 1)", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Integration Failure Rate",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit" } },
+      "targets": [{ "expr": "sum(increase(flowpilot_integration_requests_total{provider=~\"$provider\", result=\"error\"}[24h])) / clamp_min(sum(increase(flowpilot_integration_requests_total{provider=~\"$provider\"}[24h])), 1)", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Auth & Rate-Limit Errors (24h)",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(increase(flowpilot_integration_errors_total{provider=~\"$provider\", error_type=\"auth_error\"}[24h])) or vector(0)", "legendFormat": "Auth", "refId": "A" },
+        { "expr": "sum(increase(flowpilot_integration_errors_total{provider=~\"$provider\", error_type=\"rate_limit\"}[24h])) or vector(0)", "legendFormat": "Rate Limit", "refId": "B" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "barchart",
+      "title": "Requests Grouped by Provider (24h)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (provider) (increase(flowpilot_integration_requests_total[24h]))", "legendFormat": "{{provider}}", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Provider Response Latency p95",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(flowpilot_integration_duration_seconds_bucket{provider=~\"$provider\"}[5m])) by (le, provider))", "legendFormat": "{{provider}} p95", "refId": "A" }]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Provider Failures by Classification (Timeout, Auth, Rate Limit)",
+      "gridPos": { "x": 0, "y": 12, "w": 24, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (provider, error_type) (increase(flowpilot_integration_errors_total{provider=~\"$provider\"}[24h]))", "instant": true, "refId": "A" }]
+    }
+  ]
+}

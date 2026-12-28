@@ -1,7 +1,12 @@
+import time
 from typing import Any, Dict, List, TypedDict
 from langgraph.graph import StateGraph, END
+from opentelemetry import trace
 from app.providers.base import LLMProvider
 from app.validators.workflow_validator import validate_workflow_json, load_workflow_schema, load_catalog_snapshot
+from app.observability import AI_WORKFLOW_VALIDATION_DURATION
+
+_graph_tracer = trace.get_tracer("flowpilot-ai.orchestrator")
 
 
 class GenerationState(TypedDict, total=False):
@@ -125,6 +130,7 @@ def build_generation_graph(llm: LLMProvider):
             f"- For gmail.send_email: config MUST include \"to\", \"subject\", and \"body\" strings.\n"
             f"- For listing spam or trash in gmail.list_messages: set config.query to \"in:spam\" (or \"in:trash\"), config.includeSpamTrash to true, and NEVER combine query \"in:inbox\" with labelIds [\"SPAM\"].\n"
             f"- For deleting or trashing Gmail emails: ALWAYS use \"gmail.delete_messages\" with config.messageIdsPath set to \"nodes.<listNodeId>.output.messages\" (or config.query \"in:spam\") — NEVER use http.request for Gmail.\n"
+            f"- For reading a GitHub file or README: ALWAYS use \"github.get_file\" (config.repository and config.path, e.g. \"README.md\") instead of http.request; include \"{{{{nodes.<getFileId>.output.content}}}}\" inside gmail.send_email body or attachments.\n"
             f"- For data.transform: config MUST include a \"mapping\" object (e.g. {{\"result\": \"{{{{nodes.prev.output}}}}\"}}).\n"
             f"- Every node MUST be reachable from trigger.nodeId via edges.\n"
             f"- For trigger.schedule: config.cron MUST be a standard 5-field Unix cron expression (\"minute hour day-of-month month day-of-week\", e.g. \"0 10 24 * *\" or \"5 15 24 12 *\"), NEVER 6 or 7 fields and NEVER include a year field; config.timezone MUST be an IANA timezone such as \"Asia/Kolkata\".\n"
@@ -138,7 +144,11 @@ def build_generation_graph(llm: LLMProvider):
         return {"workflow": workflow, "repair_attempts": state.get("repair_attempts", 0) + 1}
 
     async def validation_node(state: GenerationState) -> GenerationState:
-        validation = validate_workflow_json(state.get("workflow", {}))
+        start = time.perf_counter()
+        with _graph_tracer.start_as_current_span("langgraph.validate_workflow"):
+            validation = validate_workflow_json(state.get("workflow", {}))
+        is_valid = bool(validation.get("valid", False))
+        AI_WORKFLOW_VALIDATION_DURATION.labels(valid=str(is_valid).lower()).observe(time.perf_counter() - start)
         return {"validation": validation}
 
     def should_repair(state: GenerationState) -> str:

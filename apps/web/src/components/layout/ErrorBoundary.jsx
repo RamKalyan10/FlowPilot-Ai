@@ -1,5 +1,6 @@
 import React from 'react';
 import { AmbientGradientBackdrop } from '@/components/ui/AmbientGradientBackdrop';
+import { reportFrontendError } from '@/observability/telemetry';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -9,6 +10,10 @@ export class ErrorBoundary extends React.Component {
 
   static getDerivedStateFromError(error) {
     return { hasError: true, error };
+  }
+
+  componentDidCatch(error) {
+    reportFrontendError('js_error', error);
   }
 
   render() {

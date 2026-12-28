@@ -1,6 +1,16 @@
 import hmac
+import time
 from fastapi import FastAPI, Header, HTTPException, Depends
+from opentelemetry import trace
 from app.config import settings
+from app.observability import (
+    setup_ai_observability,
+    logger,
+    AI_WORKFLOW_GENERATION_DURATION,
+    AI_LANGGRAPH_FAILURES_TOTAL,
+    AI_REPAIR_DIAGNOSIS_TOTAL,
+    AI_AGENT_DURATION_SECONDS,
+)
 from app.providers.openai_compat import ConfigurableLLMProvider
 from app.agents.orchestrator import build_generation_graph
 from app.schemas.workflow import (
@@ -19,6 +29,8 @@ from app.copilot.orchestrator import build_copilot_graph, classify_intent
 from app.copilot.knowledge import build_knowledge_summary
 
 app = FastAPI(title="FlowPilot AI Service", version="1.0.0")
+setup_ai_observability(app)
+_tracer = trace.get_tracer("flowpilot-ai")
 
 
 def verify_internal_token(x_internal_service_token: str = Header(default="")):
@@ -80,16 +92,22 @@ async def analyze_intent(req: GenerateWorkflowRequest):
 async def generate_workflow(req: GenerateWorkflowRequest):
     llm = get_llm_provider()
     graph = build_generation_graph(llm)
+    start = time.perf_counter()
     try:
-        result = await graph.ainvoke(
-            {
-                "workspace_id": req.workspaceId,
-                "user_id": req.userId,
-                "prompt": req.prompt,
-                "clarifications": req.clarifications,
-                "connected_integrations": req.connectedIntegrations,
-            }
-        )
+        with _tracer.start_as_current_span("langgraph.workflow_generation"):
+            result = await graph.ainvoke(
+                {
+                    "workspace_id": req.workspaceId,
+                    "user_id": req.userId,
+                    "prompt": req.prompt,
+                    "clarifications": req.clarifications,
+                    "connected_integrations": req.connectedIntegrations,
+                }
+            )
+        elapsed = time.perf_counter() - start
+        valid = bool((result.get("validation") or {}).get("valid", False))
+        AI_WORKFLOW_GENERATION_DURATION.labels(outcome="valid" if valid else "invalid").observe(elapsed)
+        AI_AGENT_DURATION_SECONDS.labels(agent="workflow_generator").observe(elapsed)
         return {
             "intent": result.get("intent"),
             "missingQuestions": result.get("missing_questions", []),
@@ -101,12 +119,20 @@ async def generate_workflow(req: GenerateWorkflowRequest):
             "usage": llm.get_usage(),
         }
     except RuntimeError as e:
+        AI_LANGGRAPH_FAILURES_TOTAL.labels(graph="workflow_generation", error_type="RuntimeError").inc()
+        AI_WORKFLOW_GENERATION_DURATION.labels(outcome="error").observe(time.perf_counter() - start)
+        logger.warning("Workflow generation failed: %s", e, extra={"error_type": "RuntimeError"})
         raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        AI_LANGGRAPH_FAILURES_TOTAL.labels(graph="workflow_generation", error_type=type(e).__name__).inc()
+        AI_WORKFLOW_GENERATION_DURATION.labels(outcome="error").observe(time.perf_counter() - start)
+        raise
 
 
 @app.post("/internal/v1/agents/diagnose", dependencies=[Depends(verify_internal_token)])
 async def diagnose_run(req: DiagnoseRunRequest):
     llm = get_llm_provider()
+    start = time.perf_counter()
     try:
         diagnosis = await llm.generate_structured(
             f"Diagnose failed workflow run {req.runId}.\nStatus: {req.status}\n"
@@ -122,14 +148,18 @@ async def diagnose_run(req: DiagnoseRunRequest):
                 "required": ["category", "failure_summary", "root_cause_hypothesis", "recommended_action"],
             },
         )
+        AI_REPAIR_DIAGNOSIS_TOTAL.labels(operation="diagnose", result="success").inc()
+        AI_AGENT_DURATION_SECONDS.labels(agent="diagnosis").observe(time.perf_counter() - start)
         return {"diagnosis": diagnosis, "usage": llm.get_usage()}
     except RuntimeError as e:
+        AI_REPAIR_DIAGNOSIS_TOTAL.labels(operation="diagnose", result="error").inc()
         raise HTTPException(status_code=503, detail=str(e))
 
 
 @app.post("/internal/v1/workflows/repair-proposal", dependencies=[Depends(verify_internal_token)])
 async def repair_proposal(req: DiagnoseRunRequest):
     llm = get_llm_provider()
+    start = time.perf_counter()
     try:
         proposal = await llm.generate_structured(
             f"Propose a safe workflow repair for run {req.runId}: {req.errorCode} - {req.errorSummary}",
@@ -148,8 +178,11 @@ async def repair_proposal(req: DiagnoseRunRequest):
                 "required": ["failure_summary", "root_cause_hypothesis", "expected_effect", "rollback_strategy"],
             },
         )
+        AI_REPAIR_DIAGNOSIS_TOTAL.labels(operation="repair_proposal", result="success").inc()
+        AI_AGENT_DURATION_SECONDS.labels(agent="repair").observe(time.perf_counter() - start)
         return {"proposal": proposal, "usage": llm.get_usage()}
     except RuntimeError as e:
+        AI_REPAIR_DIAGNOSIS_TOTAL.labels(operation="repair_proposal", result="error").inc()
         raise HTTPException(status_code=503, detail=str(e))
 
 
@@ -192,23 +225,26 @@ async def execute_ai_node(req: ExecuteAINodeRequest):
 async def copilot_respond(req: CopilotRespondRequest):
     llm = get_llm_provider()
     graph = build_copilot_graph(llm)
+    start = time.perf_counter()
     try:
-        result = await graph.ainvoke(
-            {
-                "workspace_id": req.workspaceId,
-                "user_id": req.userId,
-                "session_id": req.sessionId,
-                "message": req.message,
-                "input_mode": req.inputMode,
-                "requested_mode": req.mode,
-                "history": req.history[-20:],
-                "task_state": req.taskState,
-                "context": req.context,
-                "workspace_snapshot": req.workspaceSnapshot,
-                "tool_results": req.toolResults,
-                "preferences": req.preferences,
-            }
-        )
+        with _tracer.start_as_current_span("langgraph.copilot_respond"):
+            result = await graph.ainvoke(
+                {
+                    "workspace_id": req.workspaceId,
+                    "user_id": req.userId,
+                    "session_id": req.sessionId,
+                    "message": req.message,
+                    "input_mode": req.inputMode,
+                    "requested_mode": req.mode,
+                    "history": req.history[-20:],
+                    "task_state": req.taskState,
+                    "context": req.context,
+                    "workspace_snapshot": req.workspaceSnapshot,
+                    "tool_results": req.toolResults,
+                    "preferences": req.preferences,
+                }
+            )
+        AI_AGENT_DURATION_SECONDS.labels(agent="copilot").observe(time.perf_counter() - start)
         return {
             "reply": result.get("reply", ""),
             "mode": result.get("resolved_mode", "help"),
@@ -227,7 +263,11 @@ async def copilot_respond(req: CopilotRespondRequest):
             "usage": llm.get_usage(),
         }
     except RuntimeError as e:
+        AI_LANGGRAPH_FAILURES_TOTAL.labels(graph="copilot_respond", error_type="RuntimeError").inc()
         raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        AI_LANGGRAPH_FAILURES_TOTAL.labels(graph="copilot_respond", error_type=type(e).__name__).inc()
+        raise
 
 
 @app.post("/internal/v1/copilot/classify-intent", dependencies=[Depends(verify_internal_token)])

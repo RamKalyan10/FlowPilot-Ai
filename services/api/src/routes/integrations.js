@@ -28,6 +28,11 @@ import {
   deleteTriggerSubscription,
 } from '../repositories/triggerRepo.js';
 import { config } from '../config/env.js';
+import {
+  integrationOperationsTotal,
+  integrationDurationSeconds,
+  integrationErrorsTotal,
+} from '../observability/metrics.js';
 
 const router = Router();
 
@@ -248,13 +253,24 @@ router.get('/:provider/callback', async (req, res) => {
 });
 
 router.post('/:integrationId/test', requireAuth, requireWorkspaceRole('editor'), async (req, res, next) => {
+  const startNs = process.hrtime.bigint();
+  let providerName = 'unknown';
   try {
+    const existing = await getIntegrationById(req.workspaceId, req.params.integrationId);
+    if (existing?.provider) providerName = existing.provider;
     const result = await runIntegrationHealthCheck({
       workspaceId: req.workspaceId,
       integrationId: req.params.integrationId,
     });
+    integrationOperationsTotal.inc({ provider: providerName, operation: 'health_check', result: result?.ok ? 'success' : 'error' });
+    integrationDurationSeconds.observe({ provider: providerName, operation: 'health_check' }, Number(process.hrtime.bigint() - startNs) / 1e9);
+    if (!result?.ok) {
+      integrationErrorsTotal.inc({ provider: providerName, error_type: 'health_check_failed' });
+    }
     res.json(result);
   } catch (err) {
+    integrationOperationsTotal.inc({ provider: providerName, operation: 'health_check', result: 'error' });
+    integrationErrorsTotal.inc({ provider: providerName, error_type: err.code || 'exception' });
     next(err);
   }
 });

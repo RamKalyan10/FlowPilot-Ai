@@ -9,8 +9,16 @@
     "start": "node src/index.js"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/instrumentation-express": "^0.75.0",
+    "@opentelemetry/instrumentation-http": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "playwright": "^1.51.0"
+    "playwright": "^1.51.0",
+    "prom-client": "^15.1.3"
   }
 }

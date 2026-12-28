@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T10:53:25.619Z",
+  "generatedAt": "2026-12-28T04:23:12.448Z",
   "providers": [
     {
       "provider": "google",
@@ -50,6 +50,7 @@
       "isAIProvider": false,
       "actions": [
         "github.list_repositories",
+        "github.get_file",
         "github.list_issues",
         "github.create_issue",
         "github.update_issue",
@@ -1271,6 +1272,17 @@
       "provider": "github",
       "riskCategory": "read_only",
       "requiredFields": []
+    },
+    {
+      "type": "github.get_file",
+      "displayName": "GitHub: Get File / README",
+      "description": "Fetch and decode a file (such as README.md) from a GitHub repository.",
+      "category": "integration",
+      "provider": "github",
+      "riskCategory": "read_only",
+      "requiredFields": [
+        "repository"
+      ]
     },
     {
       "type": "github.list_issues",

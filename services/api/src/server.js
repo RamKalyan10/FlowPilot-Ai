@@ -1,3 +1,7 @@
+import { initApiTracing, shutdownApiTracing } from './observability/tracing.js';
+
+initApiTracing();
+
 import { createApp } from './app.js';
 import { config } from './config/env.js';
 import { logger, closeAllConnections } from './config/databases.js';
@@ -11,6 +15,7 @@ async function shutdown(signal) {
   logger.info({ signal }, 'Shutting down FlowPilot API service');
   server.close(async () => {
     await closeAllConnections();
+    await shutdownApiTracing();
     process.exit(0);
   });
 }

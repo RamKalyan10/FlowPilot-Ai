@@ -3,6 +3,107 @@ import { getMongoDb, getTidbPool, decryptCredentialDoc, encryptCredentialDoc, wo
 import { interpolateTemplates, evaluateCondition, resolvePath } from '../engine/expression.js';
 import { assertSafeOutboundUrl } from '../engine/ssrfGuard.js';
 import { PROVIDER_EXECUTORS } from './providers/index.js';
+import {
+  httpNodeFailuresTotal,
+  integrationRequestsTotal,
+  integrationDurationSeconds,
+  integrationErrorsTotal,
+  playwrightDurationSeconds,
+  playwrightFailuresTotal,
+} from '../observability/metrics.js';
+import { injectWorkerTraceHeaders } from '../observability/tracing.js';
+
+/**
+ * Builds an RFC 2822 raw email payload (plain text or MIME multipart/mixed with attachments).
+ */
+export function buildGmailRawMessage({ to, subject, body, attachments }) {
+  const bodyText =
+    typeof body === 'string' ? body : body?.content || body?.summary || JSON.stringify(body || '', null, 2);
+  const validAttachments = Array.isArray(attachments)
+    ? attachments.filter((a) => a && (a.content !== undefined || a.name || a.filename))
+    : [];
+
+  if (validAttachments.length === 0) {
+    return [`To: ${to}`, `Subject: ${subject}`, 'Content-Type: text/plain; charset="UTF-8"', '', bodyText].join('\r\n');
+  }
+
+  const boundary = `fp_mail_${Date.now()}`;
+  const parts = [
+    `To: ${to}`,
+    `Subject: ${subject}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    '',
+    bodyText,
+  ];
+  for (const att of validAttachments) {
+    const filename = String(att.name || att.filename || 'attachment.txt').replace(/[\r\n"]/g, '');
+    const mimeType = String(att.mimeType || 'text/plain').replace(/[\r\n]/g, '');
+    const attContent =
+      typeof att.content === 'string' ? att.content : JSON.stringify(att.content ?? '', null, 2);
+    const b64 = Buffer.from(attContent, 'utf8').toString('base64');
+    parts.push(
+      `--${boundary}`,
+      `Content-Type: ${mimeType}; charset="UTF-8"; name="${filename}"`,
+      `Content-Disposition: attachment; filename="${filename}"`,
+      'Content-Transfer-Encoding: base64',
+      '',
+      b64
+    );
+  }
+  parts.push(`--${boundary}--`);
+  return parts.join('\r\n');
+}
+
+/**
+ * Fetches a file (or default README) from GitHub REST API and decodes Base64 content to UTF-8.
+ * Automatically resolves `owner` from `/user` when `repository` omits the owner prefix.
+ */
+export async function fetchGitHubFileContent({ accessToken, repository, path = 'README.md', ref }) {
+  const ghHeaders = {
+    Authorization: `Bearer ${accessToken}`,
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'FlowPilot-AI',
+  };
+  let repoSlug = String(repository || '').trim().replace(/^\/+|\/+$/g, '');
+  if (repoSlug && !repoSlug.includes('/')) {
+    const userRes = await fetch('https://api.github.com/user', {
+      headers: ghHeaders,
+      signal: AbortSignal.timeout(10000),
+    });
+    const userData = await userRes.json().catch(() => ({}));
+    if (userRes.ok && userData.login) {
+      repoSlug = `${userData.login}/${repoSlug}`;
+    }
+  }
+  const rawPath = String(path || 'README.md').trim().replace(/^\/+/, '');
+  const isReadme = /^readme(\.[a-z0-9]+)?$/i.test(rawPath);
+  const refQs = ref ? `?ref=${encodeURIComponent(String(ref))}` : '';
+  const endpoint = isReadme
+    ? `https://api.github.com/repos/${repoSlug}/readme${refQs}`
+    : `https://api.github.com/repos/${repoSlug}/contents/${rawPath.split('/').map(encodeURIComponent).join('/')}${refQs}`;
+  const res = await fetch(endpoint, { headers: ghHeaders, signal: AbortSignal.timeout(15000) });
+  const fileData = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(fileData.message || `GitHub API error (${res.status}) for ${repoSlug}/${rawPath}`);
+  }
+  const decodedContent =
+    fileData.encoding === 'base64' && fileData.content
+      ? Buffer.from(String(fileData.content).replace(/\n/g, ''), 'base64').toString('utf8')
+      : fileData.content || '';
+  return {
+    repository: repoSlug,
+    path: fileData.path || rawPath,
+    name: fileData.name || rawPath,
+    sha: fileData.sha || null,
+    size: fileData.size ?? decodedContent.length,
+    html_url: fileData.html_url || null,
+    content: decodedContent,
+  };
+}
 
 function getWorkerRefreshConfig(provider) {
   const o = workerConfig.oauth || {};
@@ -242,23 +343,32 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   // 4. HTTP Request (with SSRF guard)
   if (node.type === 'http.request') {
     const safeUrl = await assertSafeOutboundUrl(config.url);
-    const res = await fetch(safeUrl, {
-      method: config.method || 'GET',
-      headers: config.headers || {},
-      body: ['POST', 'PUT', 'PATCH'].includes(config.method) && config.body ? JSON.stringify(config.body) : undefined,
-      signal: AbortSignal.timeout(config.timeoutMs || 15000),
-    });
-    const text = await res.text();
-    let parsedBody = text;
     try {
-      parsedBody = JSON.parse(text);
-    } catch {
-      // keep text
+      const res = await fetch(safeUrl, {
+        method: config.method || 'GET',
+        headers: config.headers || {},
+        body: ['POST', 'PUT', 'PATCH'].includes(config.method) && config.body ? JSON.stringify(config.body) : undefined,
+        signal: AbortSignal.timeout(config.timeoutMs || 15000),
+      });
+      if (!res.ok) {
+        httpNodeFailuresTotal.inc({ error_type: res.status >= 500 ? 'http_5xx' : 'http_4xx' });
+      }
+      const text = await res.text();
+      let parsedBody = text;
+      try {
+        parsedBody = JSON.parse(text);
+      } catch {
+        // keep text
+      }
+      return {
+        output: { status: res.status, ok: res.ok, body: parsedBody },
+        selectedPort: 'output',
+      };
+    } catch (err) {
+      const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+      httpNodeFailuresTotal.inc({ error_type: isTimeout ? 'timeout' : 'network_error' });
+      throw err;
     }
-    return {
-      output: { status: res.status, ok: res.ok, body: parsedBody },
-      selectedPort: 'output',
-    };
   }
 
   // 5. AI nodes (delegated to internal AI service, optionally using workspace Gemini/Groq key)
@@ -280,10 +390,10 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
 
     const res = await fetch(`${workerConfig.aiServiceUrl}/internal/v1/nodes/execute`, {
       method: 'POST',
-      headers: {
+      headers: injectWorkerTraceHeaders({
         'Content-Type': 'application/json',
         'X-Internal-Service-Token': workerConfig.internalServiceToken,
-      },
+      }),
       body: JSON.stringify({
         nodeType: node.type,
         config,
@@ -305,20 +415,34 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
 
   // 6. Browser automation nodes (delegated to isolated browser-worker)
   if (node.type.startsWith('browser.')) {
-    const res = await fetch(`${workerConfig.browserWorkerUrl}/internal/v1/browser/execute`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Internal-Service-Token': workerConfig.internalServiceToken,
-      },
-      body: JSON.stringify({ runId, workspaceId, nodeId: node.id, nodeType: node.type, config }),
-      signal: AbortSignal.timeout(35000),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.error || `Browser node failed (${res.status})`);
+    const pwStart = process.hrtime.bigint();
+    try {
+      const res = await fetch(`${workerConfig.browserWorkerUrl}/internal/v1/browser/execute`, {
+        method: 'POST',
+        headers: injectWorkerTraceHeaders({
+          'Content-Type': 'application/json',
+          'X-Internal-Service-Token': workerConfig.internalServiceToken,
+        }),
+        body: JSON.stringify({ runId, workspaceId, nodeId: node.id, nodeType: node.type, config }),
+        signal: AbortSignal.timeout(35000),
+      });
+      const data = await res.json().catch(() => ({}));
+      const dur = Number(process.hrtime.bigint() - pwStart) / 1e9;
+      if (!res.ok) {
+        playwrightDurationSeconds.observe({ action: node.type, result: 'error' }, dur);
+        playwrightFailuresTotal.inc({ action: node.type, error_type: `http_${res.status}` });
+        throw new Error(data.error || `Browser node failed (${res.status})`);
+      }
+      playwrightDurationSeconds.observe({ action: node.type, result: 'success' }, dur);
+      return { output: data.output, selectedPort: 'output' };
+    } catch (err) {
+      if (!String(err.message || '').startsWith('Browser node failed')) {
+        const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+        playwrightDurationSeconds.observe({ action: node.type, result: 'error' }, Number(process.hrtime.bigint() - pwStart) / 1e9);
+        playwrightFailuresTotal.inc({ action: node.type, error_type: isTimeout ? 'timeout' : 'network_error' });
+      }
+      throw err;
     }
-    return { output: data.output, selectedPort: 'output' };
   }
 
   // 7. Integration nodes
@@ -422,13 +546,13 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
 
   if (node.type === 'gmail.send_email') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
-    const rawEmail = [
-      `To: ${config.to}`,
-      `Subject: ${config.subject}`,
-      'Content-Type: text/plain; charset="UTF-8"',
-      '',
-      config.body || '',
-    ].join('\r\n');
+    const rawEmail = buildGmailRawMessage({
+      to: config.to,
+      subject: config.subject,
+      body: config.body,
+      attachments: config.attachments,
+    });
+
     const encoded = Buffer.from(rawEmail).toString('base64url');
     const data = await callGoogleApi(
       'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
@@ -718,6 +842,17 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     return { output: { responses: data.responses || [], count: (data.responses || []).length }, selectedPort: 'output' };
   }
 
+  if (node.type === 'github.get_file') {
+    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
+    const output = await fetchGitHubFileContent({
+      accessToken: creds.accessToken,
+      repository: config.repository,
+      path: config.path,
+      ref: config.ref,
+    });
+    return { output, selectedPort: 'output' };
+  }
+
   if (node.type === 'github.list_issues') {
     const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
     const res = await fetch(
@@ -959,6 +1094,7 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   const nodeDef = getNodeDefinition(node.type);
   const providerHandler = nodeDef?.provider ? PROVIDER_EXECUTORS[nodeDef.provider] : null;
   if (providerHandler) {
+    const startNs = process.hrtime.bigint();
     const { creds, integration } = await resolveIntegrationContext(
       workspaceId,
       nodeDef.provider,
@@ -966,8 +1102,23 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
       node.type,
       config
     );
-    const output = await providerHandler(node.type, config, creds, integration, input);
-    return { output, selectedPort: 'output' };
+    try {
+      const output = await providerHandler(node.type, config, creds, integration, context.lastOutput ?? context.input ?? {});
+      integrationRequestsTotal.inc({ provider: nodeDef.provider, operation: node.type, result: 'success' });
+      integrationDurationSeconds.observe(
+        { provider: nodeDef.provider, operation: node.type },
+        Number(process.hrtime.bigint() - startNs) / 1e9
+      );
+      return { output, selectedPort: 'output' };
+    } catch (err) {
+      integrationRequestsTotal.inc({ provider: nodeDef.provider, operation: node.type, result: 'error' });
+      integrationDurationSeconds.observe(
+        { provider: nodeDef.provider, operation: node.type },
+        Number(process.hrtime.bigint() - startNs) / 1e9
+      );
+      integrationErrorsTotal.inc({ provider: nodeDef.provider, error_type: err.code || 'provider_error' });
+      throw err;
+    }
   }
 
   throw new AppError(ERROR_CODES.VALIDATION_ERROR, `No executor implemented for node type "${node.type}"`, 400);

@@ -213,6 +213,7 @@ const NODE_CAPABILITY_OVERRIDES = {
 
   // DevTools & CI
   'github.list_repositories': 'repos:read',
+  'github.get_file': 'repos:read',
   'github.list_issues': 'repos:read',
   'github.list_pull_requests': 'repos:read',
   'github.create_issue': 'issues:write',

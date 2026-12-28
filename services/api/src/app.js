@@ -6,6 +6,13 @@ import { config } from './config/env.js';
 import { getTidbPool, getMongoDb, getRedis } from './config/databases.js';
 import { correlationIdMiddleware } from './middleware/correlationId.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import {
+  httpMetricsMiddleware,
+  metricsAuthMiddleware,
+  renderMetricsResponse,
+  setDependencyHealth,
+} from './observability/metrics.js';
+import { logger } from './observability/logger.js';
 
 import meRoutes from './routes/me.js';
 import authRoutes from './routes/auth.js';
@@ -18,6 +25,7 @@ import scheduleRoutes from './routes/schedules.js';
 import webhookRoutes from './routes/webhooks.js';
 import dashboardRoutes from './routes/dashboard.js';
 import copilotRoutes from './routes/copilot.js';
+import telemetryRoutes from './routes/telemetry.js';
 
 export function createApp() {
   const app = express();
@@ -36,6 +44,10 @@ export function createApp() {
     })
   );
   app.use(correlationIdMiddleware);
+  app.use(httpMetricsMiddleware);
+
+  app.get('/metrics', metricsAuthMiddleware, renderMetricsResponse);
+
   app.use(
     express.json({
       limit: '2mb',
@@ -60,27 +72,38 @@ export function createApp() {
     try {
       await getTidbPool().query('SELECT 1');
       checks.tidb = 'ok';
+      setDependencyHealth('tidb', true);
     } catch (e) {
       checks.tidb = `error: ${e.message}`;
+      setDependencyHealth('tidb', false);
     }
     try {
       const db = await getMongoDb();
       await db.command({ ping: 1 });
       checks.mongodb = 'ok';
+      setDependencyHealth('mongodb', true);
     } catch (e) {
       checks.mongodb = `error: ${e.message}`;
+      setDependencyHealth('mongodb', false);
     }
     try {
       const redis = getRedis();
       await redis.ping();
       checks.redis = 'ok';
+      setDependencyHealth('redis', true);
     } catch (e) {
       checks.redis = `error: ${e.message}`;
+      setDependencyHealth('redis', false);
     }
 
     const healthy = Object.values(checks).every((v) => v === 'ok');
+    if (!healthy) {
+      logger.warn({ checks }, 'Health check degraded');
+    }
     res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : 'degraded', checks });
   });
+
+  app.use('/api/v1/telemetry', telemetryRoutes);
 
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/me', meRoutes);

@@ -639,6 +639,7 @@ export const NODE_DEFINITIONS = [
         to: { type: 'string', title: 'To' },
         subject: { type: 'string', title: 'Subject' },
         body: { type: 'string', title: 'Body' },
+        attachments: { type: 'array', title: 'Attachments ([{ name, content, mimeType }])' },
       },
     },
   }),
@@ -657,6 +658,7 @@ export const NODE_DEFINITIONS = [
         to: { type: 'string', title: 'To' },
         subject: { type: 'string', title: 'Subject' },
         body: { type: 'string', title: 'Body' },
+        attachments: { type: 'array', title: 'Attachments ([{ name, content, mimeType }])' },
       },
     },
   }),
@@ -669,6 +671,22 @@ export const NODE_DEFINITIONS = [
     category: 'integration',
     provider: 'github',
     configSchema: { type: 'object', properties: {} },
+  }),
+  makeNode({
+    type: 'github.get_file',
+    displayName: 'GitHub: Get File / README',
+    description: 'Fetch and decode a file (such as README.md) from a GitHub repository.',
+    category: 'integration',
+    provider: 'github',
+    configSchema: {
+      type: 'object',
+      required: ['repository'],
+      properties: {
+        repository: { type: 'string', title: 'Repository (owner/repo or repo name)' },
+        path: { type: 'string', title: 'File Path', default: 'README.md' },
+        ref: { type: 'string', title: 'Branch / Tag / Commit (optional)' },
+      },
+    },
   }),
   makeNode({
     type: 'github.list_issues',

@@ -1,0 +1,144 @@
+{
+  "uid": "flowpilot-overview",
+  "title": "01 - FlowPilot Application Overview",
+  "tags": ["flowpilot", "overview", "sre"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(up{job=~\"flowpilot-.*\"}, job)",
+        "includeAll": true,
+        "multi": true,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "API Availability",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "up{job=\"flowpilot-api\"}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "AI Service Availability",
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "up{job=\"flowpilot-ai\"}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Worker Availability",
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "up{job=\"flowpilot-worker\"}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Active API Instances",
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "count(up{job=\"flowpilot-api\"} == 1) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Total API Requests (1h)",
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(increase(flowpilot_http_requests_total[1h])) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "HTTP 4xx / 5xx (1h)",
+      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(increase(flowpilot_http_errors_total{status_class=\"4xx\"}[1h])) or vector(0)", "legendFormat": "4xx", "refId": "A" },
+        { "expr": "sum(increase(flowpilot_http_errors_total{status_class=\"5xx\"}[1h])) or vector(0)", "legendFormat": "5xx", "refId": "B" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "HTTP Requests per Second & Errors",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(rate(flowpilot_http_requests_total[5m]))", "legendFormat": "Total RPS", "refId": "A" },
+        { "expr": "sum(rate(flowpilot_http_errors_total{status_class=\"4xx\"}[5m]))", "legendFormat": "4xx/s", "refId": "B" },
+        { "expr": "sum(rate(flowpilot_http_errors_total{status_class=\"5xx\"}[5m]))", "legendFormat": "5xx/s", "refId": "C" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "API Latency (Avg, p95, p99)",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "sum(rate(flowpilot_http_request_duration_seconds_sum[5m])) / clamp_min(sum(rate(flowpilot_http_request_duration_seconds_count[5m])), 0.0001)", "legendFormat": "Avg", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum(rate(flowpilot_http_request_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p95", "refId": "B" },
+        { "expr": "histogram_quantile(0.99, sum(rate(flowpilot_http_request_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p99", "refId": "C" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Service CPU Utilization (cores)",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "rate(flowpilot_process_cpu_seconds_total{job=~\"$service\"}[5m])", "legendFormat": "{{job}}", "refId": "A" },
+        { "expr": "rate(flowpilot_ai_cpu_seconds_total[5m])", "legendFormat": "flowpilot-ai", "refId": "B" }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Service Resident Memory (Bytes)",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "bytes" } },
+      "targets": [
+        { "expr": "flowpilot_process_resident_memory_bytes{job=~\"$service\"}", "legendFormat": "{{job}}", "refId": "A" },
+        { "expr": "flowpilot_ai_resident_memory_bytes", "legendFormat": "flowpilot-ai", "refId": "B" }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Frontend Web Vitals p75 (LCP / INP / TTFB ms)",
+      "gridPos": { "x": 0, "y": 19, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "histogram_quantile(0.75, sum(rate(flowpilot_web_vitals_bucket{metric=~\"LCP|INP|TTFB\"}[15m])) by (le, metric))", "legendFormat": "{{metric}} p75", "refId": "A" }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "logs",
+      "title": "Recent Error Logs (All Services)",
+      "gridPos": { "x": 12, "y": 19, "w": 12, "h": 7 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [{ "expr": "{service=~\"flowpilot-.*\", log_level=~\"ERROR|FATAL\"}", "refId": "A" }]
+    }
+  ]
+}

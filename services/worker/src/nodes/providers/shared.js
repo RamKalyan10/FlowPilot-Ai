@@ -1,17 +1,33 @@
 import crypto from 'node:crypto';
 import { AppError, ERROR_CODES } from '@flowpilot/contracts';
+import {
+  integrationRequestsTotal,
+  integrationDurationSeconds,
+  integrationErrorsTotal,
+  nodeRetriesTotal,
+  nodeTimeoutsTotal,
+} from '../../observability/metrics.js';
 
 /**
  * Shared HTTP request wrapper with timeout, structured error classification,
- * and safe retry handling on 429/5xx only when idempotent.
+ * safe retry handling on 429/5xx only when idempotent, and Prometheus metrics.
  */
 export async function providerFetch(
   url,
   options = {},
-  { provider = 'provider', supportsRetry = true, maxRetries = 2, timeoutMs = 15000, rawText = false } = {}
+  { provider = 'provider', operation = 'api_call', supportsRetry = true, maxRetries = 2, timeoutMs = 15000, rawText = false } = {}
 ) {
+  const startNs = process.hrtime.bigint();
   let attempt = 0;
   let lastErr;
+
+  const recordOutcome = (result, errorType = null) => {
+    integrationRequestsTotal.inc({ provider, operation, result });
+    integrationDurationSeconds.observe({ provider, operation }, Number(process.hrtime.bigint() - startNs) / 1e9);
+    if (errorType) {
+      integrationErrorsTotal.inc({ provider, error_type: errorType });
+    }
+  };
 
   while (attempt <= (supportsRetry ? maxRetries : 0)) {
     attempt += 1;
@@ -22,6 +38,7 @@ export async function providerFetch(
       });
 
       if (res.status === 429 && supportsRetry && attempt <= maxRetries) {
+        nodeRetriesTotal.inc({ provider, node_type: operation });
         const retryAfterSec = Number(res.headers.get('retry-after') || 1);
         const delayMs = Math.min(Math.max(retryAfterSec * 1000, 300), 5000);
         await new Promise((r) => setTimeout(r, delayMs));
@@ -29,6 +46,7 @@ export async function providerFetch(
       }
 
       if (res.status >= 500 && supportsRetry && attempt <= maxRetries) {
+        nodeRetriesTotal.inc({ provider, node_type: operation });
         await new Promise((r) => setTimeout(r, 300 * attempt));
         continue;
       }
@@ -36,12 +54,14 @@ export async function providerFetch(
       if (rawText) {
         const text = await res.text();
         if (!res.ok) {
+          recordOutcome('error', res.status === 429 ? 'rate_limit' : res.status >= 500 ? 'http_5xx' : 'http_4xx');
           throw new AppError(
             ERROR_CODES.EXTERNAL_API_ERROR,
             `${provider} API error (${res.status}): ${text.slice(0, 300)}`,
             res.status >= 400 && res.status < 500 ? res.status : 502
           );
         }
+        recordOutcome('success');
         return text;
       }
 
@@ -54,23 +74,31 @@ export async function providerFetch(
           data?.description ||
           (Array.isArray(data?.errors) ? data.errors[0]?.message : '') ||
           `${provider} HTTP ${res.status}`;
-        const code =
-          res.status === 401 || res.status === 403
-            ? ERROR_CODES.INTEGRATION_AUTH_ERROR
-            : ERROR_CODES.EXTERNAL_API_ERROR;
+        const isAuth = res.status === 401 || res.status === 403;
+        const code = isAuth ? ERROR_CODES.INTEGRATION_AUTH_ERROR : ERROR_CODES.EXTERNAL_API_ERROR;
+        const errType = isAuth ? 'auth_error' : res.status === 429 ? 'rate_limit' : res.status >= 500 ? 'http_5xx' : 'http_4xx';
+        recordOutcome('error', errType);
         throw new AppError(code, `${provider}: ${msg}`, res.status >= 400 && res.status < 500 ? res.status : 502);
       }
+      recordOutcome('success');
       return data;
     } catch (err) {
       lastErr = err;
       if (err instanceof AppError) throw err;
+      const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError' || String(err?.message || '').toLowerCase().includes('timeout');
+      if (isTimeout) {
+        nodeTimeoutsTotal.inc({ provider, node_type: operation });
+      }
       if (!supportsRetry || attempt > maxRetries) {
+        recordOutcome('error', isTimeout ? 'timeout' : 'network_error');
         throw new AppError(ERROR_CODES.EXTERNAL_API_ERROR, `${provider} request failed: ${err.message}`, 502);
       }
+      nodeRetriesTotal.inc({ provider, node_type: operation });
       await new Promise((r) => setTimeout(r, 250 * attempt));
     }
   }
 
+  recordOutcome('error', 'retry_exhausted');
   throw lastErr || new AppError(ERROR_CODES.EXTERNAL_API_ERROR, `${provider} request failed`, 502);
 }
 

@@ -1,17 +1,51 @@
-import http from 'node:http';
+import { initWorkerTracing, shutdownWorkerTracing, withExtractedSpan } from './observability/tracing.js';
+
+initWorkerTracing();
+
 import { Queue, Worker } from 'bullmq';
 import { getRedis, logger } from './config.js';
 import { processWorkflowRunJob } from './engine/workflowEngine.js';
 import { processOutboxBatch, processDueSchedules, processDuePollingTriggers } from './scheduler/outboxAndScheduler.js';
+import {
+  startWorkerMetricsServer,
+  refreshQueueMetrics,
+  queueJobsCompletedTotal,
+  queueJobsFailedTotal,
+  queueJobsRetriedTotal,
+  queueJobsStalledTotal,
+  queueJobDurationSeconds,
+} from './observability/metrics.js';
 
+const QUEUE_NAME = 'workflow-runs';
 const connection = getRedis();
-const runQueue = new Queue('workflow-runs', { connection });
+const runQueue = new Queue(QUEUE_NAME, { connection });
 
 const worker = new Worker(
-  'workflow-runs',
+  QUEUE_NAME,
   async (job) => {
-    logger.info({ jobId: job.id, runId: job.data.runId }, 'Processing workflow run job');
-    await processWorkflowRunJob(job.data, runQueue);
+    const startNs = process.hrtime.bigint();
+    if (job.attemptsMade > 0) {
+      queueJobsRetriedTotal.inc({ queue: QUEUE_NAME });
+    }
+    return withExtractedSpan(
+      'bullmq.workflow_run',
+      job.data?.traceContext,
+      {
+        'messaging.system': 'bullmq',
+        'messaging.destination.name': QUEUE_NAME,
+        'flowpilot.attempt': job.attemptsMade + 1,
+      },
+      async () => {
+        logger.info({ jobId: job.id, runId: job.data.runId, attempt: job.attemptsMade + 1 }, 'Processing workflow run job');
+        try {
+          await processWorkflowRunJob(job.data, runQueue);
+          queueJobDurationSeconds.observe({ queue: QUEUE_NAME, status: 'completed' }, Number(process.hrtime.bigint() - startNs) / 1e9);
+        } catch (err) {
+          queueJobDurationSeconds.observe({ queue: QUEUE_NAME, status: 'failed' }, Number(process.hrtime.bigint() - startNs) / 1e9);
+          throw err;
+        }
+      }
+    );
   },
   {
     connection,
@@ -19,8 +53,18 @@ const worker = new Worker(
   }
 );
 
+worker.on('completed', () => {
+  queueJobsCompletedTotal.inc({ queue: QUEUE_NAME });
+});
+
 worker.on('failed', (job, err) => {
-  logger.error({ jobId: job?.id, err: err.message }, 'BullMQ job failed');
+  queueJobsFailedTotal.inc({ queue: QUEUE_NAME });
+  logger.error({ jobId: job?.id, err: err.message, errorType: err.code || 'JOB_ERROR' }, 'BullMQ job failed');
+});
+
+worker.on('stalled', () => {
+  queueJobsStalledTotal.inc({ queue: QUEUE_NAME });
+  logger.warn({ queue: QUEUE_NAME }, 'BullMQ job stalled');
 });
 
 const outboxTimer = setInterval(() => {
@@ -35,20 +79,11 @@ const pollingTimer = setInterval(() => {
   processDuePollingTriggers().catch((err) => logger.error({ err: err.message }, 'Polling trigger loop error'));
 }, 60000);
 
-const healthPort =
-  process.env.WORKER_PORT || process.env.NODE_ENV === 'production'
-    ? Number(process.env.WORKER_PORT || process.env.PORT || 10000)
-    : null;
-const healthServer = healthPort
-  ? http
-      .createServer((_req, res) => {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ status: 'ok', service: 'flowpilot-worker' }));
-      })
-      .listen(healthPort, () => {
-        logger.info({ port: healthPort }, 'Worker health endpoint listening');
-      })
-  : null;
+const queueMetricsTimer = setInterval(() => {
+  refreshQueueMetrics(runQueue, QUEUE_NAME).catch(() => {});
+}, 10000);
+
+const metricsServer = startWorkerMetricsServer({ runQueue, logger });
 
 logger.info('FlowPilot Execution Worker & Scheduler started');
 
@@ -56,10 +91,12 @@ async function shutdown() {
   clearInterval(outboxTimer);
   clearInterval(schedulerTimer);
   clearInterval(pollingTimer);
-  if (healthServer) await new Promise((r) => healthServer.close(r));
+  clearInterval(queueMetricsTimer);
+  if (metricsServer) await new Promise((r) => metricsServer.close(r));
   await worker.close();
   await runQueue.close();
   await connection.quit();
+  await shutdownWorkerTracing();
   process.exit(0);
 }
 

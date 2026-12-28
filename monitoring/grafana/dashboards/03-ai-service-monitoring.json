@@ -1,0 +1,128 @@
+{
+  "uid": "flowpilot-ai",
+  "title": "03 - AI Service Monitoring",
+  "tags": ["flowpilot", "ai", "langgraph", "llm"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "templating": {
+    "list": [
+      {
+        "name": "provider",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(flowpilot_ai_model_invocations_total, provider)",
+        "includeAll": true,
+        "multi": true,
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "model",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(flowpilot_ai_model_invocations_total, model)",
+        "includeAll": true,
+        "multi": true,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total AI Requests (24h)",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(increase(flowpilot_ai_requests_total[24h])) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "AI Request Success Rate",
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit" } },
+      "targets": [{ "expr": "sum(increase(flowpilot_ai_requests_total{status_class=\"2xx\"}[24h])) / clamp_min(sum(increase(flowpilot_ai_requests_total[24h])), 1)", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "AI Service Errors (24h)",
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(increase(flowpilot_ai_request_failures_total[24h])) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Model Invocations (24h)",
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(increase(flowpilot_ai_model_invocations_total{provider=~\"$provider\", model=~\"$model\"}[24h])) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Total Provider Tokens (24h)",
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(increase(flowpilot_ai_tokens_total{provider=~\"$provider\", model=~\"$model\", token_type=\"total\"}[24h])) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Repair & Diagnosis Ops (24h)",
+      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(increase(flowpilot_ai_repair_diagnosis_total[24h])) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "LLM Latency (Average & p95)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "sum(rate(flowpilot_ai_model_latency_seconds_sum{provider=~\"$provider\", model=~\"$model\"}[5m])) / clamp_min(sum(rate(flowpilot_ai_model_latency_seconds_count{provider=~\"$provider\", model=~\"$model\"}[5m])), 0.0001)", "legendFormat": "Avg Latency", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum(rate(flowpilot_ai_model_latency_seconds_bucket{provider=~\"$provider\", model=~\"$model\"}[5m])) by (le, model))", "legendFormat": "p95 {{model}}", "refId": "B" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Token Consumption: Input vs Output",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(rate(flowpilot_ai_tokens_total{provider=~\"$provider\", model=~\"$model\", token_type=\"input\"}[5m])) * 60", "legendFormat": "Input tokens/min", "refId": "A" },
+        { "expr": "sum(rate(flowpilot_ai_tokens_total{provider=~\"$provider\", model=~\"$model\", token_type=\"output\"}[5m])) * 60", "legendFormat": "Output tokens/min", "refId": "B" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Workflow Generation & Agent Duration (p95)",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(flowpilot_ai_workflow_generation_duration_seconds_bucket[5m])) by (le))", "legendFormat": "Workflow Generation p95", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum(rate(flowpilot_ai_agent_duration_seconds_bucket[5m])) by (le, agent))", "legendFormat": "Agent: {{agent}} p95", "refId": "B" }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "LLM Provider Failure Rate & LangGraph Errors",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(rate(flowpilot_ai_model_invocations_total{provider=~\"$provider\", result=\"error\"}[5m])) / clamp_min(sum(rate(flowpilot_ai_model_invocations_total{provider=~\"$provider\"}[5m])), 0.001)", "legendFormat": "LLM Failure Rate", "refId": "A" },
+        { "expr": "sum(rate(flowpilot_ai_langgraph_failures_total[5m])) by (graph)", "legendFormat": "Graph Error {{graph}}", "refId": "B" }
+      ]
+    }
+  ]
+}

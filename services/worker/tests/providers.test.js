@@ -215,3 +215,49 @@ test('every non-trigger provider action in NODE_DEFINITIONS maps to a worker han
     assert.ok(cap && allowedIds.has(cap), `Missing/invalid access capability mapping for ${nodeDef.type}: ${cap}`);
   }
 });
+
+test('github.get_file auto-resolves repo owner and decodes base64 README content', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    const readmeText = '# AI Business Analytics Assistant\nFull README content here.';
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      if (u === 'https://api.github.com/user') {
+        return jsonResp({ login: 'RamKalyan10' });
+      }
+      if (u === 'https://api.github.com/repos/RamKalyan10/ai-business-analytics-assistant/readme') {
+        return jsonResp({
+          name: 'README.md',
+          path: 'README.md',
+          sha: 'abc123',
+          size: readmeText.length,
+          encoding: 'base64',
+          content: Buffer.from(readmeText, 'utf8').toString('base64'),
+        });
+      }
+      return jsonResp({ message: `Unexpected ${u}` }, 404);
+    };
+
+    const { fetchGitHubFileContent, buildGmailRawMessage } = await import('../src/nodes/executors.js');
+    const result = await fetchGitHubFileContent({
+      accessToken: 'ghp_test',
+      repository: 'ai-business-analytics-assistant',
+      path: 'README.md',
+    });
+    assert.equal(result.repository, 'RamKalyan10/ai-business-analytics-assistant');
+    assert.equal(result.name, 'README.md');
+    assert.equal(result.content, readmeText);
+
+    const rawMime = buildGmailRawMessage({
+      to: 'dev@example.com',
+      subject: 'Repo README',
+      body: 'See attached README.',
+      attachments: [{ name: 'README.md', content: result.content, mimeType: 'text/markdown' }],
+    });
+    assert.match(rawMime, /Content-Type: multipart\/mixed/);
+    assert.match(rawMime, /Content-Disposition: attachment; filename="README\.md"/);
+    assert.ok(rawMime.includes(Buffer.from(readmeText, 'utf8').toString('base64')));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

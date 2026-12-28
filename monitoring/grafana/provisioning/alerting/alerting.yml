@@ -1,0 +1,22 @@
+apiVersion: 1
+
+# Notification contact points are intentionally parameterized via environment variables.
+# Configure GF_SLACK_WEBHOOK_URL or GF_ALERT_EMAILS before enabling production notifications.
+contactPoints:
+  - orgId: 1
+    name: flowpilot-default-webhook
+    receivers:
+      - uid: flowpilot-alert-log
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: ${GF_ALERT_WEBHOOK_URL:-http://host.docker.internal:4000/health}
+          httpMethod: GET
+
+policies:
+  - orgId: 1
+    receiver: flowpilot-default-webhook
+    group_by: ["alertname", "severity"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h

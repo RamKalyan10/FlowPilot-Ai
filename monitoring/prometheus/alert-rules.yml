@@ -1,0 +1,258 @@
+groups:
+  - name: flowpilot.application
+    rules:
+      - alert: FlowPilotApiDown
+        expr: up{job="flowpilot-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "FlowPilot Express API is unreachable"
+          description: "Prometheus cannot scrape flowpilot-api for more than 1 minute."
+          dashboard_url: "http://localhost:3001/d/flowpilot-overview"
+          runbook: "Check Express API logs (`{service=\"flowpilot-api\"}`), verify TiDB/MongoDB/Redis connectivity via /health, and confirm PORT 4000 is listening."
+
+      - alert: FlowPilotAiServiceDown
+        expr: up{job="flowpilot-ai"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: ai
+        annotations:
+          summary: "FlowPilot Python AI service is unreachable"
+          description: "FastAPI + LangGraph AI service stopped responding to metrics scrapes."
+          dashboard_url: "http://localhost:3001/d/flowpilot-ai"
+          runbook: "Check uvicorn process and `{service=\"flowpilot-ai\"}` logs in Loki; verify LLM API keys and port 8000."
+
+      - alert: FlowPilotWorkerDown
+        expr: up{job="flowpilot-worker"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: worker
+        annotations:
+          summary: "FlowPilot BullMQ execution worker is down"
+          description: "Background workflow execution worker is unreachable on its metrics endpoint."
+          dashboard_url: "http://localhost:3001/d/flowpilot-queue-worker"
+          runbook: "Inspect worker logs (`{service=\"flowpilot-worker\"}`), Redis connectivity, and restart the worker process."
+
+      - alert: FlowPilotHigh5xxErrorRate
+        expr: |
+          (
+            sum(rate(flowpilot_http_errors_total{status_class="5xx"}[5m]))
+            /
+            clamp_min(sum(rate(flowpilot_http_requests_total[5m])), 0.001)
+          ) > 0.05
+          and sum(rate(flowpilot_http_requests_total[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "High HTTP 5xx error rate (>5%) on FlowPilot API"
+          description: "More than 5% of API requests have returned 5xx over the last 5 minutes."
+          dashboard_url: "http://localhost:3001/d/flowpilot-overview"
+          runbook: "Filter Loki by `{service=\"flowpilot-api\", log_level=\"ERROR\"}` and jump to failing Tempo traces by trace_id."
+
+      - alert: FlowPilotHighApiLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(flowpilot_http_request_duration_seconds_bucket[5m])) by (le)) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "FlowPilot API p95 latency exceeded 1.5s"
+          description: "95th percentile API response latency has exceeded 1.5 seconds for 5 minutes."
+          dashboard_url: "http://localhost:3001/d/flowpilot-overview"
+          runbook: "Inspect slow endpoints in Overview dashboard and trace slow spans in Tempo."
+
+      - alert: FlowPilotHighProcessMemory
+        expr: flowpilot_process_resident_memory_bytes > 943718400
+        for: 5m
+        labels:
+          severity: warning
+          component: runtime
+        annotations:
+          summary: "High Node.js process RSS memory (>900 MiB)"
+          description: "Service {{ $labels.job }} resident memory exceeded 900 MiB for 5 minutes."
+          dashboard_url: "http://localhost:3001/d/flowpilot-overview"
+          runbook: "Check heap size trends and long-running payloads/SSE connections."
+
+      - alert: FlowPilotHighProcessCpu
+        expr: rate(flowpilot_process_cpu_seconds_total[5m]) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: runtime
+        annotations:
+          summary: "High process CPU usage on {{ $labels.job }}"
+          description: "CPU utilization sustained above 85% of a core for 5 minutes."
+          dashboard_url: "http://localhost:3001/d/flowpilot-overview"
+          runbook: "Inspect event loop lag and hot request/workflow execution rates."
+
+  - name: flowpilot.workflows
+    rules:
+      - alert: FlowPilotHighWorkflowFailureRate
+        expr: |
+          (
+            sum(rate(flowpilot_workflow_runs_total{status="failed"}[10m]))
+            /
+            clamp_min(sum(rate(flowpilot_workflow_runs_total[10m])), 0.001)
+          ) > 0.15
+          and sum(rate(flowpilot_workflow_runs_total[10m])) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          component: workflows
+        annotations:
+          summary: "Workflow execution failure rate exceeded 15%"
+          description: "More than 15% of executed workflow runs failed over the past 10 minutes."
+          dashboard_url: "http://localhost:3001/d/flowpilot-workflows"
+          runbook: "Check failure categories table and failing node types on Workflow Execution Analytics dashboard."
+
+      - alert: FlowPilotQueueBacklogHigh
+        expr: sum(flowpilot_queue_jobs_waiting) > 100
+        for: 5m
+        labels:
+          severity: warning
+          component: queue
+        annotations:
+          summary: "BullMQ waiting job backlog exceeds 100"
+          description: "More than 100 workflow jobs are queued waiting for execution."
+          dashboard_url: "http://localhost:3001/d/flowpilot-queue-worker"
+          runbook: "Verify worker concurrency, health, and external integration latency."
+
+      - alert: FlowPilotQueueJobsStalledOrBlocked
+        expr: sum(flowpilot_queue_jobs_waiting) > 0 and sum(increase(flowpilot_queue_jobs_completed_total[10m])) == 0
+        for: 10m
+        labels:
+          severity: critical
+          component: queue
+        annotations:
+          summary: "BullMQ jobs waiting with zero completions for 10m"
+          description: "Jobs remain waiting in workflow-runs queue while no jobs are completing."
+          dashboard_url: "http://localhost:3001/d/flowpilot-queue-worker"
+          runbook: "Confirm worker is running, Redis is healthy, and check for stalled jobs."
+
+      - alert: FlowPilotRepeatedNodeRetries
+        expr: sum(rate(flowpilot_node_retries_total[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          component: workflows
+        annotations:
+          summary: "High workflow node retry rate"
+          description: "External integration or API nodes are retrying frequently (>0.5/sec)."
+          dashboard_url: "http://localhost:3001/d/flowpilot-integrations"
+          runbook: "Inspect provider rate limits (429) and transient 5xx responses on Integrations dashboard."
+
+      - alert: FlowPilotSlowWorkflowExecutions
+        expr: |
+          histogram_quantile(0.95, sum(rate(flowpilot_workflow_duration_seconds_bucket[10m])) by (le)) > 60
+        for: 5m
+        labels:
+          severity: warning
+          component: workflows
+        annotations:
+          summary: "p95 workflow run duration exceeds 60 seconds"
+          description: "End-to-end workflow execution latency has climbed above 60s at p95."
+          dashboard_url: "http://localhost:3001/d/flowpilot-workflows"
+          runbook: "Open slow traces in Tempo to pinpoint slow nodes or upstream provider APIs."
+
+  - name: flowpilot.ai
+    rules:
+      - alert: FlowPilotAiHighFailureRate
+        expr: |
+          (
+            sum(rate(flowpilot_ai_request_failures_total[5m]))
+            /
+            clamp_min(sum(rate(flowpilot_ai_requests_total[5m])), 0.001)
+          ) > 0.10
+          and sum(rate(flowpilot_ai_requests_total[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+          component: ai
+        annotations:
+          summary: "AI service failure rate exceeded 10%"
+          description: "FastAPI AI / LangGraph endpoint failures have exceeded 10% over 5 minutes."
+          dashboard_url: "http://localhost:3001/d/flowpilot-ai"
+          runbook: "Inspect `{service=\"flowpilot-ai\", log_level=\"ERROR\"}` and upstream LLM provider rate limits."
+
+      - alert: FlowPilotAiHighModelLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(flowpilot_ai_model_latency_seconds_bucket[5m])) by (le)) > 15
+        for: 5m
+        labels:
+          severity: warning
+          component: ai
+        annotations:
+          summary: "LLM provider p95 response latency exceeded 15s"
+          description: "Upstream LLM calls are taking >15 seconds at p95."
+          dashboard_url: "http://localhost:3001/d/flowpilot-ai"
+          runbook: "Check LLM provider latency breakdown by model/provider and fallback behavior."
+
+      - alert: FlowPilotAiTokenConsumptionSpike
+        expr: sum(increase(flowpilot_ai_tokens_total{token_type="total"}[1h])) > 500000
+        for: 5m
+        labels:
+          severity: warning
+          component: ai
+        annotations:
+          summary: "AI token consumption exceeded 500k tokens in 1 hour"
+          description: "Recorded provider token usage crossed configured hourly threshold."
+          dashboard_url: "http://localhost:3001/d/flowpilot-ai"
+          runbook: "Review prompt volume, LangGraph repair loops, and active scheduled AI workflows."
+
+  - name: flowpilot.infrastructure
+    rules:
+      - alert: FlowPilotRedisUnavailable
+        expr: redis_up == 0 or flowpilot_dependency_health{dependency="redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: infrastructure
+        annotations:
+          summary: "Redis is unavailable or failing health checks"
+          description: "Redis Exporter or API health check reports Redis unreachable."
+          dashboard_url: "http://localhost:3001/d/flowpilot-infrastructure"
+          runbook: "Verify Redis container/managed instance, memory usage, and REDIS_URL configuration."
+
+      - alert: FlowPilotHostDiskHigh
+        expr: |
+          (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"})) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: infrastructure
+        annotations:
+          summary: "Host filesystem utilization above 85%"
+          description: "Disk usage exceeded 85% on {{ $labels.mountpoint }}."
+          dashboard_url: "http://localhost:3001/d/flowpilot-infrastructure"
+          runbook: "Check Prometheus/Loki/Tempo retention volumes and prune unused Docker images."
+
+      - alert: FlowPilotHostMemoryHigh
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.90
+        for: 5m
+        labels:
+          severity: warning
+          component: infrastructure
+        annotations:
+          summary: "Host memory utilization above 90%"
+          description: "Available host RAM fell below 10% for 5 minutes."
+          dashboard_url: "http://localhost:3001/d/flowpilot-infrastructure"
+          runbook: "Inspect container memory limits and worker concurrency."
+
+      - alert: FlowPilotScrapeTargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: warning
+          component: monitoring
+        annotations:
+          summary: "Prometheus scrape target {{ $labels.job }} is down"
+          description: "Prometheus failed to scrape {{ $labels.instance }} ({{ $labels.job }}) for 2 minutes."
+          dashboard_url: "http://localhost:3001/d/flowpilot-overview"
+          runbook: "Verify target service process, port mapping, and METRICS_AUTH_TOKEN match."
