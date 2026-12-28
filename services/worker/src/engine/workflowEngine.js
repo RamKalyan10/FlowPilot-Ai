@@ -13,8 +13,12 @@ import {
   workflowRunsActiveGauge,
   workflowDurationSeconds,
   workflowFailureCategoryTotal,
+  workflowLongRunningTotal,
   nodeExecutionsTotal,
   nodeDurationSeconds,
+  nodeFailuresTotal,
+  categorizeNodeType,
+  classifyErrorCategory,
 } from '../observability/metrics.js';
 import { withWorkerSpan } from '../observability/tracing.js';
 
@@ -161,6 +165,7 @@ export async function processWorkflowRunJob({ runId, resumeFromNodeId = null, ap
         resumeFromNodeId = null;
       } else if (node.type === 'control.delay') {
         const delayMs = (node.config?.delaySeconds || 10) * 1000;
+        nodeExecutionsTotal.inc({ node_category: 'delay', node_type: node.type, provider: 'core', status: 'completed' });
         await pool.query(`UPDATE workflow_runs SET status = 'waiting', updated_at = UTC_TIMESTAMP(3) WHERE id = ?`, [runId]);
         workflowRunsTotal.inc({ status: 'waiting', mode: run.execution_mode || 'live' });
         await emitExecutionEvent({
@@ -189,6 +194,7 @@ export async function processWorkflowRunJob({ runId, resumeFromNodeId = null, ap
             [approvalId, run.workspace_id, run.workflow_id, runId, nodeId, reg?.riskCategory || 'write']
           );
           await pool.query(`UPDATE workflow_runs SET status = 'waiting_approval', updated_at = UTC_TIMESTAMP(3) WHERE id = ?`, [runId]);
+          nodeExecutionsTotal.inc({ node_category: 'approval', node_type: node.type, provider: 'core', status: 'waiting' });
           workflowRunsTotal.inc({ status: 'waiting_approval', mode: run.execution_mode || 'live' });
           await db.collection('workflow_run_contexts').updateOne(
             { runId },
@@ -209,6 +215,7 @@ export async function processWorkflowRunJob({ runId, resumeFromNodeId = null, ap
       const nodeRunId = crypto.randomUUID();
       const nodeStart = Date.now();
       const nodeDef = getNodeDefinition(node.type);
+      const nodeCategory = categorizeNodeType(node.type);
       const providerLabel = nodeDef?.provider || (node.type.includes('.') ? node.type.split('.')[0] : 'core');
       await pool.query(
         `INSERT INTO node_runs (id, run_id, node_id, node_type, attempt, status, started_at, created_at, updated_at)
@@ -230,8 +237,8 @@ export async function processWorkflowRunJob({ runId, resumeFromNodeId = null, ap
           () => executeNodeAction({ node, context, workspaceId: run.workspace_id, runId })
         );
         const durationMs = Date.now() - nodeStart;
-        nodeExecutionsTotal.inc({ node_type: node.type, provider: providerLabel, status: 'completed' });
-        nodeDurationSeconds.observe({ node_type: node.type, provider: providerLabel, status: 'completed' }, durationMs / 1000);
+        nodeExecutionsTotal.inc({ node_category: nodeCategory, node_type: node.type, provider: providerLabel, status: 'completed' });
+        nodeDurationSeconds.observe({ node_category: nodeCategory, node_type: node.type, provider: providerLabel, status: 'completed' }, durationMs / 1000);
 
         context.nodes[nodeId] = { output: result.output };
         context.lastOutput = result.output;
@@ -282,9 +289,11 @@ export async function processWorkflowRunJob({ runId, resumeFromNodeId = null, ap
         }
       } catch (err) {
         const durationMs = Date.now() - nodeStart;
-        nodeExecutionsTotal.inc({ node_type: node.type, provider: providerLabel, status: 'failed' });
-        nodeDurationSeconds.observe({ node_type: node.type, provider: providerLabel, status: 'failed' }, durationMs / 1000);
-        logger.error({ err: err.message, errorType: err.code || 'NODE_ERROR', runId, nodeId }, 'Node execution failed');
+        const errCategory = classifyErrorCategory(err);
+        nodeExecutionsTotal.inc({ node_category: nodeCategory, node_type: node.type, provider: providerLabel, status: 'failed' });
+        nodeDurationSeconds.observe({ node_category: nodeCategory, node_type: node.type, provider: providerLabel, status: 'failed' }, durationMs / 1000);
+        nodeFailuresTotal.inc({ node_category: nodeCategory, node_type: node.type, error_category: errCategory });
+        logger.error({ err: err.message, errorType: err.code || 'NODE_ERROR', errorCategory: errCategory, runId, nodeId }, 'Node execution failed');
         await pool.query(
           `UPDATE node_runs SET status = ?, ended_at = UTC_TIMESTAMP(3), duration_ms = ?, error_code = ?, error_summary = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?`,
           [NODE_STATUSES.FAILED, durationMs, err.code || 'NODE_ERROR', err.message, nodeRunId]
@@ -302,6 +311,10 @@ export async function processWorkflowRunJob({ runId, resumeFromNodeId = null, ap
     }
 
     const totalDuration = Date.now() - startTime;
+    const longThresholdMs = Number(process.env.LONG_WORKFLOW_THRESHOLD_MS || 30000);
+    if (totalDuration >= longThresholdMs) {
+      workflowLongRunningTotal.inc();
+    }
     workflowRunsTotal.inc({ status: 'completed', mode: run.execution_mode || 'live' });
     workflowDurationSeconds.observe({ status: 'completed' }, totalDuration / 1000);
     await pool.query(

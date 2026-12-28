@@ -10,6 +10,9 @@ import {
   httpRequestsTotal,
   registerPlatformStatsProvider,
   registerPresentUsersRedisProvider,
+  registerDependencyHealthProvider,
+  refreshDependencyHealth,
+  setDependencyHealth,
   refreshPlatformUserCounts,
   recordPresentActiveUser,
   refreshPresentActiveUsers,
@@ -209,4 +212,17 @@ test('distributed rate limiter enforces per-user identity limits independently a
   await limiter(makeReq('user-session-B'), userBRes, () => { nextCalls += 1; });
   assert.equal(nextCalls, 3);
   assert.equal(userBRes.statusCode, 200);
+});
+
+test('dependency health provider refreshes Redis, TiDB, and MongoDB gauges during metrics scrape', async () => {
+  registerDependencyHealthProvider(async () => {
+    setDependencyHealth('tidb', true);
+    setDependencyHealth('mongodb', true);
+    setDependencyHealth('redis', true);
+  });
+  await refreshDependencyHealth(true);
+  const text = await apiRegistry.metrics();
+  assert.match(text, /flowpilot_dependency_health\{.*dependency="redis".*\} 1/);
+  assert.match(text, /flowpilot_dependency_health\{.*dependency="tidb".*\} 1/);
+  assert.match(text, /flowpilot_dependency_health\{.*dependency="mongodb".*\} 1/);
 });

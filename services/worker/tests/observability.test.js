@@ -6,8 +6,11 @@ import {
   refreshQueueMetrics,
   workflowRunsTotal,
   nodeExecutionsTotal,
+  nodeFailuresTotal,
   playwrightDurationSeconds,
   queueJobsCompletedTotal,
+  categorizeNodeType,
+  classifyErrorCategory,
   workerRegistry,
 } from '../src/observability/metrics.js';
 
@@ -30,7 +33,8 @@ test('worker /metrics enforces bearer authentication and exports queue & workflo
     assert.equal(unauth.status, 401);
 
     workflowRunsTotal.inc({ status: 'completed', mode: 'live' });
-    nodeExecutionsTotal.inc({ node_type: 'github.get_file', provider: 'github', status: 'completed' });
+    nodeExecutionsTotal.inc({ node_category: 'integration', node_type: 'github.get_file', provider: 'github', status: 'completed' });
+    nodeFailuresTotal.inc({ node_category: 'integration', node_type: 'github.get_file', error_category: 'auth_error' });
     playwrightDurationSeconds.observe({ action: 'browser.navigate', result: 'success' }, 0.85);
     queueJobsCompletedTotal.inc({ queue: 'workflow-runs' });
     await refreshQueueMetrics(mockQueue, 'workflow-runs');
@@ -43,7 +47,7 @@ test('worker /metrics enforces bearer authentication and exports queue & workflo
     assert.match(body, /flowpilot_queue_jobs_waiting\{.*queue="workflow-runs".*\} 4/);
     assert.match(body, /flowpilot_queue_jobs_active\{.*queue="workflow-runs".*\} 2/);
     assert.match(body, /flowpilot_workflow_runs_total\{.*status="completed",mode="live".*\} \d+/);
-    assert.match(body, /flowpilot_node_executions_total\{.*node_type="github.get_file",provider="github",status="completed".*\} \d+/);
+    assert.match(body, /flowpilot_node_executions_total\{.*node_category="integration",node_type="github\.get_file",provider="github",status="completed".*\} \d+/);
     assert.match(body, /flowpilot_playwright_duration_seconds_count\{.*action="browser.navigate",result="success".*\} \d+/);
     assert.ok(workerRegistry);
   } finally {
@@ -78,4 +82,22 @@ test('normalizeGeminiModel upgrades deprecated gemini-1.5 models cleanly', async
   assert.equal(normalizeGeminiModel('gemini-1.5-flash'), 'gemini-2.5-flash');
   assert.equal(normalizeGeminiModel(''), 'gemini-2.5-flash');
   assert.equal(normalizeGeminiModel('gemini-2.5-flash'), 'gemini-2.5-flash');
+});
+
+test('categorizeNodeType and classifyErrorCategory normalize workflow metrics accurately', () => {
+  assert.equal(categorizeNodeType('trigger.schedule'), 'trigger');
+  assert.equal(categorizeNodeType('ai.summarize'), 'ai');
+  assert.equal(categorizeNodeType('http.request'), 'http');
+  assert.equal(categorizeNodeType('logic.if_else'), 'condition');
+  assert.equal(categorizeNodeType('data.transform'), 'transform');
+  assert.equal(categorizeNodeType('data.merge'), 'merge');
+  assert.equal(categorizeNodeType('data.split'), 'split');
+  assert.equal(categorizeNodeType('control.delay'), 'delay');
+  assert.equal(categorizeNodeType('control.approval'), 'approval');
+  assert.equal(categorizeNodeType('browser.navigate'), 'playwright');
+  assert.equal(categorizeNodeType('gmail.send_email'), 'integration');
+
+  assert.equal(classifyErrorCategory({ statusCode: 429, message: 'Too many requests' }), 'rate_limit');
+  assert.equal(classifyErrorCategory({ code: 'INTEGRATION_AUTH_ERROR', message: '401 Unauthorized' }), 'auth_error');
+  assert.equal(classifyErrorCategory({ name: 'TimeoutError', message: 'timed out' }), 'timeout');
 });

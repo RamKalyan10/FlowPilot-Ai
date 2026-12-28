@@ -13,6 +13,7 @@ import {
   setDependencyHealth,
   registerPlatformStatsProvider,
   registerPresentUsersRedisProvider,
+  registerDependencyHealthProvider,
 } from './observability/metrics.js';
 import { logger } from './observability/logger.js';
 
@@ -33,7 +34,39 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
 
+  async function checkDependenciesHealth() {
+    const checks = { tidb: 'unknown', mongodb: 'unknown', redis: 'unknown' };
+    try {
+      await getTidbPool().query('SELECT 1');
+      checks.tidb = 'ok';
+      setDependencyHealth('tidb', true);
+    } catch (e) {
+      checks.tidb = `error: ${e.message}`;
+      setDependencyHealth('tidb', false);
+    }
+    try {
+      const db = await getMongoDb();
+      await db.command({ ping: 1 });
+      checks.mongodb = 'ok';
+      setDependencyHealth('mongodb', true);
+    } catch (e) {
+      checks.mongodb = `error: ${e.message}`;
+      setDependencyHealth('mongodb', false);
+    }
+    try {
+      const redis = getRedis();
+      await redis.ping();
+      checks.redis = 'ok';
+      setDependencyHealth('redis', true);
+    } catch (e) {
+      checks.redis = `error: ${e.message}`;
+      setDependencyHealth('redis', false);
+    }
+    return checks;
+  }
+
   if (config.nodeEnv !== 'test' && !process.env.NODE_TEST_CONTEXT) {
+    registerDependencyHealthProvider(checkDependenciesHealth);
     registerPresentUsersRedisProvider(() => getRedis());
     registerPlatformStatsProvider(async () => {
       await getRedis().ping().catch(() => {});
@@ -92,33 +125,7 @@ export function createApp() {
   );
 
   app.get('/health', async (_req, res) => {
-    const checks = { tidb: 'unknown', mongodb: 'unknown', redis: 'unknown' };
-    try {
-      await getTidbPool().query('SELECT 1');
-      checks.tidb = 'ok';
-      setDependencyHealth('tidb', true);
-    } catch (e) {
-      checks.tidb = `error: ${e.message}`;
-      setDependencyHealth('tidb', false);
-    }
-    try {
-      const db = await getMongoDb();
-      await db.command({ ping: 1 });
-      checks.mongodb = 'ok';
-      setDependencyHealth('mongodb', true);
-    } catch (e) {
-      checks.mongodb = `error: ${e.message}`;
-      setDependencyHealth('mongodb', false);
-    }
-    try {
-      const redis = getRedis();
-      await redis.ping();
-      checks.redis = 'ok';
-      setDependencyHealth('redis', true);
-    } catch (e) {
-      checks.redis = `error: ${e.message}`;
-      setDependencyHealth('redis', false);
-    }
+    const checks = await checkDependenciesHealth();
 
     const healthy = Object.values(checks).every((v) => v === 'ok');
     if (!healthy) {

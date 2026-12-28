@@ -9,6 +9,7 @@ from app.config import settings
 from app.observability import (
     AI_MODEL_INVOCATIONS_TOTAL,
     AI_MODEL_LATENCY_SECONDS,
+    AI_PROVIDER_ERRORS_TOTAL,
     record_token_usage,
 )
 
@@ -306,9 +307,21 @@ class ConfigurableLLMProvider(LLMProvider):
                     AI_MODEL_LATENCY_SECONDS.labels(provider=self.provider, model=active_model).observe(time.perf_counter() - call_start)
                     record_token_usage(self.provider, active_model, in_tok, out_tok)
                     return content
-            except Exception:
+            except Exception as exc:
                 AI_MODEL_INVOCATIONS_TOTAL.labels(provider=self.provider, model=active_model, result="error").inc()
                 AI_MODEL_LATENCY_SECONDS.labels(provider=self.provider, model=active_model).observe(time.perf_counter() - call_start)
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None:
+                    sc = exc.response.status_code
+                    err_type = "rate_limit" if sc == 429 else "auth_error" if sc in (401, 403) else "http_5xx" if sc >= 500 else "http_4xx"
+                elif isinstance(exc, httpx.TimeoutException):
+                    err_type = "timeout"
+                elif isinstance(exc, httpx.TransportError):
+                    err_type = "network_error"
+                elif isinstance(exc, RuntimeError):
+                    err_type = "config_error"
+                else:
+                    err_type = "provider_error"
+                AI_PROVIDER_ERRORS_TOTAL.labels(provider=self.provider, model=active_model, error_type=err_type).inc()
                 raise
 
     async def generate_structured(

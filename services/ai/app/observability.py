@@ -191,6 +191,20 @@ AI_LANGGRAPH_FAILURES_TOTAL = Counter(
     registry=AI_REGISTRY,
 )
 
+AI_LANGGRAPH_EXECUTIONS_TOTAL = Counter(
+    "flowpilot_ai_langgraph_executions_total",
+    "Total LangGraph workflow and copilot graph executions",
+    ["graph", "outcome"],
+    registry=AI_REGISTRY,
+)
+
+AI_PROVIDER_ERRORS_TOTAL = Counter(
+    "flowpilot_ai_provider_errors_total",
+    "External LLM provider errors categorized by provider, model, and error_type",
+    ["provider", "model", "error_type"],
+    registry=AI_REGISTRY,
+)
+
 AI_REPAIR_DIAGNOSIS_TOTAL = Counter(
     "flowpilot_ai_repair_diagnosis_total",
     "Workflow failure diagnosis and repair proposal counts",

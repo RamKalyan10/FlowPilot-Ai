@@ -14,6 +14,11 @@ const {
   queueJobsRetriedTotal,
   queueJobsStalledTotal,
   queueJobDurationSeconds,
+  queueJobWaitSeconds,
+  queueJobsExhaustedTotal,
+  queueJobsTimedOutTotal,
+  workflowRetriesTotal,
+  classifyErrorCategory,
 } = await import('./observability/metrics.js');
 
 const QUEUE_NAME = 'workflow-runs';
@@ -24,6 +29,11 @@ const worker = new Worker(
   QUEUE_NAME,
   async (job) => {
     const startNs = process.hrtime.bigint();
+    if (job.timestamp) {
+      const processedMs = job.processedOn || Date.now();
+      const waitSec = Math.max(0, (processedMs - job.timestamp) / 1000);
+      queueJobWaitSeconds.observe({ queue: QUEUE_NAME }, waitSec);
+    }
     if (job.attemptsMade > 0) {
       queueJobsRetriedTotal.inc({ queue: QUEUE_NAME });
     }
@@ -55,12 +65,26 @@ const worker = new Worker(
   }
 );
 
-worker.on('completed', () => {
+worker.on('completed', (job) => {
   queueJobsCompletedTotal.inc({ queue: QUEUE_NAME });
+  if (job?.attemptsMade > 0) {
+    workflowRetriesTotal.inc({ outcome: 'succeeded' });
+  }
 });
 
 worker.on('failed', (job, err) => {
   queueJobsFailedTotal.inc({ queue: QUEUE_NAME });
+  if (job?.attemptsMade > 0) {
+    workflowRetriesTotal.inc({ outcome: 'failed' });
+  }
+  const maxAttempts = Number(job?.opts?.attempts || 1);
+  if (job && job.attemptsMade >= maxAttempts) {
+    queueJobsExhaustedTotal.inc({ queue: QUEUE_NAME });
+    workflowRetriesTotal.inc({ outcome: 'exhausted' });
+  }
+  if (classifyErrorCategory(err) === 'timeout') {
+    queueJobsTimedOutTotal.inc({ queue: QUEUE_NAME });
+  }
   logger.error({ jobId: job?.id, err: err.message, errorType: err.code || 'JOB_ERROR' }, 'BullMQ job failed');
 });
 

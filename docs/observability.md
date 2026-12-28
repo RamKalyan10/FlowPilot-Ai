@@ -96,14 +96,14 @@ docker compose -f docker-compose.monitoring.yml down
 
 ## 4. Provisioned Dashboards
 
-All 6 dashboards are version-controlled under [monitoring/grafana/dashboards](../monitoring/grafana/dashboards):
+All dashboards are version-controlled under [monitoring/grafana/dashboards](../monitoring/grafana/dashboards) and documented in full in [grafana-dashboards.md](./grafana-dashboards.md):
 
-1. **01 - FlowPilot Application Overview** (`01-flowpilot-overview.json`): API/AI/Worker availability, RPS, 4xx/5xx error rates, p95/p99 latency, CPU/memory, Web Vitals p75 (`LCP`, `INP`, `TTFB`), and live error log stream.
-2. **02 - Workflow Execution Analytics** (`02-workflow-execution-analytics.json`): 24h runs, active runs, success/failure %, average/p95 workflow duration, top failure error codes, node p95 latency, and retry frequencies.
-3. **03 - AI Service Monitoring** (`03-ai-service-monitoring.json`): AI RPS, success rate, model invocation counts, average/p95 LLM latency, actual input/output token consumption (only when reported by upstream providers), LangGraph failures, and diagnosis/repair counts.
-4. **04 - Queue and Worker Monitoring** (`04-queue-worker-monitoring.json`): BullMQ waiting/active/delayed job counts, completed/failed/stalled rates, job duration, Playwright p95 latency, and worker uptime/resources.
-5. **05 - Integrations Monitoring** (`05-integrations-monitoring.json`): Calls by provider, success/failure rate, p95 API latency, auth errors, and rate-limit (`429`) counts.
-6. **06 - Infrastructure Monitoring** (`06-infrastructure-monitoring.json`): Host CPU/RAM/disk/network (Node Exporter), Redis memory/clients/commands (Redis Exporter), and application-level dependency probes (`TiDB / PostgreSQL`, `MongoDB Atlas`) clearly distinguished from direct OS exporters.
+1. **01 - FlowPilot Command Center** (`00-flowpilot-command-center.json`)
+2. **02 - Workflow Execution Intelligence** (`01-workflow-execution-intelligence.json`)
+3. **03 - AI Agent & LLM Intelligence** (`02-ai-agent-llm-intelligence.json`)
+4. **04 - BullMQ Queue Control Center** (`03-bullmq-queue-control-center.json`)
+5. **05 - Integration Health** (`04-integration-health.json`)
+6. **06 - Infrastructure Monitoring** (`06-infrastructure-monitoring.json`)
 
 ---
 

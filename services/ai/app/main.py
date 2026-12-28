@@ -7,6 +7,7 @@ from app.observability import (
     setup_ai_observability,
     logger,
     AI_WORKFLOW_GENERATION_DURATION,
+    AI_LANGGRAPH_EXECUTIONS_TOTAL,
     AI_LANGGRAPH_FAILURES_TOTAL,
     AI_REPAIR_DIAGNOSIS_TOTAL,
     AI_AGENT_DURATION_SECONDS,
@@ -106,6 +107,7 @@ async def generate_workflow(req: GenerateWorkflowRequest):
             )
         elapsed = time.perf_counter() - start
         valid = bool((result.get("validation") or {}).get("valid", False))
+        AI_LANGGRAPH_EXECUTIONS_TOTAL.labels(graph="workflow_generation", outcome="valid" if valid else "invalid").inc()
         AI_WORKFLOW_GENERATION_DURATION.labels(outcome="valid" if valid else "invalid").observe(elapsed)
         AI_AGENT_DURATION_SECONDS.labels(agent="workflow_generator").observe(elapsed)
         return {
@@ -119,11 +121,13 @@ async def generate_workflow(req: GenerateWorkflowRequest):
             "usage": llm.get_usage(),
         }
     except RuntimeError as e:
+        AI_LANGGRAPH_EXECUTIONS_TOTAL.labels(graph="workflow_generation", outcome="error").inc()
         AI_LANGGRAPH_FAILURES_TOTAL.labels(graph="workflow_generation", error_type="RuntimeError").inc()
         AI_WORKFLOW_GENERATION_DURATION.labels(outcome="error").observe(time.perf_counter() - start)
         logger.warning("Workflow generation failed: %s", e, extra={"error_type": "RuntimeError"})
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
+        AI_LANGGRAPH_EXECUTIONS_TOTAL.labels(graph="workflow_generation", outcome="error").inc()
         AI_LANGGRAPH_FAILURES_TOTAL.labels(graph="workflow_generation", error_type=type(e).__name__).inc()
         AI_WORKFLOW_GENERATION_DURATION.labels(outcome="error").observe(time.perf_counter() - start)
         raise
@@ -244,6 +248,7 @@ async def copilot_respond(req: CopilotRespondRequest):
                     "preferences": req.preferences,
                 }
             )
+        AI_LANGGRAPH_EXECUTIONS_TOTAL.labels(graph="copilot_respond", outcome="success").inc()
         AI_AGENT_DURATION_SECONDS.labels(agent="copilot").observe(time.perf_counter() - start)
         return {
             "reply": result.get("reply", ""),
@@ -263,9 +268,11 @@ async def copilot_respond(req: CopilotRespondRequest):
             "usage": llm.get_usage(),
         }
     except RuntimeError as e:
+        AI_LANGGRAPH_EXECUTIONS_TOTAL.labels(graph="copilot_respond", outcome="error").inc()
         AI_LANGGRAPH_FAILURES_TOTAL.labels(graph="copilot_respond", error_type="RuntimeError").inc()
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
+        AI_LANGGRAPH_EXECUTIONS_TOTAL.labels(graph="copilot_respond", outcome="error").inc()
         AI_LANGGRAPH_FAILURES_TOTAL.labels(graph="copilot_respond", error_type=type(e).__name__).inc()
         raise
 

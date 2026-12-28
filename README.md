@@ -90,6 +90,7 @@ flowpilot-ai/
 - [Integrations Setup Guide (Step-by-Step OAuth & User Connection Walkthrough)](docs/integrations-setup-guide.md)
 - [API Reference](docs/api-reference.md)
 - [Observability & Monitoring (Prometheus, Grafana, Loki, Tempo, OpenTelemetry)](docs/observability.md)
+- [Grafana Dashboards Reference (Command Center, Workflows, AI, BullMQ, Integrations)](docs/grafana-dashboards.md)
 - [Security](docs/security.md)
 - [Deployment](docs/deployment.md)
 - [Copilot Architecture](docs/copilot-architecture.md)

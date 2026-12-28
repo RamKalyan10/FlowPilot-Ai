@@ -39,6 +39,42 @@ export const queueJobsDelayedGauge = new promClient.Gauge({
   registers: [workerRegistry],
 });
 
+export const queueJobsPausedGauge = new promClient.Gauge({
+  name: 'flowpilot_queue_jobs_paused',
+  help: 'Number of paused/waiting-children jobs in BullMQ queue',
+  labelNames: ['queue'],
+  registers: [workerRegistry],
+});
+
+export const queuePausedGauge = new promClient.Gauge({
+  name: 'flowpilot_queue_paused',
+  help: 'Whether BullMQ queue is paused (1 = paused, 0 = active)',
+  labelNames: ['queue'],
+  registers: [workerRegistry],
+});
+
+export const queueJobWaitSeconds = new promClient.Histogram({
+  name: 'flowpilot_queue_job_wait_seconds',
+  help: 'Time spent waiting in BullMQ queue before worker processing starts',
+  labelNames: ['queue'],
+  buckets: [0.01, 0.05, 0.1, 0.5, 1, 2.5, 5, 15, 30, 60, 300],
+  registers: [workerRegistry],
+});
+
+export const queueJobsExhaustedTotal = new promClient.Counter({
+  name: 'flowpilot_queue_jobs_exhausted_total',
+  help: 'BullMQ jobs that exhausted all configured retry attempts',
+  labelNames: ['queue'],
+  registers: [workerRegistry],
+});
+
+export const queueJobsTimedOutTotal = new promClient.Counter({
+  name: 'flowpilot_queue_jobs_timed_out_total',
+  help: 'BullMQ jobs that failed due to timeout',
+  labelNames: ['queue'],
+  registers: [workerRegistry],
+});
+
 export const queueJobsCompletedTotal = new promClient.Counter({
   name: 'flowpilot_queue_jobs_completed_total',
   help: 'Total completed BullMQ jobs',
@@ -104,20 +140,81 @@ export const workflowFailureCategoryTotal = new promClient.Counter({
   registers: [workerRegistry],
 });
 
+export const workflowLongRunningTotal = new promClient.Counter({
+  name: 'flowpilot_workflow_long_running_total',
+  help: 'Total workflow runs exceeding long-running threshold',
+  registers: [workerRegistry],
+});
+
+export const workflowRetriesTotal = new promClient.Counter({
+  name: 'flowpilot_workflow_retries_total',
+  help: 'BullMQ job retry outcomes (succeeded, failed, exhausted)',
+  labelNames: ['outcome'],
+  registers: [workerRegistry],
+});
+
 export const nodeExecutionsTotal = new promClient.Counter({
   name: 'flowpilot_node_executions_total',
   help: 'Total workflow node executions',
-  labelNames: ['node_type', 'provider', 'status'],
+  labelNames: ['node_category', 'node_type', 'provider', 'status'],
   registers: [workerRegistry],
 });
 
 export const nodeDurationSeconds = new promClient.Histogram({
   name: 'flowpilot_node_duration_seconds',
   help: 'Duration of individual node executions in seconds',
-  labelNames: ['node_type', 'provider', 'status'],
+  labelNames: ['node_category', 'node_type', 'provider', 'status'],
   buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 15, 30],
   registers: [workerRegistry],
 });
+
+export const nodeFailuresTotal = new promClient.Counter({
+  name: 'flowpilot_node_failures_total',
+  help: 'Node execution failures broken down by node category, type, and error category',
+  labelNames: ['node_category', 'node_type', 'error_category'],
+  registers: [workerRegistry],
+});
+
+export function categorizeNodeType(nodeType = '') {
+  const t = String(nodeType || '');
+  if (t.startsWith('trigger.')) return 'trigger';
+  if (t.startsWith('ai.')) return 'ai';
+  if (t === 'http.request') return 'http';
+  if (t === 'logic.if_else' || t === 'logic.filter' || t === 'logic.switch') return 'condition';
+  if (t === 'data.transform' || t === 'data.format' || t === 'data.set_variable' || t === 'data.filter' || t === 'data.map') return 'transform';
+  if (t === 'data.merge') return 'merge';
+  if (t === 'data.split') return 'split';
+  if (t === 'control.delay') return 'delay';
+  if (t === 'control.approval') return 'approval';
+  if (t.startsWith('control.loop') || t === 'loop') return 'loop';
+  if (t.startsWith('control.parallel') || t === 'parallel') return 'parallel';
+  if (t.startsWith('browser.')) return 'playwright';
+  return 'integration';
+}
+
+export function classifyErrorCategory(err) {
+  const msg = String(err?.message || '').toLowerCase();
+  const code = String(err?.code || '').toUpperCase();
+  if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || msg.includes('timeout') || msg.includes('timed out')) {
+    return 'timeout';
+  }
+  if (code === 'INTEGRATION_AUTH_ERROR' || code === 'UNAUTHORIZED' || code === 'FORBIDDEN' || msg.includes('401') || msg.includes('403') || msg.includes('bad credentials') || msg.includes('unauthorized')) {
+    return 'auth_error';
+  }
+  if (err?.statusCode === 429 || err?.status === 429 || msg.includes('429') || msg.includes('rate limit') || msg.includes('quota')) {
+    return 'rate_limit';
+  }
+  if (code === 'EXTERNAL_API_ERROR' || code === 'INTEGRATION_NOT_CONFIGURED' || msg.includes('api error')) {
+    return 'external_api';
+  }
+  if (code === 'VALIDATION_ERROR') {
+    return 'validation';
+  }
+  if (msg.includes('econnreset') || msg.includes('econnrefused') || msg.includes('enotfound') || msg.includes('network')) {
+    return 'network';
+  }
+  return 'internal';
+}
 
 export const nodeRetriesTotal = new promClient.Counter({
   name: 'flowpilot_node_retries_total',
@@ -187,10 +284,15 @@ export const workerUptimeGauge = new promClient.Gauge({
 export async function refreshQueueMetrics(runQueue, queueName = 'workflow-runs') {
   if (!runQueue || typeof runQueue.getJobCounts !== 'function') return;
   try {
-    const counts = await runQueue.getJobCounts('waiting', 'active', 'delayed');
+    const counts = await runQueue.getJobCounts('waiting', 'active', 'delayed', 'paused');
     queueJobsWaitingGauge.set({ queue: queueName }, counts.waiting ?? 0);
     queueJobsActiveGauge.set({ queue: queueName }, counts.active ?? 0);
     queueJobsDelayedGauge.set({ queue: queueName }, counts.delayed ?? 0);
+    queueJobsPausedGauge.set({ queue: queueName }, counts.paused ?? 0);
+    if (typeof runQueue.isPaused === 'function') {
+      const paused = await runQueue.isPaused();
+      queuePausedGauge.set({ queue: queueName }, paused ? 1 : 0);
+    }
   } catch {
     // Non-fatal: avoid interrupting queue worker if count probe briefly fails
   }

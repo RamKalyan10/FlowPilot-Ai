@@ -10,6 +10,7 @@ import {
   integrationErrorsTotal,
   playwrightDurationSeconds,
   playwrightFailuresTotal,
+  classifyErrorCategory,
 } from '../observability/metrics.js';
 import { injectWorkerTraceHeaders } from '../observability/tracing.js';
 
@@ -445,7 +446,36 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     }
   }
 
-  // 7. Integration nodes
+  // 7. Integration nodes (uniformly metered across all native & catalog providers)
+  const nodeDef = getNodeDefinition(node.type);
+  const providerName =
+    nodeDef?.provider ||
+    (/^(gmail|sheets|calendar|drive|docs|forms)\./.test(node.type)
+      ? 'google'
+      : node.type.includes('.')
+        ? node.type.split('.')[0]
+        : 'unknown');
+  const intStartNs = process.hrtime.bigint();
+  try {
+    const res = await executeIntegrationNodeAction({ node, config, context, workspaceId, nodeDef });
+    integrationRequestsTotal.inc({ provider: providerName, operation: node.type, result: 'success' });
+    integrationDurationSeconds.observe(
+      { provider: providerName, operation: node.type },
+      Number(process.hrtime.bigint() - intStartNs) / 1e9
+    );
+    return res;
+  } catch (err) {
+    integrationRequestsTotal.inc({ provider: providerName, operation: node.type, result: 'error' });
+    integrationDurationSeconds.observe(
+      { provider: providerName, operation: node.type },
+      Number(process.hrtime.bigint() - intStartNs) / 1e9
+    );
+    integrationErrorsTotal.inc({ provider: providerName, error_type: classifyErrorCategory(err) });
+    throw err;
+  }
+}
+
+async function executeIntegrationNodeAction({ node, config, context, workspaceId, nodeDef }) {
   if (node.type === 'gmail.list_messages') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const params = new URLSearchParams({ maxResults: String(config.maxResults || 10) });
@@ -1091,10 +1121,8 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     return { output: data, selectedPort: 'output' };
   }
 
-  const nodeDef = getNodeDefinition(node.type);
   const providerHandler = nodeDef?.provider ? PROVIDER_EXECUTORS[nodeDef.provider] : null;
   if (providerHandler) {
-    const startNs = process.hrtime.bigint();
     const { creds, integration } = await resolveIntegrationContext(
       workspaceId,
       nodeDef.provider,
@@ -1102,23 +1130,8 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
       node.type,
       config
     );
-    try {
-      const output = await providerHandler(node.type, config, creds, integration, context.lastOutput ?? context.input ?? {});
-      integrationRequestsTotal.inc({ provider: nodeDef.provider, operation: node.type, result: 'success' });
-      integrationDurationSeconds.observe(
-        { provider: nodeDef.provider, operation: node.type },
-        Number(process.hrtime.bigint() - startNs) / 1e9
-      );
-      return { output, selectedPort: 'output' };
-    } catch (err) {
-      integrationRequestsTotal.inc({ provider: nodeDef.provider, operation: node.type, result: 'error' });
-      integrationDurationSeconds.observe(
-        { provider: nodeDef.provider, operation: node.type },
-        Number(process.hrtime.bigint() - startNs) / 1e9
-      );
-      integrationErrorsTotal.inc({ provider: nodeDef.provider, error_type: err.code || 'provider_error' });
-      throw err;
-    }
+    const output = await providerHandler(node.type, config, creds, integration, context.lastOutput ?? context.input ?? {});
+    return { output, selectedPort: 'output' };
   }
 
   throw new AppError(ERROR_CODES.VALIDATION_ERROR, `No executor implemented for node type "${node.type}"`, 400);

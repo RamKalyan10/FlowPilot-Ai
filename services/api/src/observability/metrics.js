@@ -96,6 +96,8 @@ let presentUsersRedisProvider = null;
 let platformStatsProvider = null;
 let lastStatsFetchMs = 0;
 let lastDbRecent15mCount = 0;
+let dependencyHealthProvider = null;
+let lastDepFetchMs = 0;
 
 export function registerPresentUsersRedisProvider(fn) {
   presentUsersRedisProvider = fn;
@@ -204,6 +206,22 @@ export async function refreshPlatformUserCounts(force = false) {
     }
   } catch {
     // Non-fatal: keep previous cached metric value if database is briefly unreachable
+  }
+}
+
+export function registerDependencyHealthProvider(fn) {
+  dependencyHealthProvider = fn;
+}
+
+export async function refreshDependencyHealth(force = false) {
+  if (!dependencyHealthProvider) return;
+  const now = Date.now();
+  if (!force && now - lastDepFetchMs < 30000) return;
+  lastDepFetchMs = now;
+  try {
+    await dependencyHealthProvider();
+  } catch {
+    // Non-fatal: dependency health provider handles per-dependency gauges
   }
 }
 
@@ -368,6 +386,7 @@ export function metricsAuthMiddleware(req, res, next) {
 
 export async function renderMetricsResponse(_req, res) {
   apiUptimeGauge.set(process.uptime());
+  await refreshDependencyHealth();
   await refreshPlatformUserCounts();
   await refreshPresentActiveUsers();
   res.setHeader('Content-Type', apiRegistry.contentType);
