@@ -75,6 +75,7 @@ let redisClient = null;
 
 export function getTidbPool() {
   if (!tidbPool) {
+    const poolMax = Number(process.env.PG_POOL_MAX || 20);
     if (config.tidb.dialect === 'postgres') {
       const pgPool = new pg.Pool({
         host: config.tidb.host,
@@ -82,9 +83,10 @@ export function getTidbPool() {
         user: config.tidb.user,
         password: config.tidb.password,
         database: config.tidb.database,
-        max: 10,
-        idleTimeoutMillis: 20000,
-        connectionTimeoutMillis: 10000,
+        max: poolMax,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 15000,
+        statement_timeout: 20000,
         keepAlive: true,
         keepAliveInitialDelayMillis: 10000,
         ssl: config.tidb.ssl ? { rejectUnauthorized: false } : false,
@@ -101,7 +103,7 @@ export function getTidbPool() {
         password: config.tidb.password,
         database: config.tidb.database,
         waitForConnections: true,
-        connectionLimit: 10,
+        connectionLimit: poolMax,
         queueLimit: 0,
         timezone: 'Z',
         ...(config.tidb.ssl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
@@ -117,8 +119,10 @@ export async function getMongoDb() {
       dns.setServers(['8.8.8.8', '1.1.1.1']);
     }
     mongoClient = new MongoClient(config.mongodb.uri, {
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 5000,
+      maxPoolSize: Number(process.env.MONGO_POOL_MAX || 25),
+      minPoolSize: 2,
+      serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 10000,
     });
     await mongoClient.connect();
     mongoDb = mongoClient.db(config.mongodb.database);
@@ -126,15 +130,26 @@ export async function getMongoDb() {
   return mongoDb;
 }
 
+let lastRedisErrLogMs = 0;
+
 export function getRedis() {
   if (!redisClient) {
     redisClient = new Redis(config.redisUrl, {
       maxRetriesPerRequest: null,
       enableReadyCheck: true,
       lazyConnect: true,
+      connectTimeout: 10000,
+      keepAlive: 10000,
+      retryStrategy(times) {
+        return Math.min(times * 300, 5000);
+      },
     });
     redisClient.on('error', (err) => {
-      logger.error({ err: err.message }, 'Redis connection error');
+      const now = Date.now();
+      if (now - lastRedisErrLogMs >= 15000) {
+        lastRedisErrLogMs = now;
+        logger.error({ err: err.message }, 'Redis connection error');
+      }
     });
   }
   return redisClient;

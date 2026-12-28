@@ -136,6 +136,7 @@ function translateSqlToPg(sql) {
 
 export function getTidbPool() {
   if (!pool) {
+    const poolMax = Number(process.env.WORKER_PG_POOL_MAX || process.env.PG_POOL_MAX || 15);
     if (workerConfig.tidb.dialect === 'postgres') {
       const pgPool = new pg.Pool({
         host: workerConfig.tidb.host,
@@ -143,9 +144,10 @@ export function getTidbPool() {
         user: workerConfig.tidb.user,
         password: workerConfig.tidb.password,
         database: workerConfig.tidb.database,
-        max: 10,
-        idleTimeoutMillis: 20000,
-        connectionTimeoutMillis: 10000,
+        max: poolMax,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 15000,
+        statement_timeout: 20000,
         keepAlive: true,
         keepAliveInitialDelayMillis: 10000,
         ssl: workerConfig.tidb.ssl ? { rejectUnauthorized: false } : false,
@@ -201,7 +203,7 @@ export function getTidbPool() {
         password: workerConfig.tidb.password,
         database: workerConfig.tidb.database,
         waitForConnections: true,
-        connectionLimit: 10,
+        connectionLimit: poolMax,
         timezone: 'Z',
         ...(workerConfig.tidb.ssl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
       });
@@ -215,16 +217,38 @@ export async function getMongoDb() {
     if (workerConfig.mongodb.uri.startsWith('mongodb+srv://')) {
       dns.setServers(['8.8.8.8', '1.1.1.1']);
     }
-    mongoClient = new MongoClient(workerConfig.mongodb.uri, { maxPoolSize: 10 });
+    mongoClient = new MongoClient(workerConfig.mongodb.uri, {
+      maxPoolSize: Number(process.env.MONGO_POOL_MAX || 25),
+      minPoolSize: 2,
+      serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 10000,
+    });
     await mongoClient.connect();
     mongoDb = mongoClient.db(workerConfig.mongodb.database);
   }
   return mongoDb;
 }
 
+let lastWorkerRedisErrMs = 0;
+
 export function getRedis() {
   if (!redis) {
-    redis = new Redis(workerConfig.redisUrl, { maxRetriesPerRequest: null });
+    redis = new Redis(workerConfig.redisUrl, {
+      maxRetriesPerRequest: null,
+      enableReadyCheck: true,
+      connectTimeout: 10000,
+      keepAlive: 10000,
+      retryStrategy(times) {
+        return Math.min(times * 300, 5000);
+      },
+    });
+    redis.on('error', (err) => {
+      const now = Date.now();
+      if (now - lastWorkerRedisErrMs >= 15000) {
+        lastWorkerRedisErrMs = now;
+        logger.error({ err: err.message }, 'Worker Redis connection error');
+      }
+    });
   }
   return redis;
 }

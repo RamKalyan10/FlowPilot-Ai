@@ -49,7 +49,9 @@ const worker = new Worker(
   },
   {
     connection,
-    concurrency: 5,
+    concurrency: Number(process.env.WORKER_CONCURRENCY || 20),
+    lockDuration: 60000,
+    stalledInterval: 30000,
   }
 );
 
@@ -67,31 +69,55 @@ worker.on('stalled', () => {
   logger.warn({ queue: QUEUE_NAME }, 'BullMQ job stalled');
 });
 
-const outboxTimer = setInterval(() => {
-  processOutboxBatch(runQueue).catch((err) => logger.error({ err: err.message }, 'Outbox loop error'));
-}, 2000);
+let shuttingDown = false;
+const activeTimers = new Set();
 
-const schedulerTimer = setInterval(() => {
-  processDueSchedules().catch((err) => logger.error({ err: err.message }, 'Scheduler loop error'));
-}, 15000);
+function startNonOverlappingLoop(fn, intervalMs, maxBackoffMs, label) {
+  let failures = 0;
+  let lastErrLogMs = 0;
 
-const pollingTimer = setInterval(() => {
-  processDuePollingTriggers().catch((err) => logger.error({ err: err.message }, 'Polling trigger loop error'));
-}, 60000);
+  const tick = async () => {
+    if (shuttingDown) return;
+    try {
+      await fn();
+      failures = 0;
+    } catch (err) {
+      failures += 1;
+      const now = Date.now();
+      if (now - lastErrLogMs >= 10000) {
+        lastErrLogMs = now;
+        logger.error({ err: err.message, consecutiveFailures: failures }, label);
+      }
+    }
+    if (shuttingDown) return;
+    const delay = failures === 0 ? intervalMs : Math.min(intervalMs * 2 ** Math.min(failures, 5), maxBackoffMs);
+    const timer = setTimeout(() => {
+      activeTimers.delete(timer);
+      tick();
+    }, delay);
+    activeTimers.add(timer);
+  };
 
-const queueMetricsTimer = setInterval(() => {
-  refreshQueueMetrics(runQueue, QUEUE_NAME).catch(() => {});
-}, 10000);
+  const initialTimer = setTimeout(() => {
+    activeTimers.delete(initialTimer);
+    tick();
+  }, intervalMs);
+  activeTimers.add(initialTimer);
+}
+
+startNonOverlappingLoop(() => processOutboxBatch(runQueue), 2000, 30000, 'Outbox loop error');
+startNonOverlappingLoop(() => processDueSchedules(), 15000, 60000, 'Scheduler loop error');
+startNonOverlappingLoop(() => processDuePollingTriggers(), 60000, 120000, 'Polling trigger loop error');
+startNonOverlappingLoop(() => refreshQueueMetrics(runQueue, QUEUE_NAME), 10000, 30000, 'Queue metrics refresh error');
 
 const metricsServer = startWorkerMetricsServer({ runQueue, logger });
 
-logger.info('FlowPilot Execution Worker & Scheduler started');
+logger.info({ concurrency: Number(process.env.WORKER_CONCURRENCY || 20) }, 'FlowPilot Execution Worker & Scheduler started');
 
 async function shutdown() {
-  clearInterval(outboxTimer);
-  clearInterval(schedulerTimer);
-  clearInterval(pollingTimer);
-  clearInterval(queueMetricsTimer);
+  shuttingDown = true;
+  for (const t of activeTimers) clearTimeout(t);
+  activeTimers.clear();
   if (metricsServer) await new Promise((r) => metricsServer.close(r));
   await worker.close();
   await runQueue.close();

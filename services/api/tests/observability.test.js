@@ -173,3 +173,40 @@ test('present active users tracks distinct anonymized users within a 15-minute s
   assert.doesNotMatch(text, /user-alpha/);
   assert.doesNotMatch(text, /user-beta/);
 });
+
+test('distributed rate limiter enforces per-user identity limits independently and returns 429', async () => {
+  const { createDistributedRateLimiter } = await import('../src/middleware/distributedRateLimit.js');
+  const limiter = createDistributedRateLimiter({ prefix: 'unit_test', windowMs: 60000, max: 2 });
+
+  const makeReq = (token) => ({
+    headers: { 'x-session-token': token },
+    ip: '10.0.0.1',
+  });
+  const makeRes = () => {
+    const headers = {};
+    let statusCode = 200;
+    let body = null;
+    return {
+      headers,
+      get statusCode() { return statusCode; },
+      get body() { return body; },
+      setHeader(k, v) { headers[k] = v; },
+      status(code) { statusCode = code; return this; },
+      json(payload) { body = payload; return this; },
+    };
+  };
+
+  let nextCalls = 0;
+  await limiter(makeReq('user-session-A'), makeRes(), () => { nextCalls += 1; });
+  await limiter(makeReq('user-session-A'), makeRes(), () => { nextCalls += 1; });
+  const blockedRes = makeRes();
+  await limiter(makeReq('user-session-A'), blockedRes, () => { nextCalls += 1; });
+  assert.equal(nextCalls, 2);
+  assert.equal(blockedRes.statusCode, 429);
+
+  // Separate user behind the exact same proxy IP (10.0.0.1) is NOT blocked
+  const userBRes = makeRes();
+  await limiter(makeReq('user-session-B'), userBRes, () => { nextCalls += 1; });
+  assert.equal(nextCalls, 3);
+  assert.equal(userBRes.statusCode, 200);
+});

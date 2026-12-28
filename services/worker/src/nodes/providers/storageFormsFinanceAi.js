@@ -176,6 +176,14 @@ export async function executeZohoBooks(action, config, creds) {
   throw new AppError(ERROR_CODES.VALIDATION_ERROR, `Unsupported Zoho Books action: ${action}`, 400);
 }
 
+export function normalizeGeminiModel(rawModel) {
+  const clean = String(rawModel || '').trim().replace(/^models\//, '');
+  if (!clean) return 'gemini-2.5-flash';
+  if (/^gemini-1\.5-pro/i.test(clean)) return 'gemini-2.5-pro';
+  if (/^gemini-(1\.5-flash|1\.0|pro)/i.test(clean)) return 'gemini-2.5-flash';
+  return clean;
+}
+
 export async function executeGoogleGemini(action, config, creds) {
   const apiKey = creds.apiKey || creds.accessToken;
   const base = 'https://generativelanguage.googleapis.com/v1beta';
@@ -190,7 +198,7 @@ export async function executeGoogleGemini(action, config, creds) {
     return { models };
   }
 
-  const model = config.model || creds.defaultModel || 'gemini-2.5-flash';
+  let model = normalizeGeminiModel(config.model || creds.defaultModel || 'gemini-2.5-flash');
   const payload = {
     contents: [{ role: 'user', parts: [{ text: String(config.prompt || '') }] }],
     generationConfig: {
@@ -206,11 +214,25 @@ export async function executeGoogleGemini(action, config, creds) {
     if (config.responseSchema) payload.generationConfig.responseSchema = config.responseSchema;
   }
 
-  const data = await providerFetch(
-    `${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
-    { provider: 'Google Gemini' }
-  );
+  let data;
+  try {
+    data = await providerFetch(
+      `${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+      { provider: 'Google Gemini', operation: action }
+    );
+  } catch (err) {
+    if (model !== 'gemini-2.5-flash' && /not found|unsupported|404/i.test(String(err?.message || ''))) {
+      model = 'gemini-2.5-flash';
+      data = await providerFetch(
+        `${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+        { provider: 'Google Gemini', operation: action }
+      );
+    } else {
+      throw err;
+    }
+  }
 
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
   if (action === 'google_gemini.generate_structured') {

@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
   webVitalsHistogram,
@@ -8,14 +7,14 @@ import {
   sanitizeRoutePath,
 } from '../observability/metrics.js';
 import { logger } from '../observability/logger.js';
+import { createDistributedRateLimiter } from '../middleware/distributedRateLimit.js';
 
 const router = Router();
 
-const telemetryLimiter = rateLimit({
+const telemetryLimiter = createDistributedRateLimiter({
+  prefix: 'telemetry',
   windowMs: 60 * 1000,
-  max: 120,
-  standardHeaders: true,
-  legacyHeaders: false,
+  max: Number(process.env.TELEMETRY_RATE_LIMIT_MAX || 300),
 });
 
 const AllowedWebVitals = new Set(['LCP', 'INP', 'CLS', 'FCP', 'TTFB']);

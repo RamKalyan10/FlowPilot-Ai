@@ -221,8 +221,22 @@ class ConfigurableLLMProvider(LLMProvider):
                         if system_prompt:
                             body["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
-                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
-                        resp = await self._post_with_retry(client, url, json=body)
+                        clean_model = str(self.model or "gemini-2.5-flash").strip()
+                        if clean_model.startswith("gemini-1.5-pro"):
+                            clean_model = "gemini-2.5-pro"
+                        elif clean_model.startswith(("gemini-1.5-flash", "gemini-1.0")) or clean_model == "gemini-pro":
+                            clean_model = "gemini-2.5-flash"
+                        active_model = clean_model
+                        try:
+                            url = f"https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent?key={self.api_key}"
+                            resp = await self._post_with_retry(client, url, json=body)
+                        except httpx.HTTPStatusError as exc:
+                            if clean_model != "gemini-2.5-flash" and exc.response is not None and exc.response.status_code == 404:
+                                active_model = "gemini-2.5-flash"
+                                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={self.api_key}"
+                                resp = await self._post_with_retry(client, url, json=body)
+                            else:
+                                raise
                         data = resp.json()
                         meta = data.get("usageMetadata", {}) if isinstance(data, dict) else {}
                         in_tok = int(meta.get("promptTokenCount", 0) or 0)

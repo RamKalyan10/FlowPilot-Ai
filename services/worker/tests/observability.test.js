@@ -70,3 +70,12 @@ test('worker /metrics fails closed in production without METRICS_AUTH_TOKEN', as
     if (prevToken !== undefined) process.env.METRICS_AUTH_TOKEN = prevToken;
   }
 });
+
+test('normalizeGeminiModel upgrades deprecated gemini-1.5 models cleanly', async () => {
+  const { normalizeGeminiModel } = await import('../src/nodes/providers/storageFormsFinanceAi.js');
+  assert.equal(normalizeGeminiModel('gemini-1.5-pro'), 'gemini-2.5-pro');
+  assert.equal(normalizeGeminiModel('models/gemini-1.5-pro-latest'), 'gemini-2.5-pro');
+  assert.equal(normalizeGeminiModel('gemini-1.5-flash'), 'gemini-2.5-flash');
+  assert.equal(normalizeGeminiModel(''), 'gemini-2.5-flash');
+  assert.equal(normalizeGeminiModel('gemini-2.5-flash'), 'gemini-2.5-flash');
+});

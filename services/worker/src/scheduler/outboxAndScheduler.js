@@ -5,49 +5,61 @@ import { resolveIntegrationContext } from '../nodes/executors.js';
 import { PROVIDER_EXECUTORS } from '../nodes/providers/index.js';
 
 /**
- * Polls TiDB transactional outbox and dispatches BullMQ jobs idempotently.
+ * Polls TiDB/Postgres transactional outbox using FOR UPDATE SKIP LOCKED
+ * so multiple horizontal worker replicas never double-dispatch the same job.
  */
 export async function processOutboxBatch(runQueue) {
   const pool = getTidbPool();
-  const [events] = await pool.query(
-    `SELECT * FROM outbox_events
-     WHERE status = 'pending' AND available_at <= UTC_TIMESTAMP(3)
-     ORDER BY created_at ASC LIMIT 25`
-  );
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [events] = await conn.query(
+      `SELECT * FROM outbox_events
+       WHERE status = 'pending' AND available_at <= UTC_TIMESTAMP(3)
+       ORDER BY created_at ASC LIMIT 25
+       FOR UPDATE SKIP LOCKED`
+    );
 
-  for (const evt of events) {
-    try {
-      const payload = typeof evt.payload_json === 'string' ? JSON.parse(evt.payload_json) : evt.payload_json;
-      if (evt.event_type === 'run.dispatched') {
-        await runQueue.add(
-          'workflow-run',
-          { runId: payload.runId, traceContext: payload.traceContext || null },
-          { jobId: `run_${payload.runId}`, attempts: 3, backoff: { type: 'exponential', delay: 2000 } }
+    for (const evt of events) {
+      try {
+        const payload = typeof evt.payload_json === 'string' ? JSON.parse(evt.payload_json) : evt.payload_json;
+        if (evt.event_type === 'run.dispatched') {
+          await runQueue.add(
+            'workflow-run',
+            { runId: payload.runId, traceContext: payload.traceContext || null },
+            { jobId: `run_${payload.runId}`, attempts: 3, backoff: { type: 'exponential', delay: 2000 } }
+          );
+        } else if (evt.event_type === 'run.approval_resolved') {
+          await runQueue.add(
+            'workflow-run',
+            {
+              runId: payload.runId,
+              resumeFromNodeId: payload.nodeId,
+              approvalDecision: payload.decision,
+              traceContext: payload.traceContext || null,
+            },
+            { jobId: `resume_${payload.runId}_${payload.approvalId}`, attempts: 3 }
+          );
+        }
+
+        await conn.query(
+          `UPDATE outbox_events SET status = 'processed', processed_at = UTC_TIMESTAMP(3) WHERE id = ?`,
+          [evt.id]
         );
-      } else if (evt.event_type === 'run.approval_resolved') {
-        await runQueue.add(
-          'workflow-run',
-          {
-            runId: payload.runId,
-            resumeFromNodeId: payload.nodeId,
-            approvalDecision: payload.decision,
-            traceContext: payload.traceContext || null,
-          },
-          { jobId: `resume_${payload.runId}_${payload.approvalId}`, attempts: 3 }
+      } catch (err) {
+        logger.error({ err: err.message, outboxId: evt.id }, 'Outbox dispatch failed');
+        await conn.query(
+          `UPDATE outbox_events SET attempts = attempts + 1, available_at = DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 10 SECOND) WHERE id = ?`,
+          [evt.id]
         );
       }
-
-      await pool.query(
-        `UPDATE outbox_events SET status = 'processed', processed_at = UTC_TIMESTAMP(3) WHERE id = ?`,
-        [evt.id]
-      );
-    } catch (err) {
-      logger.error({ err: err.message, outboxId: evt.id }, 'Outbox dispatch failed');
-      await pool.query(
-        `UPDATE outbox_events SET attempts = attempts + 1, available_at = DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 10 SECOND) WHERE id = ?`,
-        [evt.id]
-      );
     }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    conn.release();
   }
 }
 

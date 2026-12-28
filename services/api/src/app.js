@@ -1,10 +1,10 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
 import { config } from './config/env.js';
 import { getTidbPool, getMongoDb, getRedis } from './config/databases.js';
 import { correlationIdMiddleware } from './middleware/correlationId.js';
+import { createDistributedRateLimiter } from './middleware/distributedRateLimit.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import {
   httpMetricsMiddleware,
@@ -84,11 +84,10 @@ export function createApp() {
 
   app.use(
     '/api/v1',
-    rateLimit({
+    createDistributedRateLimiter({
+      prefix: 'api',
       windowMs: 60 * 1000,
-      max: 240,
-      standardHeaders: true,
-      legacyHeaders: false,
+      max: Number(process.env.API_RATE_LIMIT_MAX || 600),
     })
   );
 

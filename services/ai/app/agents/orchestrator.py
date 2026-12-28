@@ -131,6 +131,7 @@ def build_generation_graph(llm: LLMProvider):
             f"- For listing spam or trash in gmail.list_messages: set config.query to \"in:spam\" (or \"in:trash\"), config.includeSpamTrash to true, and NEVER combine query \"in:inbox\" with labelIds [\"SPAM\"].\n"
             f"- For deleting or trashing Gmail emails: ALWAYS use \"gmail.delete_messages\" with config.messageIdsPath set to \"nodes.<listNodeId>.output.messages\" (or config.query \"in:spam\") — NEVER use http.request for Gmail.\n"
             f"- For reading a GitHub file or README: ALWAYS use \"github.get_file\" (config.repository and config.path, e.g. \"README.md\") instead of http.request; include \"{{{{nodes.<getFileId>.output.content}}}}\" inside gmail.send_email body or attachments.\n"
+            f"- For Google Gemini nodes or AI nodes: NEVER use deprecated \"gemini-1.5-pro\" or \"gemini-1.5-flash\"; always use \"gemini-2.5-flash\" (default) or \"gemini-2.5-pro\".\n"
             f"- For data.transform: config MUST include a \"mapping\" object (e.g. {{\"result\": \"{{{{nodes.prev.output}}}}\"}}).\n"
             f"- Every node MUST be reachable from trigger.nodeId via edges.\n"
             f"- For trigger.schedule: config.cron MUST be a standard 5-field Unix cron expression (\"minute hour day-of-month month day-of-week\", e.g. \"0 10 24 * *\" or \"5 15 24 12 *\"), NEVER 6 or 7 fields and NEVER include a year field; config.timezone MUST be an IANA timezone such as \"Asia/Kolkata\".\n"
