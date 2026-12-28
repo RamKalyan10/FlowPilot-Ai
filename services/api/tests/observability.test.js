@@ -10,6 +10,8 @@ import {
   httpRequestsTotal,
   registerPlatformStatsProvider,
   refreshPlatformUserCounts,
+  recordPresentActiveUser,
+  refreshPresentActiveUsers,
 } from '../src/observability/metrics.js';
 
 async function requestLocal(app, method, path, headers = {}, body = null) {
@@ -152,4 +154,20 @@ test('platform user and workspace count gauges refresh safely from provider', as
   assert.match(text, /flowpilot_users_total\{.*\} 14/);
   assert.match(text, /flowpilot_active_users_24h\{.*\} 6/);
   assert.match(text, /flowpilot_workspaces_total\{.*\} 11/);
+});
+
+test('present active users tracks distinct anonymized users within a 5-minute sliding window', async () => {
+  const now = Date.now();
+  recordPresentActiveUser('user-stale', now - 6 * 60 * 1000);
+  recordPresentActiveUser('user-alpha', now - 30 * 1000);
+  recordPresentActiveUser('user-alpha', now);
+  recordPresentActiveUser('user-beta', now);
+
+  const count = await refreshPresentActiveUsers(now);
+  assert.equal(count, 2);
+
+  const text = await apiRegistry.metrics();
+  assert.match(text, /flowpilot_present_active_users\{.*\} 2/);
+  assert.doesNotMatch(text, /user-alpha/);
+  assert.doesNotMatch(text, /user-beta/);
 });

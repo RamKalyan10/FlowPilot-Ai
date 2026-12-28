@@ -12,6 +12,7 @@ import {
   renderMetricsResponse,
   setDependencyHealth,
   registerPlatformStatsProvider,
+  registerPresentUsersRedisProvider,
 } from './observability/metrics.js';
 import { logger } from './observability/logger.js';
 
@@ -33,6 +34,7 @@ export function createApp() {
   app.set('trust proxy', 1);
 
   if (config.nodeEnv !== 'test') {
+    registerPresentUsersRedisProvider(() => getRedis());
     registerPlatformStatsProvider(async () => {
       const pool = getTidbPool();
       const [[uRow]] = await pool.query('SELECT COUNT(*) AS cnt FROM users');

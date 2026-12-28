@@ -26,6 +26,12 @@ export const httpRequestsTotal = new promClient.Counter({
   registers: [apiRegistry],
 });
 
+export const httpRequestsInFlight = new promClient.Gauge({
+  name: 'flowpilot_http_requests_in_flight',
+  help: 'Number of HTTP requests currently in progress',
+  registers: [apiRegistry],
+});
+
 export const httpErrorsTotal = new promClient.Counter({
   name: 'flowpilot_http_errors_total',
   help: 'Total HTTP 4xx and 5xx responses returned by FlowPilot API',
@@ -66,14 +72,80 @@ export const activeUsers24hGauge = new promClient.Gauge({
   registers: [apiRegistry],
 });
 
+export const presentActiveUsersGauge = new promClient.Gauge({
+  name: 'flowpilot_present_active_users',
+  help: 'Distinct authenticated users active in the last 5 minutes',
+  registers: [apiRegistry],
+});
+
 export const workspacesTotalGauge = new promClient.Gauge({
   name: 'flowpilot_workspaces_total',
   help: 'Total active workspaces in FlowPilot',
   registers: [apiRegistry],
 });
 
+const PRESENT_USER_WINDOW_MS = 5 * 60 * 1000;
+const presentUsersMap = new Map();
+let presentUsersRedisProvider = null;
 let platformStatsProvider = null;
 let lastStatsFetchMs = 0;
+
+export function registerPresentUsersRedisProvider(fn) {
+  presentUsersRedisProvider = fn;
+}
+
+export function pruneAndGetMemoryPresentUsers(now = Date.now()) {
+  const cutoff = now - PRESENT_USER_WINDOW_MS;
+  for (const [k, ts] of presentUsersMap.entries()) {
+    if (ts < cutoff) presentUsersMap.delete(k);
+  }
+  return presentUsersMap.size;
+}
+
+export function recordPresentActiveUser(userId, now = Date.now()) {
+  if (!userId) return;
+  const anonKey = crypto.createHash('sha256').update(String(userId)).digest('hex').slice(0, 24);
+  presentUsersMap.set(anonKey, now);
+  presentActiveUsersGauge.set(pruneAndGetMemoryPresentUsers(now));
+
+  if (presentUsersRedisProvider) {
+    try {
+      const redis = presentUsersRedisProvider();
+      if (redis && redis.status === 'ready') {
+        redis
+          .pipeline()
+          .zadd('flowpilot:metrics:present_users', now, anonKey)
+          .zremrangebyscore('flowpilot:metrics:present_users', '-inf', now - PRESENT_USER_WINDOW_MS)
+          .expire('flowpilot:metrics:present_users', 600)
+          .exec()
+          .catch(() => {});
+      }
+    } catch {
+      // ignore Redis telemetry failures
+    }
+  }
+}
+
+export async function refreshPresentActiveUsers(now = Date.now()) {
+  let count = pruneAndGetMemoryPresentUsers(now);
+  if (presentUsersRedisProvider) {
+    try {
+      const redis = presentUsersRedisProvider();
+      if (redis && redis.status === 'ready') {
+        const cutoff = now - PRESENT_USER_WINDOW_MS;
+        await redis.zremrangebyscore('flowpilot:metrics:present_users', '-inf', cutoff);
+        const redisCount = await redis.zcard('flowpilot:metrics:present_users');
+        if (typeof redisCount === 'number' && redisCount > count) {
+          count = redisCount;
+        }
+      }
+    } catch {
+      // fall back to in-memory count
+    }
+  }
+  presentActiveUsersGauge.set(count);
+  return count;
+}
 
 export function registerPlatformStatsProvider(fn) {
   platformStatsProvider = fn;
@@ -194,8 +266,10 @@ export function httpMetricsMiddleware(req, res, next) {
   if (req.path === '/metrics') {
     return next();
   }
+  httpRequestsInFlight.inc();
   const startNs = process.hrtime.bigint();
   res.on('finish', () => {
+    httpRequestsInFlight.dec();
     const durationSec = Number(process.hrtime.bigint() - startNs) / 1e9;
     const route = normalizeRoute(req);
     const method = req.method || 'GET';
@@ -253,7 +327,7 @@ export function metricsAuthMiddleware(req, res, next) {
 
 export async function renderMetricsResponse(_req, res) {
   apiUptimeGauge.set(process.uptime());
-  await refreshPlatformUserCounts();
+  await Promise.all([refreshPlatformUserCounts(), refreshPresentActiveUsers()]);
   res.setHeader('Content-Type', apiRegistry.contentType);
   res.end(await apiRegistry.metrics());
 }

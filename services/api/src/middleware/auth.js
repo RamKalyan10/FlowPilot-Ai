@@ -3,6 +3,7 @@ import { verifyFirebaseIdToken } from '../auth/firebase.js';
 import { verifyAppSessionToken } from '../auth/sessionService.js';
 import { parseSessionCookie } from '../routes/auth.js';
 import { findOrCreateUserByFirebase, findUserById } from '../repositories/userRepo.js';
+import { recordPresentActiveUser } from '../observability/metrics.js';
 
 export async function requireAuth(req, _res, next) {
   try {
@@ -15,6 +16,7 @@ export async function requireAuth(req, _res, next) {
         if (user) {
           req.user = user;
           req.sessionData = sessionData;
+          recordPresentActiveUser(user.id);
           return next();
         }
       }
@@ -40,6 +42,7 @@ export async function requireAuth(req, _res, next) {
 
     req.user = user;
     req.firebaseClaims = decoded;
+    recordPresentActiveUser(user.id);
     next();
   } catch (err) {
     if (err instanceof AppError) return next(err);
