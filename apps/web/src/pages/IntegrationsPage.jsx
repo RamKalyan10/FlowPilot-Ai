@@ -42,7 +42,7 @@ import { IconCloud } from '@/components/ui/icon-cloud';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/input';
+import { Input, PasswordInput, Select } from '@/components/ui/input';
 
 const AUTH_LABELS = {
   oauth2: 'OAuth 2.0',
@@ -406,10 +406,19 @@ function CredentialsModal({ provider, onClose, onConnected }) {
                   onChange={(e) => setFormValues((v) => ({ ...v, [f.name]: e.target.value }))}
                   className="w-full rounded-lg border border-[var(--hairline-strong)] bg-background/80 p-2.5 font-mono text-[11px] text-foreground focus-visible:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                 />
+              ) : f.secret ? (
+                <PasswordInput
+                  id={`cred-${f.name}`}
+                  required={f.required}
+                  autoComplete="off"
+                  placeholder={f.placeholder}
+                  value={formValues[f.name] ?? ''}
+                  onChange={(e) => setFormValues((v) => ({ ...v, [f.name]: e.target.value }))}
+                />
               ) : (
                 <Input
                   id={`cred-${f.name}`}
-                  type={f.secret ? 'password' : 'text'}
+                  type="text"
                   required={f.required}
                   autoComplete="off"
                   placeholder={f.placeholder}

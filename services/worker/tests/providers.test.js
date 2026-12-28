@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { PROVIDER_EXECUTORS } from '../src/nodes/providers/index.js';
 import { findConnectedIntegration } from '../src/nodes/executors.js';
 
@@ -140,4 +141,77 @@ test('findConnectedIntegration falls back to active provider connection when wor
 
   assert.equal(found?.id, 'new-google-id');
   assert.equal(queries.length, 2);
+});
+
+test('google_cloud_storage executor lists buckets and uploads objects with valid GCP SA creds', async () => {
+  const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const creds = {
+    projectId: 'flowpilot-test',
+    serviceAccountJson: { client_email: 'sa@flowpilot-test.iam.gserviceaccount.com', private_key: pem },
+  };
+  const integrationRW = { id: 'gcs-1', access_mode: 'read_write' };
+  const integrationRO = { id: 'gcs-1', access_mode: 'read_only' };
+
+  await withMockFetch(
+    (url) => {
+      if (url.includes('oauth2.googleapis.com/token')) return jsonResp({ access_token: 'gcp-tok', expires_in: 3600 });
+      if (url.includes('/storage/v1/b?')) return jsonResp({ items: [{ name: 'flowpilot-bucket' }] });
+      if (url.includes('/upload/storage/v1/b/')) return jsonResp({ name: 'report.txt', bucket: 'flowpilot-bucket' });
+      return jsonResp({ name: 'report.txt' });
+    },
+    async () => {
+      const buckets = await PROVIDER_EXECUTORS.google_cloud_storage(
+        'google_cloud_storage.list_buckets',
+        {},
+        creds,
+        integrationRW
+      );
+      assert.equal(buckets.items[0].name, 'flowpilot-bucket');
+
+      const uploaded = await PROVIDER_EXECUTORS.google_cloud_storage(
+        'google_cloud_storage.upload_object',
+        { bucket: 'flowpilot-bucket', objectName: 'report.txt', content: 'ok' },
+        creds,
+        integrationRW
+      );
+      assert.equal(uploaded.name, 'report.txt');
+
+      await assert.rejects(
+        () =>
+          PROVIDER_EXECUTORS.google_cloud_storage(
+            'google_cloud_storage.upload_object',
+            { bucket: 'flowpilot-bucket', objectName: 'report.txt', content: 'ok' },
+            creds,
+            integrationRO
+          ),
+        /read-only mode/i
+      );
+    }
+  );
+});
+
+test('every non-trigger provider action in NODE_DEFINITIONS maps to a worker handler and capability', async () => {
+  const fs = await import('node:fs');
+  const { NODE_DEFINITIONS, getNodeRequiredCapability, getProviderAccessOptions } = await import('@flowpilot/contracts');
+  const workerSrc = [
+    fs.readFileSync(new URL('../src/nodes/executors.js', import.meta.url), 'utf8'),
+    fs.readFileSync(new URL('../src/nodes/providers/communicationAndPm.js', import.meta.url), 'utf8'),
+    fs.readFileSync(new URL('../src/nodes/providers/devToolsAndCrm.js', import.meta.url), 'utf8'),
+    fs.readFileSync(new URL('../src/nodes/providers/storageFormsFinanceAi.js', import.meta.url), 'utf8'),
+    fs.readFileSync(new URL('../src/nodes/providers/databases.js', import.meta.url), 'utf8'),
+  ].join('\n');
+
+  for (const nodeDef of NODE_DEFINITIONS) {
+    if (!nodeDef.provider || nodeDef.type.startsWith('trigger.')) continue;
+    if (nodeDef.type !== 'google_gemini.generate_text' && nodeDef.type !== 'groq.generate_text') {
+      assert.ok(
+        workerSrc.includes(`'${nodeDef.type}'`) || workerSrc.includes(`"${nodeDef.type}"`),
+        `Missing worker handler for ${nodeDef.type}`
+      );
+    }
+    const cap = getNodeRequiredCapability(nodeDef.type, {});
+    const allowedIds = new Set(getProviderAccessOptions(nodeDef.provider).map((o) => o.id));
+    assert.ok(cap && allowedIds.has(cap), `Missing/invalid access capability mapping for ${nodeDef.type}: ${cap}`);
+  }
 });

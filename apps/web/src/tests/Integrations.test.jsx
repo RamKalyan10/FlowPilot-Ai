@@ -66,14 +66,14 @@ describe('Integrations Hub & Schema Node Inspector', () => {
     });
   });
 
-  it('renders all 36 integrations, KPI counts, filters, and opens credential modal', async () => {
+  it('renders all 34 integrations, KPI counts, filters, and toggles Eye visibility on secret credential fields', async () => {
     renderWithQuery(<IntegrationsPage />);
 
     await waitFor(() => {
       expect(screen.getByText('Telegram')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('36')).toBeInTheDocument();
+    expect(screen.getByText('34')).toBeInTheDocument();
     expect(screen.getByText('Vercel')).toBeInTheDocument();
     expect(screen.getAllByText('Non-Commercial Tier').length).toBe(2);
 
@@ -83,9 +83,16 @@ describe('Integrations Hub & Schema Node Inspector', () => {
     expect(screen.getByText('Tally')).toBeInTheDocument();
     expect(screen.queryByText('Telegram')).not.toBeInTheDocument();
 
-    // Open Connect modal for Tally and expand inline setup steps
+    // Open Connect modal for Tally, verify secret eye toggle, and expand inline setup steps
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(screen.getByText('Connect Tally')).toBeInTheDocument();
+    const apiKeyInput = screen.getByLabelText(/Tally API Key/i);
+    expect(apiKeyInput).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show entered text' })[0]);
+    expect(apiKeyInput).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide entered text' }));
+    expect(apiKeyInput).toHaveAttribute('type', 'password');
+
     fireEvent.click(screen.getByRole('button', { name: /How to connect Tally/i }));
     expect(screen.getByText(/Copy the tly-... token/i)).toBeInTheDocument();
     expect(screen.getByText(/What You Need/i)).toBeInTheDocument();
@@ -95,19 +102,19 @@ describe('Integrations Hub & Schema Node Inspector', () => {
     renderWithQuery(<IntegrationsPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('Microsoft Outlook')).toBeInTheDocument();
+      expect(screen.getByText('Zoom')).toBeInTheDocument();
     });
 
     // Only PostgreSQL is connected in the mock, so exactly one Manage button is rendered
     expect(screen.getAllByRole('button', { name: 'Manage' })).toHaveLength(1);
 
-    // Info button on disconnected Outlook shows end-user setup steps + actions with no management/dev clutter
-    fireEvent.click(screen.getByRole('button', { name: /Connection info for Microsoft Outlook/i }));
+    // Info button on disconnected Zoom shows end-user setup steps + actions with no management/dev clutter
+    fireEvent.click(screen.getByRole('button', { name: /Connection info for Zoom/i }));
     expect(screen.getByText(/01 · How to Connect/i)).toBeInTheDocument();
     expect(screen.getByText(/02 · Features & Benefits/i)).toBeInTheDocument();
-    expect(screen.getByText(/How to connect Outlook/i)).toBeInTheDocument();
+    expect(screen.getByText(/How to connect Zoom/i)).toBeInTheDocument();
     expect(screen.getByText(/Actions Provided After Connecting/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sign in with your Outlook, Hotmail, Live, or Microsoft 365 email address/i)).toBeInTheDocument();
+    expect(screen.getByText(/Log in to your Zoom account/i)).toBeInTheDocument();
     expect(screen.queryByText(/OAUTH REDIRECT \/ CALLBACK URL/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close info dialog' }));

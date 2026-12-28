@@ -754,6 +754,70 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     return { output: issue, selectedPort: 'output' };
   }
 
+  if (node.type === 'github.update_issue') {
+    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
+    const patch = {};
+    if (config.state !== undefined) patch.state = config.state;
+    if (config.title !== undefined) patch.title = config.title;
+    if (config.body !== undefined) patch.body = config.body;
+    const res = await fetch(
+      `https://api.github.com/repos/${config.repository}/issues/${encodeURIComponent(config.issueNumber)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${creds.accessToken}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'FlowPilot-AI',
+        },
+        body: JSON.stringify(patch),
+        signal: AbortSignal.timeout(15000),
+      }
+    );
+    const issue = await res.json();
+    if (!res.ok) throw new Error(issue.message || `GitHub API error (${res.status})`);
+    return { output: issue, selectedPort: 'output' };
+  }
+
+  if (node.type === 'github.list_pull_requests') {
+    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
+    const res = await fetch(
+      `https://api.github.com/repos/${config.repository}/pulls?state=${encodeURIComponent(config.state || 'open')}`,
+      {
+        headers: {
+          Authorization: `Bearer ${creds.accessToken}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'FlowPilot-AI',
+        },
+        signal: AbortSignal.timeout(15000),
+      }
+    );
+    const pulls = await res.json();
+    if (!res.ok) throw new Error(pulls.message || `GitHub API error (${res.status})`);
+    return { output: { pullRequests: pulls, count: Array.isArray(pulls) ? pulls.length : 0 }, selectedPort: 'output' };
+  }
+
+  if (node.type === 'github.create_comment') {
+    const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
+    const res = await fetch(
+      `https://api.github.com/repos/${config.repository}/issues/${encodeURIComponent(config.issueNumber)}/comments`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${creds.accessToken}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'FlowPilot-AI',
+        },
+        body: JSON.stringify({ body: String(config.body || '') }),
+        signal: AbortSignal.timeout(15000),
+      }
+    );
+    const comment = await res.json();
+    if (!res.ok) throw new Error(comment.message || `GitHub API error (${res.status})`);
+    return { output: comment, selectedPort: 'output' };
+  }
+
   if (node.type === 'slack.send_message') {
     const creds = await resolveIntegrationToken(workspaceId, 'slack', node.integrationId, node.type, config);
     const res = await fetch('https://slack.com/api/chat.postMessage', {
@@ -768,6 +832,26 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || 'Slack API error');
     return { output: data, selectedPort: 'output' };
+  }
+
+  if (node.type === 'slack.list_channels') {
+    const creds = await resolveIntegrationToken(workspaceId, 'slack', node.integrationId, node.type, config);
+    const fetchChannels = async (types) => {
+      const res = await fetch(
+        `https://slack.com/api/conversations.list?types=${types}&exclude_archived=true&limit=200`,
+        {
+          headers: { Authorization: `Bearer ${creds.accessToken}` },
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+      return res.json();
+    };
+    let data = await fetchChannels('public_channel,private_channel');
+    if (!data.ok && data.error === 'missing_scope') {
+      data = await fetchChannels('public_channel');
+    }
+    if (!data.ok) throw new Error(data.error || 'Slack API error');
+    return { output: { channels: data.channels || [] }, selectedPort: 'output' };
   }
 
   if (node.type === 'notion.search_pages') {
@@ -787,11 +871,75 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     return { output: data, selectedPort: 'output' };
   }
 
+  if (node.type === 'notion.create_page') {
+    const creds = await resolveIntegrationToken(workspaceId, 'notion', node.integrationId, node.type, config);
+    const headers = {
+      Authorization: `Bearer ${creds.accessToken}`,
+      'Notion-Version': '2022-06-28',
+      'Content-Type': 'application/json',
+    };
+    const parentId = String(config.parentId || '').trim();
+    let parent = { page_id: parentId };
+    let titleProp = 'title';
+    const dbProbe = await fetch(`https://api.notion.com/v1/databases/${encodeURIComponent(parentId)}`, {
+      headers,
+      signal: AbortSignal.timeout(10000),
+    });
+    if (dbProbe.ok) {
+      const dbMeta = await dbProbe.json().catch(() => ({}));
+      const foundTitle = Object.entries(dbMeta.properties || {}).find(([, v]) => v?.type === 'title')?.[0];
+      parent = { database_id: parentId };
+      titleProp = foundTitle || 'Name';
+    }
+    const children = config.content
+      ? [
+          {
+            object: 'block',
+            type: 'paragraph',
+            paragraph: { rich_text: [{ type: 'text', text: { content: String(config.content).slice(0, 2000) } }] },
+          },
+        ]
+      : [];
+    const res = await fetch('https://api.notion.com/v1/pages', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        parent,
+        properties: { [titleProp]: { title: [{ text: { content: String(config.title || 'Untitled') } }] } },
+        ...(children.length ? { children } : {}),
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Notion API error');
+    return { output: data, selectedPort: 'output' };
+  }
+
+  if (node.type === 'notion.query_database') {
+    const creds = await resolveIntegrationToken(workspaceId, 'notion', node.integrationId, node.type, config);
+    const res = await fetch(
+      `https://api.notion.com/v1/databases/${encodeURIComponent(config.databaseId)}/query`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${creds.accessToken}`,
+          'Notion-Version': '2022-06-28',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ page_size: 100 }),
+        signal: AbortSignal.timeout(15000),
+      }
+    );
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Notion API error');
+    return { output: data, selectedPort: 'output' };
+  }
+
   if (node.type === 'discord.send_message') {
     const integrationId = config.integrationId || node.integrationId;
     let token = process.env.DISCORD_BOT_TOKEN || '';
     if (!token || integrationId) {
-      const creds = await resolveIntegrationToken(workspaceId, 'discord', integrationId, node.type);
+      const creds = await resolveIntegrationToken(workspaceId, 'discord', integrationId, node.type, config);
       token = creds.botToken || creds.accessToken;
     }
     if (!token) {

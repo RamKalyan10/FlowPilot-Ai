@@ -13,7 +13,7 @@ import {
 import { getFirebaseClientAuth, isFirebaseConfigured, markOneDaySessionStarted } from '@/lib/firebase';
 import { createBackendOneDaySession } from '@/services/apiClient';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Input, PasswordInput } from '@/components/ui/input';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { AmbientGradientBackdrop } from '@/components/ui/AmbientGradientBackdrop';
 
@@ -164,9 +164,8 @@ export function AuthPage() {
                 <label htmlFor="auth-password" className="mb-1.5 block text-xs font-medium text-foreground-secondary">
                   Password
                 </label>
-                <Input
+                <PasswordInput
                   id="auth-password"
-                  type="password"
                   required
                   minLength={6}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
