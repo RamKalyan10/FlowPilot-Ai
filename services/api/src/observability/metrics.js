@@ -54,6 +54,46 @@ export const apiUptimeGauge = new promClient.Gauge({
   registers: [apiRegistry],
 });
 
+export const registeredUsersTotalGauge = new promClient.Gauge({
+  name: 'flowpilot_users_total',
+  help: 'Total registered users in FlowPilot',
+  registers: [apiRegistry],
+});
+
+export const activeUsers24hGauge = new promClient.Gauge({
+  name: 'flowpilot_active_users_24h',
+  help: 'Users active within the last 24 hours',
+  registers: [apiRegistry],
+});
+
+export const workspacesTotalGauge = new promClient.Gauge({
+  name: 'flowpilot_workspaces_total',
+  help: 'Total active workspaces in FlowPilot',
+  registers: [apiRegistry],
+});
+
+let platformStatsProvider = null;
+let lastStatsFetchMs = 0;
+
+export function registerPlatformStatsProvider(fn) {
+  platformStatsProvider = fn;
+}
+
+export async function refreshPlatformUserCounts(force = false) {
+  if (!platformStatsProvider) return;
+  const now = Date.now();
+  if (!force && now - lastStatsFetchMs < 30000) return;
+  lastStatsFetchMs = now;
+  try {
+    const stats = await platformStatsProvider();
+    if (stats && typeof stats.usersTotal === 'number') registeredUsersTotalGauge.set(stats.usersTotal);
+    if (stats && typeof stats.activeUsers24h === 'number') activeUsers24hGauge.set(stats.activeUsers24h);
+    if (stats && typeof stats.workspacesTotal === 'number') workspacesTotalGauge.set(stats.workspacesTotal);
+  } catch {
+    // Non-fatal: keep previous cached metric value if database is briefly unreachable
+  }
+}
+
 export const dependencyHealthGauge = new promClient.Gauge({
   name: 'flowpilot_dependency_health',
   help: 'Health of backend dependencies (1 = healthy, 0 = unhealthy)',
@@ -213,6 +253,7 @@ export function metricsAuthMiddleware(req, res, next) {
 
 export async function renderMetricsResponse(_req, res) {
   apiUptimeGauge.set(process.uptime());
+  await refreshPlatformUserCounts();
   res.setHeader('Content-Type', apiRegistry.contentType);
   res.end(await apiRegistry.metrics());
 }

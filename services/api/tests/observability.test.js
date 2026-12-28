@@ -8,6 +8,8 @@ import {
   apiRegistry,
   sanitizeRoutePath,
   httpRequestsTotal,
+  registerPlatformStatsProvider,
+  refreshPlatformUserCounts,
 } from '../src/observability/metrics.js';
 
 async function requestLocal(app, method, path, headers = {}, body = null) {
@@ -137,4 +139,17 @@ test('structured logger redacts tokens and secrets', () => {
   assert.doesNotMatch(logged, /sk-123456/);
   assert.match(logged, /\[REDACTED\]/);
   assert.ok(httpRequestsTotal);
+});
+
+test('platform user and workspace count gauges refresh safely from provider', async () => {
+  registerPlatformStatsProvider(async () => ({
+    usersTotal: 14,
+    activeUsers24h: 6,
+    workspacesTotal: 11,
+  }));
+  await refreshPlatformUserCounts(true);
+  const text = await apiRegistry.metrics();
+  assert.match(text, /flowpilot_users_total\{.*\} 14/);
+  assert.match(text, /flowpilot_active_users_24h\{.*\} 6/);
+  assert.match(text, /flowpilot_workspaces_total\{.*\} 11/);
 });

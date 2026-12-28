@@ -11,6 +11,7 @@ import {
   metricsAuthMiddleware,
   renderMetricsResponse,
   setDependencyHealth,
+  registerPlatformStatsProvider,
 } from './observability/metrics.js';
 import { logger } from './observability/logger.js';
 
@@ -29,6 +30,23 @@ import telemetryRoutes from './routes/telemetry.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
+
+  if (config.nodeEnv !== 'test') {
+    registerPlatformStatsProvider(async () => {
+      const pool = getTidbPool();
+      const [[uRow]] = await pool.query('SELECT COUNT(*) AS cnt FROM users');
+      const [[aRow]] = await pool.query(
+        'SELECT COUNT(*) AS cnt FROM users WHERE last_login_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)'
+      );
+      const [[wRow]] = await pool.query("SELECT COUNT(*) AS cnt FROM workspaces WHERE status = 'active'");
+      return {
+        usersTotal: Number(uRow?.cnt || 0),
+        activeUsers24h: Number(aRow?.cnt || 0),
+        workspacesTotal: Number(wRow?.cnt || 0),
+      };
+    });
+  }
 
   app.use(helmet());
   const allowedOrigins = [
