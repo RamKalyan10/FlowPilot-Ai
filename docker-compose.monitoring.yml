@@ -88,7 +88,7 @@ services:
       loki:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:12345/-/ready"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q '200 OK'"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -100,11 +100,15 @@ services:
     container_name: flowpilot-node-exporter
     restart: unless-stopped
     command:
-      - --path.rootfs=/host
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
       - --no-collector.wifi
       - --no-collector.hwmon
     volumes:
-      - /:/host:ro,rslave
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
     expose:
       - "9100"
     healthcheck:

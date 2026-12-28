@@ -2,11 +2,11 @@ import { initWorkerTracing, shutdownWorkerTracing, withExtractedSpan } from './o
 
 initWorkerTracing();
 
-import { Queue, Worker } from 'bullmq';
-import { getRedis, logger } from './config.js';
-import { processWorkflowRunJob } from './engine/workflowEngine.js';
-import { processOutboxBatch, processDueSchedules, processDuePollingTriggers } from './scheduler/outboxAndScheduler.js';
-import {
+const { Queue, Worker } = await import('bullmq');
+const { getRedis, logger } = await import('./config.js');
+const { processWorkflowRunJob } = await import('./engine/workflowEngine.js');
+const { processOutboxBatch, processDueSchedules, processDuePollingTriggers } = await import('./scheduler/outboxAndScheduler.js');
+const {
   startWorkerMetricsServer,
   refreshQueueMetrics,
   queueJobsCompletedTotal,
@@ -14,7 +14,7 @@ import {
   queueJobsRetriedTotal,
   queueJobsStalledTotal,
   queueJobDurationSeconds,
-} from './observability/metrics.js';
+} = await import('./observability/metrics.js');
 
 const QUEUE_NAME = 'workflow-runs';
 const connection = getRedis();

@@ -10,7 +10,7 @@ contactPoints:
         type: webhook
         disableResolveMessage: false
         settings:
-          url: ${GF_ALERT_WEBHOOK_URL:-http://host.docker.internal:4000/health}
+          url: $GF_ALERT_WEBHOOK_URL
           httpMethod: GET
 
 policies:

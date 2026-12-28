@@ -1,12 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import express from 'express';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
 import promClient from 'prom-client';
 import { context, trace, SpanStatusCode } from '@opentelemetry/api';
 import { NodeSDK } from '@opentelemetry/sdk-node';
@@ -39,6 +37,9 @@ if (process.env.NODE_ENV !== 'test' && process.env.OTEL_ENABLED !== 'false') {
   });
   sdk.start();
 }
+
+const { default: express } = await import('express');
+const { chromium } = await import('playwright');
 
 const PORT = Number(process.env.BROWSER_WORKER_PORT || 4100);
 const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';

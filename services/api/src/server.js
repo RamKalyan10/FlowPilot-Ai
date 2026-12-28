@@ -2,9 +2,9 @@ import { initApiTracing, shutdownApiTracing } from './observability/tracing.js';
 
 initApiTracing();
 
-import { createApp } from './app.js';
-import { config } from './config/env.js';
-import { logger, closeAllConnections } from './config/databases.js';
+const { createApp } = await import('./app.js');
+const { config } = await import('./config/env.js');
+const { logger, closeAllConnections } = await import('./config/databases.js');
 
 const app = createApp();
 const server = app.listen(config.port, () => {
