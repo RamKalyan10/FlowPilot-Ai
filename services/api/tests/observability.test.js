@@ -9,6 +9,7 @@ import {
   sanitizeRoutePath,
   httpRequestsTotal,
   registerPlatformStatsProvider,
+  registerPresentUsersRedisProvider,
   refreshPlatformUserCounts,
   recordPresentActiveUser,
   refreshPresentActiveUsers,
@@ -156,10 +157,11 @@ test('platform user and workspace count gauges refresh safely from provider', as
   assert.match(text, /flowpilot_workspaces_total\{.*\} 11/);
 });
 
-test('present active users tracks distinct anonymized users within a 5-minute sliding window', async () => {
+test('present active users tracks distinct anonymized users within a 15-minute sliding window', async () => {
+  registerPresentUsersRedisProvider(null);
   const now = Date.now();
-  recordPresentActiveUser('user-stale', now - 6 * 60 * 1000);
-  recordPresentActiveUser('user-alpha', now - 30 * 1000);
+  recordPresentActiveUser('user-stale', now - 16 * 60 * 1000);
+  recordPresentActiveUser('user-alpha', now - 6 * 60 * 1000);
   recordPresentActiveUser('user-alpha', now);
   recordPresentActiveUser('user-beta', now);
 

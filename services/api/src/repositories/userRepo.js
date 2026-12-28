@@ -7,7 +7,17 @@ export async function findUserById(userId) {
     'SELECT id, firebase_uid, email, display_name, avatar_url, timezone, status, created_at, updated_at, last_login_at FROM users WHERE id = ? LIMIT 1',
     [userId]
   );
-  return rows[0] || null;
+  const user = rows[0] || null;
+  if (user) {
+    // Keep last_login_at reasonably fresh (at most once per 5 min) for session-cookie requests
+    const lastMs = user.last_login_at ? new Date(user.last_login_at).getTime() : 0;
+    if (!lastMs || Date.now() - lastMs > 5 * 60 * 1000) {
+      pool
+        .query('UPDATE users SET last_login_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3) WHERE id = ?', [user.id])
+        .catch(() => {});
+    }
+  }
+  return user;
 }
 
 export async function findOrCreateUserByFirebase({ firebaseUid, email, displayName, avatarUrl }) {

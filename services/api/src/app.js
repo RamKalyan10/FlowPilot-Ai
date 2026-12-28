@@ -33,18 +33,23 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
 
-  if (config.nodeEnv !== 'test') {
+  if (config.nodeEnv !== 'test' && !process.env.NODE_TEST_CONTEXT) {
     registerPresentUsersRedisProvider(() => getRedis());
     registerPlatformStatsProvider(async () => {
+      await getRedis().ping().catch(() => {});
       const pool = getTidbPool();
       const [[uRow]] = await pool.query('SELECT COUNT(*) AS cnt FROM users');
       const [[aRow]] = await pool.query(
         'SELECT COUNT(*) AS cnt FROM users WHERE last_login_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)'
       );
+      const [[rRow]] = await pool.query(
+        'SELECT COUNT(*) AS cnt FROM users WHERE last_login_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)'
+      );
       const [[wRow]] = await pool.query("SELECT COUNT(*) AS cnt FROM workspaces WHERE status = 'active'");
       return {
         usersTotal: Number(uRow?.cnt || 0),
         activeUsers24h: Number(aRow?.cnt || 0),
+        recentUsers15m: Number(rRow?.cnt || 0),
         workspacesTotal: Number(wRow?.cnt || 0),
       };
     });

@@ -50,7 +50,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Present Active Users (5m)",
+      "title": "Present Active Users (15m)",
       "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [{ "expr": "max(flowpilot_present_active_users) or vector(0)", "refId": "A" }]
@@ -93,10 +93,10 @@
     {
       "id": 15,
       "type": "stat",
-      "title": "Active Workspaces",
+      "title": "Live Logged-In Users (Sessions)",
       "gridPos": { "x": 12, "y": 4, "w": 6, "h": 4 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "max(flowpilot_workspaces_total) or vector(0)", "refId": "A" }]
+      "targets": [{ "expr": "max(flowpilot_active_session_users) or vector(0)", "refId": "A" }]
     },
     {
       "id": 16,
@@ -121,13 +121,14 @@
     {
       "id": 17,
       "type": "timeseries",
-      "title": "Present Active Users (5m) & Active Users (24h)",
+      "title": "Present Active (15m), Live Sessions & Active (24h)",
       "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "expr": "max(flowpilot_present_active_users) or vector(0)", "legendFormat": "Present Active (5m)", "refId": "A" },
-        { "expr": "max(flowpilot_active_users_24h) or vector(0)", "legendFormat": "Active (24h)", "refId": "B" },
-        { "expr": "max(flowpilot_users_total) or vector(0)", "legendFormat": "Total Registered", "refId": "C" }
+        { "expr": "max(flowpilot_present_active_users) or vector(0)", "legendFormat": "Present Active (15m)", "refId": "A" },
+        { "expr": "max(flowpilot_active_session_users) or vector(0)", "legendFormat": "Live Sessions", "refId": "B" },
+        { "expr": "max(flowpilot_active_users_24h) or vector(0)", "legendFormat": "Active (24h)", "refId": "C" },
+        { "expr": "max(flowpilot_users_total) or vector(0)", "legendFormat": "Total Registered", "refId": "D" }
       ]
     },
     {

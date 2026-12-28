@@ -4,6 +4,7 @@ import { verifyFirebaseIdToken } from '../auth/firebase.js';
 import { findOrCreateUserByFirebase } from '../repositories/userRepo.js';
 import { createAppSession, revokeAppSessionToken } from '../auth/sessionService.js';
 import { config } from '../config/env.js';
+import { recordPresentActiveUser } from '../observability/metrics.js';
 
 const router = Router();
 
@@ -34,6 +35,7 @@ router.post('/session', async (req, res, next) => {
     });
 
     const session = await createAppSession({ userId: user.id, firebaseUid: decoded.uid });
+    recordPresentActiveUser(user.id);
     const isProd = config.nodeEnv === 'production';
 
     res.cookie('fp_session', session.sessionToken, {

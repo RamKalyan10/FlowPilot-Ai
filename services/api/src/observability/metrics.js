@@ -74,7 +74,13 @@ export const activeUsers24hGauge = new promClient.Gauge({
 
 export const presentActiveUsersGauge = new promClient.Gauge({
   name: 'flowpilot_present_active_users',
-  help: 'Distinct authenticated users active in the last 5 minutes',
+  help: 'Distinct authenticated users active in the last 15 minutes',
+  registers: [apiRegistry],
+});
+
+export const activeSessionUsersGauge = new promClient.Gauge({
+  name: 'flowpilot_active_session_users',
+  help: 'Distinct users holding live non-expired backend sessions in Redis',
   registers: [apiRegistry],
 });
 
@@ -84,11 +90,12 @@ export const workspacesTotalGauge = new promClient.Gauge({
   registers: [apiRegistry],
 });
 
-const PRESENT_USER_WINDOW_MS = 5 * 60 * 1000;
+const PRESENT_USER_WINDOW_MS = 15 * 60 * 1000;
 const presentUsersMap = new Map();
 let presentUsersRedisProvider = null;
 let platformStatsProvider = null;
 let lastStatsFetchMs = 0;
+let lastDbRecent15mCount = 0;
 
 export function registerPresentUsersRedisProvider(fn) {
   presentUsersRedisProvider = fn;
@@ -106,7 +113,8 @@ export function recordPresentActiveUser(userId, now = Date.now()) {
   if (!userId) return;
   const anonKey = crypto.createHash('sha256').update(String(userId)).digest('hex').slice(0, 24);
   presentUsersMap.set(anonKey, now);
-  presentActiveUsersGauge.set(pruneAndGetMemoryPresentUsers(now));
+  const baseCount = Math.max(pruneAndGetMemoryPresentUsers(now), lastDbRecent15mCount);
+  presentActiveUsersGauge.set(baseCount);
 
   if (presentUsersRedisProvider) {
     try {
@@ -116,7 +124,7 @@ export function recordPresentActiveUser(userId, now = Date.now()) {
           .pipeline()
           .zadd('flowpilot:metrics:present_users', now, anonKey)
           .zremrangebyscore('flowpilot:metrics:present_users', '-inf', now - PRESENT_USER_WINDOW_MS)
-          .expire('flowpilot:metrics:present_users', 600)
+          .expire('flowpilot:metrics:present_users', 1800)
           .exec()
           .catch(() => {});
       }
@@ -127,7 +135,7 @@ export function recordPresentActiveUser(userId, now = Date.now()) {
 }
 
 export async function refreshPresentActiveUsers(now = Date.now()) {
-  let count = pruneAndGetMemoryPresentUsers(now);
+  let count = Math.max(pruneAndGetMemoryPresentUsers(now), lastDbRecent15mCount);
   if (presentUsersRedisProvider) {
     try {
       const redis = presentUsersRedisProvider();
@@ -138,9 +146,39 @@ export async function refreshPresentActiveUsers(now = Date.now()) {
         if (typeof redisCount === 'number' && redisCount > count) {
           count = redisCount;
         }
+
+        // Count distinct users with live non-expired auth:session:* keys in Redis
+        if (typeof redis.scan === 'function') {
+          let cursor = '0';
+          const sessionKeys = [];
+          do {
+            const [nextCursor, batch] = await redis.scan(cursor, 'MATCH', 'auth:session:*', 'COUNT', 200);
+            cursor = nextCursor;
+            if (Array.isArray(batch)) sessionKeys.push(...batch);
+          } while (cursor !== '0' && sessionKeys.length < 2000);
+
+          if (sessionKeys.length > 0 && typeof redis.mget === 'function') {
+            const values = await redis.mget(...sessionKeys);
+            const liveUserIds = new Set();
+            for (const raw of values) {
+              if (!raw) continue;
+              try {
+                const parsed = JSON.parse(raw);
+                if (parsed?.userId && (!parsed.expiresAt || Number(parsed.expiresAt) > now)) {
+                  liveUserIds.add(String(parsed.userId));
+                }
+              } catch {
+                // ignore malformed session entry
+              }
+            }
+            activeSessionUsersGauge.set(liveUserIds.size);
+          } else {
+            activeSessionUsersGauge.set(0);
+          }
+        }
       }
     } catch {
-      // fall back to in-memory count
+      // fall back to in-memory/DB count
     }
   }
   presentActiveUsersGauge.set(count);
@@ -161,6 +199,9 @@ export async function refreshPlatformUserCounts(force = false) {
     if (stats && typeof stats.usersTotal === 'number') registeredUsersTotalGauge.set(stats.usersTotal);
     if (stats && typeof stats.activeUsers24h === 'number') activeUsers24hGauge.set(stats.activeUsers24h);
     if (stats && typeof stats.workspacesTotal === 'number') workspacesTotalGauge.set(stats.workspacesTotal);
+    if (stats && typeof stats.recentUsers15m === 'number') {
+      lastDbRecent15mCount = stats.recentUsers15m;
+    }
   } catch {
     // Non-fatal: keep previous cached metric value if database is briefly unreachable
   }
@@ -327,7 +368,8 @@ export function metricsAuthMiddleware(req, res, next) {
 
 export async function renderMetricsResponse(_req, res) {
   apiUptimeGauge.set(process.uptime());
-  await Promise.all([refreshPlatformUserCounts(), refreshPresentActiveUsers()]);
+  await refreshPlatformUserCounts();
+  await refreshPresentActiveUsers();
   res.setHeader('Content-Type', apiRegistry.contentType);
   res.end(await apiRegistry.metrics());
 }
