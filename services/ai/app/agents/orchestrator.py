@@ -148,6 +148,7 @@ def build_generation_graph(llm: LLMProvider):
             f"Connected integrations: {state.get('connected_integrations', [])}\n"
             f"Available integration providers: {provider_notes}\n"
             f"STRICT SCOPE RULE: ONLY use integrations explicitly requested in the user's request or Intent. NEVER add unrequested Slack, Email, Discord, or Telegram notification steps simply because another integration is connected.\n"
+            f"RUNTIME SUPPORT RULE: NEVER use \"logic.loop\", \"logic.parallel\", \"control.wait\", or \"control.sub_workflow\" — they are not supported by the runtime engine. To summarize multiple emails from Gmail, connect \"gmail.list_messages\" (e.g. query \"newer_than:1d\", which already includes subject, sender, date, and snippet for all listed messages) directly into \"ai.summarize\" or \"ai.generate_text\".\n"
             f"ONLY use registered node types from this authoritative catalog: {', '.join(valid_node_types)}.\n"
             f"Required config fields by node type: {required_hints}.\n"
             f"Always prefer official integration nodes (e.g. tally.list_submissions, hubspot.search_objects, telegram.send_message, github.list_repositories, drive.upload_file, docs.create_document) over http.request.\n"
@@ -164,7 +165,7 @@ def build_generation_graph(llm: LLMProvider):
             f"- Every node MUST be reachable from trigger.nodeId via edges.\n"
             f"- For trigger.schedule: config.cron MUST be a standard 5-field Unix cron expression (\"minute hour day-of-month month day-of-week\", e.g. \"0 10 24 * *\" or \"5 15 24 12 *\"), NEVER 6 or 7 fields and NEVER include a year field; config.timezone MUST be an IANA timezone such as \"Asia/Kolkata\".\n"
             f"- For trigger.email_event: config.query can be a Gmail search string (e.g. \"from:user@example.com\").\n"
-            f"- Standard nodes use sourcePort \"output\" and targetPort \"input\"."
+            f"- Standard nodes use sourcePort \"output\" and targetPort \"input\". Exceptions: \"logic.if_else\" uses \"true\"/\"false\"; \"logic.switch\" uses \"case_1\"/\"case_2\"/\"default\"; \"control.approval\" uses \"approved\"/\"rejected\"."
             f"{repair_hint}",
             schema=wf_schema,
             system_prompt="You are the FlowPilot Workflow Generation Agent. Return ONLY structured JSON.",
@@ -174,8 +175,21 @@ def build_generation_graph(llm: LLMProvider):
 
     async def validation_node(state: GenerationState) -> GenerationState:
         start = time.perf_counter()
+        wf = state.get("workflow", {})
         with _graph_tracer.start_as_current_span("langgraph.validate_workflow"):
-            validation = validate_workflow_json(state.get("workflow", {}))
+            validation = validate_workflow_json(wf)
+            unsupported = {"logic.loop", "logic.parallel", "control.wait", "control.sub_workflow"}
+            for node in wf.get("nodes", []):
+                if node.get("type") in unsupported:
+                    validation.setdefault("errors", []).append({
+                        "code": "UNSUPPORTED_RUNTIME_NODE",
+                        "path": f"nodes.{node.get('id')}.type",
+                        "message": (
+                            f"Node \"{node.get('id')}\" uses \"{node.get('type')}\" which is not supported at runtime; "
+                            "replace it with supported sequential nodes (e.g. gmail.list_messages -> ai.summarize -> docs.create_document)."
+                        ),
+                    })
+                    validation["valid"] = False
         is_valid = bool(validation.get("valid", False))
         AI_WORKFLOW_VALIDATION_DURATION.labels(valid=str(is_valid).lower()).observe(time.perf_counter() - start)
         return {"validation": validation}

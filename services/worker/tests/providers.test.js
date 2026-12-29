@@ -270,3 +270,26 @@ test('getWorkerRefreshConfig exposes token refresh endpoints for github and oaut
   assert.equal(getWorkerRefreshConfig('miro')?.url, 'https://api.miro.com/v1/oauth/token');
   assert.equal(getWorkerRefreshConfig('notion')?.url, 'https://api.notion.com/v1/oauth/token');
 });
+
+test('enrichGmailListMessages fetches subject, sender, and builds summaryText', async () => {
+  const { enrichGmailListMessages } = await import('../src/nodes/executors.js');
+  const out = await enrichGmailListMessages(
+    [{ id: 'm1', threadId: 't1' }, { id: 'm2', threadId: 't2' }],
+    'tok-123',
+    async (url) => ({
+      snippet: url.includes('m1') ? 'Invoice attached' : 'Standup notes',
+      payload: {
+        headers: [
+          { name: 'Subject', value: url.includes('m1') ? 'Invoice #42' : 'Daily Standup' },
+          { name: 'From', value: 'billing@acme.test' },
+          { name: 'Date', value: 'Tue, 29 Dec 2026' },
+        ],
+      },
+    })
+  );
+  assert.equal(out.count, 2);
+  assert.equal(out.messages[0].subject, 'Invoice #42');
+  assert.equal(out.messages[0].from, 'billing@acme.test');
+  assert.match(out.summaryText, /Invoice #42/);
+  assert.match(out.summaryText, /Daily Standup/);
+});

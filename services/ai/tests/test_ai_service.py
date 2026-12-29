@@ -213,3 +213,23 @@ def test_normalize_workflow_infers_gmail_message_id_and_docs_title():
     assert doc_node["config"]["title"] == "Daily Email Summary Report"
     assert doc_node["config"]["content"] == "{{nodes.read_email.output}}"
     assert validate_workflow_json(normalized)["valid"] is True
+
+
+def test_validator_rejects_invalid_output_port_on_logic_loop():
+    bad_loop = {
+        "schemaVersion": "1.0",
+        "name": "Bad Loop Port",
+        "trigger": {"nodeId": "t1"},
+        "nodes": [
+            {"id": "t1", "type": "trigger.manual", "version": 1, "config": {}},
+            {"id": "loop-emails", "type": "logic.loop", "version": 1, "config": {"itemsPath": "nodes.t1.output", "maxIterations": 10}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "t1", "sourcePort": "output", "target": "loop-emails", "targetPort": "input"},
+            {"id": "e2", "source": "loop-emails", "sourcePort": "output", "target": "t1", "targetPort": "input"},
+        ],
+        "settings": {"executionTimeoutSeconds": 300, "errorPolicy": "stop", "maxRetries": 1, "approvalPolicy": "workspace_default"},
+    }
+    res = validate_workflow_json(bad_loop)
+    assert res["valid"] is False
+    assert any(e["code"] == "INVALID_SOURCE_PORT" and "logic.loop" in e["message"] for e in res["errors"])

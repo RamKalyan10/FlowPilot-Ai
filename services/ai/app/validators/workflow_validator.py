@@ -6,6 +6,14 @@ import jsonschema
 SCHEMA_PATH = Path(__file__).resolve().parents[4] / "packages" / "contracts" / "schemas" / "workflow.schema.json"
 CATALOG_SNAPSHOT_PATH = Path(__file__).resolve().parents[4] / "packages" / "contracts" / "integrations" / "catalogSnapshot.json"
 
+CUSTOM_OUTPUT_PORTS = {
+    "logic.if_else": {"true", "false"},
+    "logic.switch": {"case_1", "case_2", "default"},
+    "logic.loop": {"item", "done"},
+    "logic.parallel": {"branch_1", "branch_2", "joined"},
+    "control.approval": {"approved", "rejected"},
+}
+
 
 def load_workflow_schema() -> Dict[str, Any]:
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
@@ -77,6 +85,7 @@ def validate_workflow_json(definition: Dict[str, Any]) -> Dict[str, Any]:
         errors.append({"code": "MISSING_TRIGGER_NODE", "path": "trigger.nodeId", "message": "Trigger node missing"})
 
     # Edge validity & cycle detection
+    node_types = {n.get("id"): n.get("type") for n in definition.get("nodes", [])}
     edge_ids = set()
     adj: Dict[str, List[str]] = {nid: [] for nid in node_ids}
     for idx, edge in enumerate(definition.get("edges", [])):
@@ -94,6 +103,23 @@ def validate_workflow_json(definition: Dict[str, Any]) -> Dict[str, Any]:
         if src in node_ids and tgt in node_ids:
             if src == tgt:
                 errors.append({"code": "SELF_LOOP", "path": f"/edges/{idx}", "message": f'Edge "{eid}" creates a self-loop on "{src}".'})
+            src_type = node_types.get(src, "")
+            tgt_type = node_types.get(tgt, "")
+            valid_out_ports = CUSTOM_OUTPUT_PORTS.get(src_type, {"output"})
+            src_port = edge.get("sourcePort")
+            if src_port not in valid_out_ports:
+                errors.append({
+                    "code": "INVALID_SOURCE_PORT",
+                    "path": f"/edges/{idx}/sourcePort",
+                    "message": f'Node "{src}" ({src_type}) has no output port "{src_port}".',
+                })
+            tgt_port = edge.get("targetPort")
+            if tgt_type.startswith("trigger.") or tgt_port != "input":
+                errors.append({
+                    "code": "INVALID_TARGET_PORT",
+                    "path": f"/edges/{idx}/targetPort",
+                    "message": f'Node "{tgt}" ({tgt_type}) has no input port "{tgt_port}".',
+                })
             adj[src].append(tgt)
 
     color = {nid: 0 for nid in node_ids}

@@ -502,6 +502,36 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
 }
 
+export async function enrichGmailListMessages(rawMessages, accessToken, googleApiFn = callGoogleApi) {
+  const detailed = await Promise.all(
+    rawMessages.slice(0, 15).map(async (msg) => {
+      try {
+        const meta = await googleApiFn(
+          `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(msg.id)}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`,
+          accessToken
+        );
+        const hdrs = Object.fromEntries(
+          (meta.payload?.headers || []).map((h) => [String(h.name || '').toLowerCase(), h.value || ''])
+        );
+        return {
+          id: msg.id,
+          threadId: msg.threadId,
+          subject: hdrs.subject || '(no subject)',
+          from: hdrs.from || '',
+          date: hdrs.date || '',
+          snippet: meta.snippet || '',
+        };
+      } catch {
+        return msg;
+      }
+    })
+  );
+  const summaryText = detailed
+    .map((m, idx) => `${idx + 1}. ${m.subject || '(no subject)'} | From: ${m.from || 'unknown'} | ${m.snippet || ''}`)
+    .join('\n');
+  return { messages: detailed, count: detailed.length, summaryText };
+}
+
 async function executeIntegrationNodeAction({ node, config, context, workspaceId, nodeDef }) {
   if (node.type === 'gmail.list_messages') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
@@ -531,6 +561,11 @@ async function executeIntegrationNodeAction({ node, config, context, workspaceId
       `https://gmail.googleapis.com/gmail/v1/users/me/messages?${params.toString()}`,
       creds.accessToken
     );
+    const rawMessages = Array.isArray(data.messages) ? data.messages : [];
+    if (config.includeDetails !== false && rawMessages.length > 0) {
+      const enriched = await enrichGmailListMessages(rawMessages, creds.accessToken);
+      return { output: { ...data, ...enriched }, selectedPort: 'output' };
+    }
     return { output: data, selectedPort: 'output' };
   }
 
