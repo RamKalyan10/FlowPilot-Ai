@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { getTidbPool, getMongoDb } from '../config/databases.js';
 import { injectTraceContext } from '../observability/tracing.js';
+import { triggerWorkerWake } from '../services/workerWake.js';
 
 export async function createWorkflowRunWithOutbox({
   workspaceId,
@@ -68,6 +69,7 @@ export async function createWorkflowRunWithOutbox({
     }
 
     await conn.commit();
+    void triggerWorkerWake({ reason: 'run_enqueued' });
   } catch (err) {
     await conn.rollback();
     await db.collection('workflow_run_contexts').deleteOne({ _id: ctxRes.insertedId }).catch(() => {});

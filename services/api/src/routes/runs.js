@@ -13,6 +13,7 @@ import {
 } from '../repositories/runRepo.js';
 import { getRedis } from '../config/databases.js';
 import { diagnoseRunWithAi } from '../services/aiClient.js';
+import { triggerWorkerWake } from '../services/workerWake.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -25,6 +26,9 @@ router.get('/', requireWorkspaceRole('viewer'), async (req, res, next) => {
       limit: req.query.limit,
       offset: req.query.offset,
     });
+    if (runs.some((r) => r.status === 'queued')) {
+      void triggerWorkerWake({ reason: 'queued_run_polled' });
+    }
     res.json({ runs });
   } catch (err) {
     next(err);
@@ -35,6 +39,9 @@ router.get('/:runId', requireWorkspaceRole('viewer'), async (req, res, next) => 
   try {
     const run = await getRunById(req.workspaceId, req.params.runId);
     if (!run) throw new AppError(ERROR_CODES.NOT_FOUND, 'Run not found', 404);
+    if (run.status === 'queued') {
+      void triggerWorkerWake({ reason: 'queued_run_inspected' });
+    }
     res.json({ run });
   } catch (err) {
     next(err);

@@ -4,6 +4,7 @@ import http from 'node:http';
 import { createApp } from '../src/app.js';
 import { normalizeCronExpression } from '../src/repositories/scheduleRepo.js';
 import { analyzeNodeReplacement, analyzeNodeDisable, computeWorkflowDiff } from '@flowpilot/contracts';
+import { triggerWorkerWake, resetWorkerWakeStateForTest } from '../src/services/workerWake.js';
 
 test('Workflow Studio API endpoints enforce authentication before workspace access', async () => {
   const app = createApp();
@@ -75,4 +76,45 @@ test('Studio compatibility and workflow diff helpers detect breaking node change
   const diff = computeWorkflowDiff(def, updatedDef);
   assert.equal(diff.addedNodes.length, 1);
   assert.equal(diff.addedNodes[0].id, 'sl1');
+});
+
+test('triggerWorkerWake pings worker /health and debounces rapid subsequent wake calls', async () => {
+  resetWorkerWakeStateForTest();
+  const called = [];
+  let fakeNow = 100000;
+  const mockFetch = async (url) => {
+    called.push(url);
+    return { ok: true, status: 200 };
+  };
+
+  const first = await triggerWorkerWake({
+    workerUrl: 'https://flowpilot-worker.onrender.com/',
+    fetchImpl: mockFetch,
+    nowFn: () => fakeNow,
+    debounceMs: 30000,
+  });
+  assert.equal(first.skipped, false);
+  assert.equal(first.ok, true);
+  assert.deepEqual(called, ['https://flowpilot-worker.onrender.com/health']);
+
+  fakeNow += 5000;
+  const second = await triggerWorkerWake({
+    workerUrl: 'https://flowpilot-worker.onrender.com',
+    fetchImpl: mockFetch,
+    nowFn: () => fakeNow,
+    debounceMs: 30000,
+  });
+  assert.equal(second.skipped, true);
+  assert.equal(second.reason, 'debounced');
+  assert.equal(called.length, 1);
+
+  fakeNow += 31000;
+  const third = await triggerWorkerWake({
+    workerUrl: 'https://flowpilot-worker.onrender.com',
+    fetchImpl: mockFetch,
+    nowFn: () => fakeNow,
+    debounceMs: 30000,
+  });
+  assert.equal(third.skipped, false);
+  assert.equal(called.length, 2);
 });

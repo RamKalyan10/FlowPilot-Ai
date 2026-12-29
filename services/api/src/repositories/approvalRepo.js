@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getTidbPool, getMongoDb } from '../config/databases.js';
+import { triggerWorkerWake } from '../services/workerWake.js';
 
 export async function listApprovals(workspaceId, { status } = {}) {
   const pool = getTidbPool();
@@ -80,6 +81,7 @@ export async function resolveApproval({ workspaceId, approvalId, decision, revie
     );
 
     await conn.commit();
+    void triggerWorkerWake({ reason: 'approval_resolved' });
     return getApprovalById(workspaceId, approvalId);
   } catch (err) {
     await conn.rollback();
