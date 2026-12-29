@@ -293,3 +293,30 @@ test('enrichGmailListMessages fetches subject, sender, and builds summaryText', 
   assert.match(out.summaryText, /Invoice #42/);
   assert.match(out.summaryText, /Daily Standup/);
 });
+
+test('normalizeEmailRecipients, resolvePath brackets, buildGmailRawMessage Cc/Bcc, and resolveLoopItems work for group mailing', async () => {
+  const { normalizeEmailRecipients, buildGmailRawMessage } = await import('../src/nodes/executors.js');
+  const { resolvePath } = await import('../src/engine/expression.js');
+  const { resolveLoopItems } = await import('../src/engine/workflowEngine.js');
+
+  const docText = 'Recipients:\nAlice <alice@acme.io>, bob@acme.io\nALICE@acme.io;\ncarol.smith@example.org';
+  assert.deepEqual(normalizeEmailRecipients(docText), ['alice@acme.io', 'bob@acme.io', 'carol.smith@example.org']);
+
+  const sheetRows = [['Name', 'Email'], ['Dan', 'dan@acme.io'], ['Eve', 'eve@acme.io']];
+  assert.deepEqual(normalizeEmailRecipients(sheetRows), ['dan@acme.io', 'eve@acme.io']);
+
+  const mime = buildGmailRawMessage({
+    to: ['alice@acme.io', 'bob@acme.io'],
+    cc: ['lead@acme.io'],
+    bcc: 'audit@acme.io',
+    subject: 'Update',
+    body: 'Hello team',
+  });
+  assert.match(mime, /To: alice@acme\.io, bob@acme\.io/);
+  assert.match(mime, /Cc: lead@acme\.io/);
+  assert.match(mime, /Bcc: audit@acme\.io/);
+
+  const ctx = { nodes: { doc1: { output: { emails: ['alice@acme.io', 'bob@acme.io'] } } } };
+  assert.equal(resolvePath(ctx, 'nodes.doc1.output.emails[1]'), 'bob@acme.io');
+  assert.deepEqual(resolveLoopItems(ctx, 'nodes.doc1.output'), ['alice@acme.io', 'bob@acme.io']);
+});

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ChevronDown, ChevronRight, RefreshCw, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Braces, ChevronDown, ChevronRight, RefreshCw, ShieldAlert } from 'lucide-react';
 import { getNodeDefinition } from '@flowpilot/contracts';
 import { apiRequest } from '@/services/apiClient';
 import { Badge } from '@/components/ui/badge';
@@ -42,12 +42,20 @@ function JsonFieldInput({ id, value, onChange }) {
   );
 }
 
-export function NodeSchemaInspector({ selectedNode, integrations = [], onChangeLabel, onChangeConfig, embedded = false }) {
+export function NodeSchemaInspector({
+  selectedNode,
+  integrations = [],
+  upstreamNodes = [],
+  onChangeLabel,
+  onChangeConfig,
+  embedded = false,
+}) {
   const [showRawJson, setShowRawJson] = useState(false);
   const [rawText, setRawText] = useState('');
   const [rawError, setRawError] = useState(null);
   const [fetchedModels, setFetchedModels] = useState([]);
   const [loadingModels, setLoadingModels] = useState(false);
+  const [exprPickerKey, setExprPickerKey] = useState(null);
 
   if (!selectedNode) {
     return (
@@ -261,6 +269,16 @@ export function NodeSchemaInspector({ selectedNode, integrations = [], onChangeL
               config.aiProvider === 'groq');
 
           const isMultiline = MULTILINE_KEYS.has(key);
+          const exprTokens = upstreamNodes.flatMap((u) => {
+            const uReg = getNodeDefinition(u.data?.nodeType || u.type);
+            const uFields = Object.keys(uReg?.outputSchema?.properties || {});
+            const uName = u.data?.label || u.label || u.id;
+            const list = [{ label: `${uName} output`, token: `{{nodes.${u.id}.output}}` }];
+            for (const f of uFields.slice(0, 6)) {
+              list.push({ label: `${uName}.${f}`, token: `{{nodes.${u.id}.output.${f}}}` });
+            }
+            return list;
+          });
 
           return (
             <div key={key}>
@@ -268,17 +286,60 @@ export function NodeSchemaInspector({ selectedNode, integrations = [], onChangeL
                 <label htmlFor={fieldId} className="font-medium text-foreground-secondary">
                   {label} {isReq && <span className="text-red-400">*</span>}
                 </label>
-                {showModelPicker && (
+                <div className="flex items-center gap-2">
+                  {exprTokens.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setExprPickerKey((cur) => (cur === key ? null : key))}
+                      title="Insert data expression from upstream nodes"
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] text-accent hover:bg-accent/10"
+                    >
+                      <Braces className="h-2.5 w-2.5" />
+                      Expr
+                    </button>
+                  )}
+                  {showModelPicker && (
+                    <button
+                      type="button"
+                      onClick={handleFetchModels}
+                      className="inline-flex items-center gap-1 text-[10px] text-accent hover:underline"
+                    >
+                      <RefreshCw className={`h-2.5 w-2.5 ${loadingModels ? 'animate-spin' : ''}`} />
+                      Fetch Live Models
+                    </button>
+                  )}
+                </div>
+              </div>
+              {exprPickerKey === key && (
+                <div className="mb-1.5 flex flex-wrap gap-1 rounded-lg border border-accent/25 bg-accent/5 p-1.5">
+                  {exprTokens.map((item) => (
+                    <button
+                      key={item.token}
+                      type="button"
+                      onClick={() => {
+                        const existing = config[key] ? String(config[key]) : '';
+                        const sep = existing && !existing.endsWith(' ') && !existing.endsWith('\n') ? ' ' : '';
+                        updateField(key, `${existing}${sep}${item.token}`);
+                        setExprPickerKey(null);
+                      }}
+                      className="rounded border border-[var(--hairline-strong)] bg-background/80 px-1.5 py-0.5 font-mono text-[10px] text-foreground hover:border-accent/50 hover:text-accent"
+                    >
+                      + {item.label}
+                    </button>
+                  ))}
                   <button
                     type="button"
-                    onClick={handleFetchModels}
-                    className="inline-flex items-center gap-1 text-[10px] text-accent hover:underline"
+                    onClick={() => {
+                      const existing = config[key] ? String(config[key]) : '';
+                      updateField(key, `${existing}{{loop.item}}`);
+                      setExprPickerKey(null);
+                    }}
+                    className="rounded border border-[var(--hairline-strong)] bg-background/80 px-1.5 py-0.5 font-mono text-[10px] text-sky-300 hover:border-accent/50"
                   >
-                    <RefreshCw className={`h-2.5 w-2.5 ${loadingModels ? 'animate-spin' : ''}`} />
-                    Fetch Live Models
+                    + loop.item
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               {showModelPicker && fetchedModels.length > 0 ? (
                 <Select
@@ -303,7 +364,7 @@ export function NodeSchemaInspector({ selectedNode, integrations = [], onChangeL
               ) : (
                 <Input
                   id={fieldId}
-                  value={config[key] ?? ''}
+                  value={Array.isArray(config[key]) ? config[key].join(', ') : (config[key] ?? '')}
                   placeholder={schema.default !== undefined ? String(schema.default) : ''}
                   onChange={(e) => updateField(key, e.target.value)}
                 />

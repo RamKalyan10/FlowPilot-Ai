@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Activity, CheckSquare, Clock, Loader2, Sparkles } from 'lucide-react';
+import { Activity, CheckSquare, ChevronDown, ChevronRight, Clock, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCopilotContext } from '@/hooks/useCopilotContext';
@@ -22,6 +22,7 @@ export function ExecutionsPage({ defaultTab = 'runs' }) {
   const [diagnosis, setDiagnosis] = useState(null);
   const [diagnosing, setDiagnosing] = useState(false);
   const [approvalComment, setApprovalComment] = useState('');
+  const [expandedNodeRunId, setExpandedNodeRunId] = useState(null);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -60,6 +61,12 @@ export function ExecutionsPage({ defaultTab = 'runs' }) {
     queryFn: () => apiRequest(`/runs/${selectedRunId}/nodes`),
     enabled: Boolean(workspaceId && selectedRunId),
     refetchInterval: 3000,
+  });
+
+  const { data: expandedNodeData, isFetching: loadingNodeDetail } = useQuery({
+    queryKey: ['run-node-detail', workspaceId, selectedRunId, expandedNodeRunId],
+    queryFn: () => apiRequest(`/runs/${selectedRunId}/nodes/${expandedNodeRunId}`),
+    enabled: Boolean(workspaceId && selectedRunId && expandedNodeRunId),
   });
 
   const cancelMutation = useMutation({
@@ -252,10 +259,23 @@ export function ExecutionsPage({ defaultTab = 'runs' }) {
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="text-base font-semibold tracking-[-0.02em]">{selectedRun.workflow_name}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-base font-semibold tracking-[-0.02em]">{selectedRun.workflow_name}</span>
+                      <Badge mono variant="outline">
+                        v{selectedRun.workflow_version} · {selectedRun.execution_mode}
+                      </Badge>
+                    </div>
                     <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">Run ID: {selectedRun.id}</div>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {selectedRun.workflow_id && (
+                      <Link to={`/editor/${selectedRun.workflow_id}`}>
+                        <Button size="sm" variant="outline" pill className="gap-1.5">
+                          <ExternalLink className="h-3 w-3" />
+                          Open Studio
+                        </Button>
+                      </Link>
+                    )}
                     {['queued', 'running', 'waiting', 'waiting_approval'].includes(selectedRun.status) && (
                       <Button
                         size="sm"
@@ -351,34 +371,93 @@ export function ExecutionsPage({ defaultTab = 'runs' }) {
                 )}
 
                 <div className="space-y-2.5">
-                  <div className="verity-eyebrow">Node Executions</div>
-                  {nodeRuns.map((nr, idx) => (
-                    <div
-                      key={nr.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--hairline)] bg-background/60 px-3.5 py-2.5 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="font-mono text-[10px] text-muted-foreground">0{idx + 1}</span>
-                        <span className="font-medium text-foreground">{nr.node_id}</span>
-                        <span className="font-mono text-[11px] text-muted-foreground">({nr.node_type})</span>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        {nr.duration_ms != null && (
-                          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground tabular-nums">
-                            <Clock className="h-3 w-3 opacity-60" />
-                            {nr.duration_ms}ms
-                          </span>
-                        )}
-                        <Badge
-                          dot
-                          mono
-                          variant={nr.status === 'completed' ? 'success' : nr.status === 'failed' ? 'destructive' : 'secondary'}
+                  <div className="verity-eyebrow">Node Executions (Click to inspect I/O)</div>
+                  {nodeRuns.map((nr, idx) => {
+                    const isExpanded = expandedNodeRunId === nr.id;
+                    const detail = isExpanded ? expandedNodeData : null;
+                    return (
+                      <div
+                        key={nr.id}
+                        className="rounded-lg border border-[var(--hairline)] bg-background/60 text-xs overflow-hidden"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setExpandedNodeRunId(isExpanded ? null : nr.id)}
+                          className="flex w-full flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-white/[0.03]"
                         >
-                          {nr.status}
-                        </Badge>
+                          <div className="flex items-center gap-2 min-w-0">
+                            {isExpanded ? (
+                              <ChevronDown className="h-3.5 w-3.5 text-accent shrink-0" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            )}
+                            <span className="font-mono text-[10px] text-muted-foreground">0{idx + 1}</span>
+                            <span className="font-medium text-foreground">{nr.node_id}</span>
+                            <span className="font-mono text-[11px] text-muted-foreground">({nr.node_type})</span>
+                            {nr.attempt > 1 && (
+                              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                                attempt {nr.attempt}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2.5">
+                            {nr.duration_ms != null && (
+                              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+                                <Clock className="h-3 w-3 opacity-60" />
+                                {nr.duration_ms}ms
+                              </span>
+                            )}
+                            <Badge
+                              dot
+                              mono
+                              variant={
+                                nr.status === 'completed'
+                                  ? 'success'
+                                  : nr.status === 'failed'
+                                    ? 'destructive'
+                                    : nr.status === 'skipped'
+                                      ? 'warning'
+                                      : 'secondary'
+                              }
+                            >
+                              {nr.status}
+                            </Badge>
+                          </div>
+                        </button>
+                        {isExpanded && (
+                          <div className="border-t border-[var(--hairline)] bg-surface/50 p-3 space-y-2">
+                            {nr.error_message && (
+                              <div className="rounded border border-red-500/30 bg-red-500/10 p-2 font-mono text-[10.5px] text-red-300">
+                                {nr.error_message}
+                              </div>
+                            )}
+                            {loadingNodeDetail ? (
+                              <p className="text-[11px] text-muted-foreground">Loading node I/O payload...</p>
+                            ) : detail?.record ? (
+                              <div className="grid gap-2 md:grid-cols-2">
+                                <div>
+                                  <div className="mb-1 font-mono text-[10px] uppercase text-muted-foreground">Input</div>
+                                  <pre className="max-h-40 overflow-auto rounded border border-[var(--hairline)] bg-background/90 p-2 font-mono text-[10px]">
+                                    {JSON.stringify(detail.record.input ?? {}, null, 2)}
+                                  </pre>
+                                </div>
+                                <div>
+                                  <div className="mb-1 font-mono text-[10px] uppercase text-muted-foreground">Output</div>
+                                  <pre className="max-h-40 overflow-auto rounded border border-[var(--hairline)] bg-background/90 p-2 font-mono text-[10px]">
+                                    {JSON.stringify(detail.record.output ?? detail.record.error ?? {}, null, 2)}
+                                  </pre>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-muted-foreground">
+                                {nr.status === 'skipped' ? 'Node was disabled/bypassed during execution.' : 'No extended payload recorded.'}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </>
             )}

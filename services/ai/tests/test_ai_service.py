@@ -259,3 +259,54 @@ def test_validator_rejects_out_of_range_max_results_and_normalizer_clamps():
     list_node = next(n for n in clamped["nodes"] if n["id"] == "list_emails")
     assert list_node["config"]["maxResults"] == 100
     assert validate_workflow_json(clamped)["valid"] is True
+
+
+def test_validator_accepts_google_doc_group_mailing_and_valid_loop_ports():
+    wf = {
+        "schemaVersion": "1.0",
+        "name": "Email Team from Google Doc",
+        "trigger": {"nodeId": "t1"},
+        "nodes": [
+            {"id": "t1", "type": "trigger.manual", "version": 1, "config": {}},
+            {"id": "read_doc", "type": "docs.get_document", "version": 1, "config": {"documentId": "Team Mailing List"}},
+            {"id": "loop_emails", "type": "logic.loop", "version": 1, "config": {"itemsPath": "nodes.read_doc.output.emails", "maxIterations": 50}},
+            {"id": "mail_member", "type": "gmail.send_email", "version": 1, "config": {"to": "{{loop.item}}", "subject": "Update", "body": "Hi"}},
+            {"id": "batch_mail", "type": "gmail.send_email", "version": 1, "config": {"to": ["a@b.com", "c@d.com"], "sendMode": "individual", "subject": "Batch", "body": "Hi"}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "t1", "sourcePort": "output", "target": "read_doc", "targetPort": "input"},
+            {"id": "e2", "source": "read_doc", "sourcePort": "output", "target": "loop_emails", "targetPort": "input"},
+            {"id": "e3", "source": "loop_emails", "sourcePort": "item", "target": "mail_member", "targetPort": "input"},
+            {"id": "e4", "source": "loop_emails", "sourcePort": "done", "target": "batch_mail", "targetPort": "input"},
+        ],
+        "settings": {"executionTimeoutSeconds": 300, "errorPolicy": "stop", "maxRetries": 1, "approvalPolicy": "workspace_default"},
+    }
+    res = validate_workflow_json(wf)
+    assert res["valid"] is True
+
+
+def test_normalize_workflow_repairs_loop_items_path_and_ports():
+    from app.agents.orchestrator import _normalize_workflow
+
+    wf = {
+        "schemaVersion": "1.0",
+        "name": "Loop Auto Repair",
+        "trigger": {"nodeId": "t1"},
+        "nodes": [
+            {"id": "t1", "type": "trigger.manual", "version": 1, "config": {}},
+            {"id": "list_emails", "type": "gmail.list_messages", "version": 1, "config": {"query": "newer_than:1d"}},
+            {"id": "loop_emails", "type": "logic.loop", "version": 1, "config": {}},
+            {"id": "mail1", "type": "gmail.send_email", "version": 1, "config": {"to": "a@b.com", "subject": "S", "body": "B"}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "t1", "sourcePort": "output", "target": "list_emails", "targetPort": "input"},
+            {"id": "e2", "source": "list_emails", "sourcePort": "output", "target": "loop_emails", "targetPort": "input"},
+            {"id": "e3", "source": "loop_emails", "sourcePort": "output", "target": "mail1", "targetPort": "input"},
+        ],
+    }
+    normalized = _normalize_workflow(wf)
+    loop_node = next(n for n in normalized["nodes"] if n["id"] == "loop_emails")
+    assert loop_node["config"]["itemsPath"] == "nodes.list_emails.output.messages"
+    loop_edge = next(e for e in normalized["edges"] if e["id"] == "e3")
+    assert loop_edge["sourcePort"] == "item"
+    assert validate_workflow_json(normalized)["valid"] is True

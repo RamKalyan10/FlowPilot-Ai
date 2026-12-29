@@ -56,7 +56,7 @@ export function ActionConfirmation({ proposal, onConfirm, onCancel }) {
       </div>
 
       {isWorkflowChange ? (
-        <div className="mt-2 space-y-1 text-[11.5px] text-foreground-secondary">
+        <div className="mt-2 space-y-1.5 text-[11.5px] text-foreground-secondary">
           {payload.beforeSummary && (
             <div>
               <span className="font-semibold text-foreground">Before:</span> {payload.beforeSummary}
@@ -67,6 +67,31 @@ export function ActionConfirmation({ proposal, onConfirm, onCancel }) {
               <span className="font-semibold text-foreground">After:</span> {payload.afterSummary}
             </div>
           )}
+          {payload.diff && (
+            <div className="mt-1.5 rounded-lg border border-amber-500/25 bg-black/25 p-2 font-mono text-[10px] space-y-1">
+              {payload.diff.addedNodes?.length > 0 && (
+                <div className="text-emerald-300">
+                  + Added: {payload.diff.addedNodes.map((n) => `${n.label} (${n.type})`).join(', ')}
+                </div>
+              )}
+              {payload.diff.removedNodes?.length > 0 && (
+                <div className="text-red-300">
+                  - Removed: {payload.diff.removedNodes.map((n) => `${n.label} (${n.type})`).join(', ')}
+                </div>
+              )}
+              {payload.diff.modifiedNodes?.length > 0 && (
+                <div className="text-amber-200">
+                  ~ Modified: {payload.diff.modifiedNodes.map((n) => `${n.label} [${n.changedFields?.join(', ')}]`).join(', ')}
+                </div>
+              )}
+              {payload.diff.settingsChanged && (
+                <div className="text-sky-300">~ Workflow settings / schedule updated</div>
+              )}
+            </div>
+          )}
+          <p className="text-[10px] text-muted-foreground">
+            Saves as a new draft version (does not overwrite published live workflow).
+          </p>
         </div>
       ) : (
         payload.consequences && (

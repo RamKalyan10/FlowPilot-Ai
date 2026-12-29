@@ -36,6 +36,7 @@ export const config = {
   },
   aiServiceUrl: process.env.AI_SERVICE_URL || 'http://localhost:8000',
   browserWorkerUrl: process.env.BROWSER_WORKER_URL || 'http://localhost:4100',
+  workerUrl: process.env.WORKER_URL || `http://127.0.0.1:${process.env.WORKER_METRICS_PORT || 9102}`,
   internalServiceToken: process.env.INTERNAL_SERVICE_TOKEN || '',
   oauth: {
     google: {

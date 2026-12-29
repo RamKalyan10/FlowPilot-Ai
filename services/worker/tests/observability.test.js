@@ -101,3 +101,48 @@ test('categorizeNodeType and classifyErrorCategory normalize workflow metrics ac
   assert.equal(classifyErrorCategory({ code: 'INTEGRATION_AUTH_ERROR', message: '401 Unauthorized' }), 'auth_error');
   assert.equal(classifyErrorCategory({ name: 'TimeoutError', message: 'timed out' }), 'timeout');
 });
+
+test('worker /internal/v1/nodes/test enforces internal token and executes isolated node test', async () => {
+  const prevInternal = process.env.INTERNAL_SERVICE_TOKEN;
+  process.env.INTERNAL_SERVICE_TOKEN = 'internal-secret-token';
+  const server = http.createServer(
+    createWorkerHttpHandler({
+      onTestNode: async ({ node, context }) => ({
+        output: { testedId: node.id, echo: context.variables?.greeting || 'ok' },
+        selectedPort: 'output',
+      }),
+    })
+  );
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const unauth = await fetch(`http://127.0.0.1:${port}/internal/v1/nodes/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ node: { id: 'n1', type: 'data.set_variable', config: {} } }),
+    });
+    assert.equal(unauth.status, 401);
+
+    const ok = await fetch(`http://127.0.0.1:${port}/internal/v1/nodes/test`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Service-Token': 'internal-secret-token',
+      },
+      body: JSON.stringify({
+        workspaceId: 'ws-1',
+        node: { id: 'n1', type: 'data.set_variable', config: {} },
+        context: { variables: { greeting: 'hello' } },
+      }),
+    });
+    assert.equal(ok.status, 200);
+    const body = await ok.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.output.testedId, 'n1');
+    assert.equal(body.output.echo, 'hello');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    if (prevInternal === undefined) delete process.env.INTERNAL_SERVICE_TOKEN;
+    else process.env.INTERNAL_SERVICE_TOKEN = prevInternal;
+  }
+});

@@ -326,7 +326,21 @@ export function isWorkerMetricsAuthorized(req) {
   return { allowed: true };
 }
 
-export function createWorkerHttpHandler({ runQueue } = {}) {
+export function isInternalServiceAuthorized(req) {
+  const internalToken = process.env.INTERNAL_SERVICE_TOKEN || '';
+  if (!internalToken) {
+    const ip = req.socket?.remoteAddress || '';
+    return isLoopback(ip) && process.env.NODE_ENV !== 'production';
+  }
+  const provided = String(req.headers['x-internal-service-token'] || '');
+  return (
+    Boolean(provided) &&
+    provided.length === internalToken.length &&
+    crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(internalToken))
+  );
+}
+
+export function createWorkerHttpHandler({ runQueue, onTestNode } = {}) {
   return async (req, res) => {
     const pathUrl = String(req.url || '/').split('?')[0];
     if (pathUrl === '/metrics') {
@@ -340,6 +354,40 @@ export function createWorkerHttpHandler({ runQueue } = {}) {
       await refreshQueueMetrics(runQueue);
       res.writeHead(200, { 'Content-Type': workerRegistry.contentType });
       res.end(await workerRegistry.metrics());
+      return;
+    }
+
+    if (pathUrl === '/internal/v1/nodes/test' && req.method === 'POST') {
+      if (!isInternalServiceAuthorized(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unauthorized internal node test request' }));
+        return;
+      }
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      let payload = {};
+      try {
+        payload = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid JSON body' }));
+        return;
+      }
+      const started = Date.now();
+      try {
+        const handler = onTestNode || (await import('../nodes/executors.js')).executeNodeAction;
+        const result = await handler({
+          node: payload.node,
+          context: payload.context || { input: {}, variables: {}, nodes: {}, lastOutput: null },
+          workspaceId: payload.workspaceId,
+          runId: payload.runId || 'node-test',
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, durationMs: Date.now() - started, output: result.output, selectedPort: result.selectedPort }));
+      } catch (err) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, durationMs: Date.now() - started, error: err.message, code: err.code || 'NODE_ERROR' }));
+      }
       return;
     }
 

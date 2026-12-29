@@ -1,33 +1,54 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Loader2, Plus, Search, Sparkles, Trash2, Workflow } from 'lucide-react';
+import { Copy, Folder, Loader2, Plus, Search, Sparkles, Star, Trash2, Workflow } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
 import { useAppStore } from '@/stores/useAppStore';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 
 export function WorkflowsPage() {
   const workspaceId = useAppStore((s) => s.activeWorkspaceId);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const statusFilter = searchParams.get('status') || '';
+  const [folderFilter, setFolderFilter] = useState('all');
   const [feedback, setFeedback] = useState(null);
   const [pendingId, setPendingId] = useState(null);
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['workflows', workspaceId, search, statusFilter],
+    queryKey: ['workflows', workspaceId, search, statusFilter === 'favorites' ? '' : statusFilter],
     queryFn: () => {
       const qs = new URLSearchParams();
       if (search) qs.set('search', search);
-      if (statusFilter) qs.set('status', statusFilter);
+      if (statusFilter && statusFilter !== 'favorites') qs.set('status', statusFilter);
       const q = qs.toString();
       return apiRequest(`/workflows${q ? `?${q}` : ''}`);
     },
     enabled: Boolean(workspaceId),
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: (id) => {
+      setPendingId(id);
+      return apiRequest(`/workflows/${id}/duplicate`, { method: 'POST' });
+    },
+    onSuccess: (res) => {
+      setFeedback({ type: 'success', text: `Duplicated workflow as "${res?.workflow?.name || 'Copy'}".` });
+      queryClient.invalidateQueries({ queryKey: ['workflows', workspaceId] });
+    },
+    onError: (err) => setFeedback({ type: 'error', text: err.message }),
+    onSettled: () => setPendingId(null),
+  });
+
+  const favoriteMutation = useMutation({
+    mutationFn: ({ id, isFavorite }) =>
+      apiRequest(`/workflows/${id}/favorite`, { method: 'PATCH', body: { isFavorite } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workflows', workspaceId] }),
+    onError: (err) => setFeedback({ type: 'error', text: err.message }),
   });
 
   const toggleMutation = useMutation({
@@ -63,7 +84,20 @@ export function WorkflowsPage() {
     }
   }
 
-  const workflows = data?.workflows || [];
+  const rawWorkflows = data?.workflows || [];
+  const folders = useMemo(
+    () => [...new Set(rawWorkflows.map((w) => w.folder || 'General'))].sort(),
+    [rawWorkflows]
+  );
+  const workflows = useMemo(
+    () =>
+      rawWorkflows.filter((w) => {
+        if (statusFilter === 'favorites' && !w.is_favorite) return false;
+        if (folderFilter !== 'all' && (w.folder || 'General') !== folderFilter) return false;
+        return true;
+      }),
+    [rawWorkflows, statusFilter, folderFilter]
+  );
 
   return (
     <div className="space-y-6">
@@ -89,15 +123,63 @@ export function WorkflowsPage() {
         </div>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search workflows..."
-          aria-label="Search workflows"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            ['', 'All'],
+            ['active', 'Active'],
+            ['validated', 'Validated'],
+            ['draft', 'Draft'],
+            ['paused', 'Paused'],
+            ['favorites', 'Favorites'],
+          ].map(([key, label]) => (
+            <button
+              key={key || 'all'}
+              type="button"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                if (key) next.set('status', key);
+                else next.delete('status');
+                setSearchParams(next);
+              }}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                statusFilter === key
+                  ? 'border-accent/45 bg-accent/15 text-accent'
+                  : 'border-[var(--hairline)] bg-surface/60 text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-60">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search workflows..."
+              aria-label="Search workflows"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          {folders.length > 0 && (
+            <Select
+              aria-label="Filter by folder"
+              value={folderFilter}
+              onChange={(e) => setFolderFilter(e.target.value)}
+              className="h-9 w-40 text-xs"
+            >
+              <option value="all">All Folders</option>
+              {folders.map((f) => (
+                <option key={f} value={f}>
+                  Folder: {f}
+                </option>
+              ))}
+            </Select>
+          )}
+        </div>
       </div>
 
       {feedback && (
@@ -147,6 +229,16 @@ export function WorkflowsPage() {
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        aria-label={wf.is_favorite ? `Unfavorite ${wf.name}` : `Favorite ${wf.name}`}
+                        onClick={() => favoriteMutation.mutate({ id: wf.id, isFavorite: !wf.is_favorite })}
+                        className={`rounded-md p-1 transition-colors ${
+                          wf.is_favorite ? 'text-amber-400 hover:bg-amber-500/10' : 'text-muted-foreground/50 hover:text-amber-300'
+                        }`}
+                      >
+                        <Star className={`h-4 w-4 ${wf.is_favorite ? 'fill-current' : ''}`} />
+                      </button>
                       <Link to={`/editor/${wf.id}`} className="text-[15px] font-medium tracking-[-0.015em] hover:text-accent transition-colors">
                         {wf.name}
                       </Link>
@@ -157,7 +249,22 @@ export function WorkflowsPage() {
                       >
                         {wf.status}
                       </Badge>
-                      <span className="font-mono text-[11px] text-muted-foreground">v{wf.current_version}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        Draft v{wf.current_version}
+                        {wf.published_version ? ` · Live v${wf.published_version}` : ''}
+                      </span>
+                      {wf.folder && wf.folder !== 'General' && (
+                        <Badge variant="outline" className="gap-1 text-[10px]">
+                          <Folder className="h-2.5 w-2.5" />
+                          {wf.folder}
+                        </Badge>
+                      )}
+                      {Array.isArray(wf.tags_json) &&
+                        wf.tags_json.slice(0, 3).map((tag) => (
+                          <Badge key={tag} variant="secondary" className="text-[10px]">
+                            #{tag}
+                          </Badge>
+                        ))}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{wf.description || wf.trigger_type}</p>
                   </div>
@@ -165,6 +272,17 @@ export function WorkflowsPage() {
                     <Link to={`/editor/${wf.id}`}>
                       <Button variant="outline" size="sm" pill disabled={busy}>Open Editor</Button>
                     </Link>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      pill
+                      disabled={busy}
+                      className="gap-1.5"
+                      onClick={() => duplicateMutation.mutate(wf.id)}
+                    >
+                      <Copy className="h-3 w-3" />
+                      Duplicate
+                    </Button>
                     {wf.status === 'active' ? (
                       <Button
                         variant="secondary"

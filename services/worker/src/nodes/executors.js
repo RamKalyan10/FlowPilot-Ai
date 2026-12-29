@@ -3,6 +3,7 @@ import { getMongoDb, getTidbPool, decryptCredentialDoc, encryptCredentialDoc, wo
 import { interpolateTemplates, evaluateCondition, resolvePath } from '../engine/expression.js';
 import { assertSafeOutboundUrl } from '../engine/ssrfGuard.js';
 import { PROVIDER_EXECUTORS } from './providers/index.js';
+import { providerFetch } from './providers/shared.js';
 import {
   httpNodeFailuresTotal,
   integrationRequestsTotal,
@@ -14,10 +15,82 @@ import {
 } from '../observability/metrics.js';
 import { injectWorkerTraceHeaders } from '../observability/tracing.js';
 
+const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+
+/**
+ * Extracts and deduplicates valid email addresses from strings, arrays, nested Sheet rows, or objects.
+ */
+export function normalizeEmailRecipients(input, context = null) {
+  const results = [];
+  const seen = new Set();
+  const pushEmail = (raw) => {
+    const matches = String(raw || '').match(EMAIL_REGEX) || [];
+    for (const m of matches) {
+      const lower = m.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        results.push(m);
+      }
+    }
+  };
+  const visit = (val) => {
+    if (val == null) return;
+    if (typeof val === 'string') {
+      pushEmail(val);
+    } else if (Array.isArray(val)) {
+      for (const item of val) visit(item);
+    } else if (typeof val === 'object') {
+      if (val.email) visit(val.email);
+      else if (val.address) visit(val.address);
+      else if (val.emails) visit(val.emails);
+      else if (val.text) visit(val.text);
+      else if (val.values) visit(val.values);
+      else {
+        for (const v of Object.values(val)) visit(v);
+      }
+    }
+  };
+  const resolved = typeof input === 'string' && context && !input.includes('@') && !input.includes(' ')
+    ? resolvePath(context, input) ?? input
+    : input;
+  visit(resolved);
+  return results;
+}
+
+/**
+ * Resolves a Google Doc ID from a raw ID, Docs URL, or document title via Drive search.
+ */
+export async function resolveGoogleDocId(docRef, accessToken) {
+  const raw = String(docRef || '').trim();
+  if (!raw) throw new Error('Google Doc documentId is required');
+  const urlMatch = raw.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
+  if (urlMatch) return urlMatch[1];
+  if (/^[a-zA-Z0-9_-]{25,}$/.test(raw) && !raw.includes(' ')) return raw;
+
+  const q = encodeURIComponent(
+    `name='${raw.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.document' and trashed=false`
+  );
+  const found = await callGoogleApi(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`,
+    accessToken
+  );
+  if (found.files?.length > 0) return found.files[0].id;
+  return raw;
+}
+
 /**
  * Builds an RFC 2822 raw email payload (plain text or MIME multipart/mixed with attachments).
  */
-export function buildGmailRawMessage({ to, subject, body, attachments }) {
+export function buildGmailRawMessage({ to, cc, bcc, subject, body, attachments }) {
+  const formatAddrList = (val) => (Array.isArray(val) ? val.join(', ') : String(val || '').trim());
+  const toHeader = formatAddrList(to);
+  const ccHeader = formatAddrList(cc);
+  const bccHeader = formatAddrList(bcc);
+  const baseHeaders = [`To: ${toHeader}`];
+  if (ccHeader) baseHeaders.push(`Cc: ${ccHeader}`);
+  if (bccHeader) baseHeaders.push(`Bcc: ${bccHeader}`);
+  baseHeaders.push(`Subject: ${subject}`);
+
   const bodyText =
     typeof body === 'string' ? body : body?.content || body?.summary || JSON.stringify(body || '', null, 2);
   const validAttachments = Array.isArray(attachments)
@@ -25,13 +98,12 @@ export function buildGmailRawMessage({ to, subject, body, attachments }) {
     : [];
 
   if (validAttachments.length === 0) {
-    return [`To: ${to}`, `Subject: ${subject}`, 'Content-Type: text/plain; charset="UTF-8"', '', bodyText].join('\r\n');
+    return [...baseHeaders, 'Content-Type: text/plain; charset="UTF-8"', '', bodyText].join('\r\n');
   }
 
   const boundary = `fp_mail_${Date.now()}`;
   const parts = [
-    `To: ${to}`,
-    `Subject: ${subject}`,
+    ...baseHeaders,
     'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${boundary}"`,
     '',
@@ -295,20 +367,25 @@ async function resolveIntegrationToken(workspaceId, provider, integrationId, nod
 }
 
 async function callGoogleApi(url, accessToken, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
+  const method = String(options.method || 'GET').toUpperCase();
+  const supportsRetry = options.supportsRetry ?? (method === 'GET');
+  return providerFetch(
+    url,
+    {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
     },
-    signal: AbortSignal.timeout(20000),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error?.message || `Google API error (${res.status})`);
-  }
-  return data;
+    {
+      provider: 'Google',
+      operation: url.split('?')[0].split('/').slice(-2).join('/'),
+      supportsRetry,
+      timeoutMs: options.timeoutMs || 20000,
+    }
+  );
 }
 
 export async function executeNodeAction({ node, context, workspaceId, runId }) {
@@ -330,7 +407,12 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
   }
   if (node.type === 'logic.switch') {
     const val = resolvePath(context, config.expression);
-    const matched = (config.cases || []).find((c) => c.value === val);
+    const matched = (config.cases || []).find((c) => {
+      if (c.condition && typeof c.condition === 'object') {
+        return evaluateCondition(c.condition, context);
+      }
+      return c.value === val || (c.value !== undefined && val !== undefined && String(c.value) === String(val));
+    });
     return { output: { value: val }, selectedPort: matched ? matched.port : 'default' };
   }
 
@@ -346,6 +428,30 @@ export async function executeNodeAction({ node, context, workspaceId, runId }) {
     return { output: { [config.name]: config.value }, selectedPort: 'output' };
   }
   if (node.type === 'data.merge') {
+    const mode = config.mode || 'snapshot';
+    if (mode === 'append') {
+      const a = Array.isArray(config.inputA) ? config.inputA : resolvePath(context, config.inputAPath) || [];
+      const b = Array.isArray(config.inputB) ? config.inputB : resolvePath(context, config.inputBPath) || [];
+      const merged = [...(Array.isArray(a) ? a : [a]), ...(Array.isArray(b) ? b : [b])];
+      return { output: { items: merged, count: merged.length }, selectedPort: 'output' };
+    }
+    if (mode === 'combine_by_position') {
+      const a = Array.isArray(config.inputA) ? config.inputA : resolvePath(context, config.inputAPath) || [];
+      const b = Array.isArray(config.inputB) ? config.inputB : resolvePath(context, config.inputBPath) || [];
+      const len = Math.max(Array.isArray(a) ? a.length : 0, Array.isArray(b) ? b.length : 0);
+      const merged = [];
+      for (let i = 0; i < len; i++) {
+        merged.push({ ...(typeof a[i] === 'object' ? a[i] : { a: a[i] }), ...(typeof b[i] === 'object' ? b[i] : { b: b[i] }) });
+      }
+      return { output: { items: merged, count: merged.length }, selectedPort: 'output' };
+    }
+    if (mode === 'combine_by_field' && config.matchField) {
+      const a = Array.isArray(config.inputA) ? config.inputA : resolvePath(context, config.inputAPath) || [];
+      const b = Array.isArray(config.inputB) ? config.inputB : resolvePath(context, config.inputBPath) || [];
+      const bMap = new Map((Array.isArray(b) ? b : []).map((row) => [row?.[config.matchField], row]));
+      const merged = (Array.isArray(a) ? a : []).map((row) => ({ ...row, ...(bMap.get(row?.[config.matchField]) || {}) }));
+      return { output: { items: merged, count: merged.length }, selectedPort: 'output' };
+    }
     return { output: { ...context.nodes }, selectedPort: 'output' };
   }
   if (node.type === 'data.split') {
@@ -557,16 +663,28 @@ async function executeIntegrationNodeAction({ node, config, context, workspaceId
     ) {
       params.set('includeSpamTrash', 'true');
     }
-    const data = await callGoogleApi(
-      `https://gmail.googleapis.com/gmail/v1/users/me/messages?${params.toString()}`,
-      creds.accessToken
-    );
-    const rawMessages = Array.isArray(data.messages) ? data.messages : [];
-    if (config.includeDetails !== false && rawMessages.length > 0) {
-      const enriched = await enrichGmailListMessages(rawMessages, creds.accessToken);
-      return { output: { ...data, ...enriched }, selectedPort: 'output' };
+    const maxPages = config.fetchAll ? Math.min(Math.max(Number(config.maxPages || 3), 1), 10) : 1;
+    let pageToken = null;
+    let pagesFetched = 0;
+    let lastPageData = {};
+    const allMessages = [];
+    do {
+      const pageParams = new URLSearchParams(params);
+      if (pageToken) pageParams.set('pageToken', pageToken);
+      lastPageData = await callGoogleApi(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages?${pageParams.toString()}`,
+        creds.accessToken
+      );
+      if (Array.isArray(lastPageData.messages)) allMessages.push(...lastPageData.messages);
+      pageToken = lastPageData.nextPageToken || null;
+      pagesFetched += 1;
+    } while (pageToken && pagesFetched < maxPages);
+
+    if (config.includeDetails !== false && allMessages.length > 0) {
+      const enriched = await enrichGmailListMessages(allMessages, creds.accessToken);
+      return { output: { ...lastPageData, ...enriched, pagesFetched }, selectedPort: 'output' };
     }
-    return { output: data, selectedPort: 'output' };
+    return { output: { ...lastPageData, messages: allMessages, count: allMessages.length, pagesFetched }, selectedPort: 'output' };
   }
 
   if (node.type === 'gmail.delete_messages') {
@@ -638,31 +756,86 @@ async function executeIntegrationNodeAction({ node, config, context, workspaceId
 
   if (node.type === 'gmail.send_email') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const toList = normalizeEmailRecipients(config.recipientsPath ? resolvePath(context, config.recipientsPath) : config.to, context);
+    const ccList = normalizeEmailRecipients(config.cc, context);
+    const bccList = normalizeEmailRecipients(config.bcc, context);
+    if (toList.length === 0) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'gmail.send_email requires at least one valid recipient email address', 400);
+    }
+
+    const sendIndividual = config.sendMode === 'individual' && toList.length > 1;
+    if (sendIndividual) {
+      const capped = toList.slice(0, 100);
+      const results = [];
+      for (let i = 0; i < capped.length; i += 5) {
+        const chunk = capped.slice(i, i + 5);
+        const batchRes = await Promise.all(
+          chunk.map(async (recipient) => {
+            try {
+              const itemCtx = { ...context, recipient, item: recipient };
+              const subj = String(interpolateTemplates(node.config?.subject ?? config.subject, itemCtx));
+              const bodyVal = interpolateTemplates(node.config?.body ?? config.body, itemCtx);
+              const rawEmail = buildGmailRawMessage({
+                to: recipient,
+                cc: ccList,
+                bcc: bccList,
+                subject: subj,
+                body: bodyVal,
+                attachments: config.attachments,
+              });
+              const encoded = Buffer.from(rawEmail).toString('base64url');
+              const sent = await callGoogleApi(
+                'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+                creds.accessToken,
+                { method: 'POST', body: JSON.stringify({ raw: encoded }) }
+              );
+              return { recipient, status: 'sent', id: sent.id, threadId: sent.threadId };
+            } catch (err) {
+              return { recipient, status: 'failed', error: err.message };
+            }
+          })
+        );
+        results.push(...batchRes);
+      }
+      const sentCount = results.filter((r) => r.status === 'sent').length;
+      const failedCount = results.length - sentCount;
+      if (sentCount === 0 && failedCount > 0) {
+        throw new Error(results[0].error || 'Failed to send emails to all recipients');
+      }
+      return {
+        output: { mode: 'individual', sentCount, failedCount, recipients: capped, results },
+        selectedPort: 'output',
+      };
+    }
+
     const rawEmail = buildGmailRawMessage({
-      to: config.to,
+      to: toList,
+      cc: ccList,
+      bcc: bccList,
       subject: config.subject,
       body: config.body,
       attachments: config.attachments,
     });
-
     const encoded = Buffer.from(rawEmail).toString('base64url');
     const data = await callGoogleApi(
       'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
       creds.accessToken,
       { method: 'POST', body: JSON.stringify({ raw: encoded }) }
     );
-    return { output: data, selectedPort: 'output' };
+    return { output: { ...data, mode: 'batch', recipientCount: toList.length, recipients: toList }, selectedPort: 'output' };
   }
 
   if (node.type === 'gmail.create_draft') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
-    const rawEmail = [
-      `To: ${config.to}`,
-      `Subject: ${config.subject}`,
-      'Content-Type: text/plain; charset="UTF-8"',
-      '',
-      config.body || '',
-    ].join('\r\n');
+    const toList = normalizeEmailRecipients(config.to, context);
+    const rawEmail = buildGmailRawMessage({
+      to: toList.length > 0 ? toList : config.to,
+      cc: normalizeEmailRecipients(config.cc, context),
+      bcc: normalizeEmailRecipients(config.bcc, context),
+      subject: config.subject,
+      body: config.body || '',
+      attachments: config.attachments,
+    });
     const encoded = Buffer.from(rawEmail).toString('base64url');
     const data = await callGoogleApi(
       'https://gmail.googleapis.com/gmail/v1/users/me/drafts',
@@ -822,12 +995,23 @@ async function executeIntegrationNodeAction({ node, config, context, workspaceId
   if (node.type === 'drive.list_files') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
     const params = new URLSearchParams({
-      pageSize: String(config.pageSize || 20),
-      fields: 'files(id,name,mimeType,modifiedTime,webViewLink)',
+      pageSize: String(Math.min(Number(config.pageSize || 20), 100)),
+      fields: 'nextPageToken,files(id,name,mimeType,modifiedTime,webViewLink)',
     });
     if (config.query) params.set('q', String(config.query));
-    const data = await callGoogleApi(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, creds.accessToken);
-    return { output: data, selectedPort: 'output' };
+    const maxPages = config.fetchAll ? Math.min(Math.max(Number(config.maxPages || 3), 1), 10) : 1;
+    let pageToken = null;
+    let pagesFetched = 0;
+    const files = [];
+    do {
+      const p = new URLSearchParams(params);
+      if (pageToken) p.set('pageToken', pageToken);
+      const data = await callGoogleApi(`https://www.googleapis.com/drive/v3/files?${p.toString()}`, creds.accessToken);
+      if (Array.isArray(data.files)) files.push(...data.files);
+      pageToken = data.nextPageToken || null;
+      pagesFetched += 1;
+    } while (pageToken && pagesFetched < maxPages);
+    return { output: { files, count: files.length, pagesFetched }, selectedPort: 'output' };
   }
 
   if (node.type === 'docs.create_document') {
@@ -861,22 +1045,40 @@ async function executeIntegrationNodeAction({ node, config, context, workspaceId
 
   if (node.type === 'docs.get_document') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
+    const docId = await resolveGoogleDocId(config.documentId, creds.accessToken);
     const doc = await callGoogleApi(
-      `https://docs.googleapis.com/v1/documents/${encodeURIComponent(config.documentId)}`,
+      `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}`,
       creds.accessToken
     );
     const textParts = [];
-    for (const elem of doc.body?.content || []) {
-      for (const pElem of elem.paragraph?.elements || []) {
-        if (pElem.textRun?.content) textParts.push(pElem.textRun.content);
+    const extractStructural = (elements = []) => {
+      for (const elem of elements) {
+        if (elem.paragraph) {
+          for (const pElem of elem.paragraph.elements || []) {
+            if (pElem.textRun?.content) textParts.push(pElem.textRun.content);
+          }
+        } else if (elem.table) {
+          for (const row of elem.table.tableRows || []) {
+            for (const cell of row.tableCells || []) {
+              extractStructural(cell.content || []);
+            }
+          }
+        }
       }
-    }
+    };
+    extractStructural(doc.body?.content || []);
+    const text = textParts.join('');
+    const emails = normalizeEmailRecipients(text);
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     return {
       output: {
         documentId: doc.documentId,
         title: doc.title,
         revisionId: doc.revisionId,
-        text: textParts.join(''),
+        text,
+        content: text,
+        emails,
+        lines,
       },
       selectedPort: 'output',
     };
@@ -947,20 +1149,28 @@ async function executeIntegrationNodeAction({ node, config, context, workspaceId
 
   if (node.type === 'github.list_issues') {
     const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
-    const res = await fetch(
-      `https://api.github.com/repos/${config.repository}/issues?state=${config.state || 'open'}`,
-      {
-        headers: {
-          Authorization: `Bearer ${creds.accessToken}`,
-          Accept: 'application/vnd.github+json',
-          'User-Agent': 'FlowPilot-AI',
+    const perPage = Math.min(Math.max(Number(config.perPage || 30), 1), 100);
+    const maxPages = config.fetchAll ? Math.min(Math.max(Number(config.maxPages || 5), 1), 10) : 1;
+    const allIssues = [];
+    let pagesFetched = 0;
+    for (let page = 1; page <= maxPages; page++) {
+      const batch = await providerFetch(
+        `https://api.github.com/repos/${config.repository}/issues?state=${encodeURIComponent(config.state || 'open')}&per_page=${perPage}&page=${page}`,
+        {
+          headers: {
+            Authorization: `Bearer ${creds.accessToken}`,
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'FlowPilot-AI',
+          },
         },
-        signal: AbortSignal.timeout(15000),
-      }
-    );
-    const issues = await res.json();
-    if (!res.ok) throw new Error(issues.message || `GitHub API error (${res.status})`);
-    return { output: { issues }, selectedPort: 'output' };
+        { provider: 'GitHub', operation: 'github.list_issues' }
+      );
+      pagesFetched += 1;
+      if (!Array.isArray(batch) || batch.length === 0) break;
+      allIssues.push(...batch);
+      if (batch.length < perPage) break;
+    }
+    return { output: { issues: allIssues, count: allIssues.length, pagesFetched }, selectedPort: 'output' };
   }
 
   if (node.type === 'github.create_issue') {
@@ -1008,20 +1218,28 @@ async function executeIntegrationNodeAction({ node, config, context, workspaceId
 
   if (node.type === 'github.list_pull_requests') {
     const creds = await resolveIntegrationToken(workspaceId, 'github', node.integrationId, node.type, config);
-    const res = await fetch(
-      `https://api.github.com/repos/${config.repository}/pulls?state=${encodeURIComponent(config.state || 'open')}`,
-      {
-        headers: {
-          Authorization: `Bearer ${creds.accessToken}`,
-          Accept: 'application/vnd.github+json',
-          'User-Agent': 'FlowPilot-AI',
+    const perPage = Math.min(Math.max(Number(config.perPage || 30), 1), 100);
+    const maxPages = config.fetchAll ? Math.min(Math.max(Number(config.maxPages || 5), 1), 10) : 1;
+    const allPulls = [];
+    let pagesFetched = 0;
+    for (let page = 1; page <= maxPages; page++) {
+      const batch = await providerFetch(
+        `https://api.github.com/repos/${config.repository}/pulls?state=${encodeURIComponent(config.state || 'open')}&per_page=${perPage}&page=${page}`,
+        {
+          headers: {
+            Authorization: `Bearer ${creds.accessToken}`,
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'FlowPilot-AI',
+          },
         },
-        signal: AbortSignal.timeout(15000),
-      }
-    );
-    const pulls = await res.json();
-    if (!res.ok) throw new Error(pulls.message || `GitHub API error (${res.status})`);
-    return { output: { pullRequests: pulls, count: Array.isArray(pulls) ? pulls.length : 0 }, selectedPort: 'output' };
+        { provider: 'GitHub', operation: 'github.list_pull_requests' }
+      );
+      pagesFetched += 1;
+      if (!Array.isArray(batch) || batch.length === 0) break;
+      allPulls.push(...batch);
+      if (batch.length < perPage) break;
+    }
+    return { output: { pullRequests: allPulls, count: allPulls.length, pagesFetched }, selectedPort: 'output' };
   }
 
   if (node.type === 'github.create_comment') {

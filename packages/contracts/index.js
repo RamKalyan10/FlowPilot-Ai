@@ -1,5 +1,6 @@
 export * from './workflow/nodeRegistry.js';
 export * from './workflow/validator.js';
+export * from './workflow/compatibility.js';
 export * from './integrations/providerCatalog.js';
 export * from './integrations/providerNodes.js';
 export * from './integrations/accessPermissions.js';

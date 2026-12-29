@@ -5,7 +5,7 @@ import jsonLogic from 'json-logic-js';
  */
 export function resolvePath(obj, pathStr) {
   if (!pathStr || typeof pathStr !== 'string') return undefined;
-  const parts = pathStr.split('.');
+  const parts = pathStr.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean);
   let current = obj;
   for (const part of parts) {
     if (current == null || typeof current !== 'object') return undefined;

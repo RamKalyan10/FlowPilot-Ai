@@ -315,11 +315,20 @@ export const NODE_DEFINITIONS = [
   makeNode({
     type: 'data.merge',
     displayName: 'Merge Data',
-    description: 'Combine outputs from multiple upstream nodes.',
+    description: 'Combine outputs from multiple upstream nodes or arrays.',
     category: 'data',
     configSchema: {
       type: 'object',
       properties: {
+        mode: {
+          type: 'string',
+          title: 'Merge Mode',
+          enum: ['snapshot', 'append', 'combine_by_position', 'combine_by_field'],
+          default: 'snapshot',
+        },
+        inputAPath: { type: 'string', title: 'Input A Array Path (e.g. nodes.a.output.items)' },
+        inputBPath: { type: 'string', title: 'Input B Array Path (e.g. nodes.b.output.items)' },
+        matchField: { type: 'string', title: 'Match Field Name (for combine_by_field)' },
         strategy: { type: 'string', enum: ['shallow', 'deep', 'array'], default: 'shallow' },
       },
     },
@@ -587,6 +596,8 @@ export const NODE_DEFINITIONS = [
         labelIds: { type: 'array', title: 'Label IDs', items: { type: 'string' } },
         includeSpamTrash: { type: 'boolean', title: 'Include Spam & Trash', default: false },
         maxResults: { type: 'integer', minimum: 1, maximum: 100, default: 10 },
+        fetchAll: { type: 'boolean', title: 'Paginate Next Pages', default: false },
+        maxPages: { type: 'integer', minimum: 1, maximum: 10, default: 3 },
       },
     },
   }),
@@ -626,7 +637,7 @@ export const NODE_DEFINITIONS = [
   makeNode({
     type: 'gmail.send_email',
     displayName: 'Gmail: Send Email',
-    description: 'Send an email via Gmail.',
+    description: 'Send an email to one or multiple recipients via Gmail (supports batch To/Cc/Bcc or individual per-recipient sending).',
     category: 'integration',
     provider: 'google',
     riskCategory: 'external_communication',
@@ -636,7 +647,11 @@ export const NODE_DEFINITIONS = [
       type: 'object',
       required: ['to', 'subject', 'body'],
       properties: {
-        to: { type: 'string', title: 'To' },
+        to: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], title: 'To (email, comma/newline list, or array)' },
+        cc: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], title: 'CC' },
+        bcc: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], title: 'BCC' },
+        recipientsPath: { type: 'string', title: 'Optional Context Path to Recipients Array/Text' },
+        sendMode: { type: 'string', enum: ['batch', 'individual'], default: 'batch', title: 'Batch vs Individual' },
         subject: { type: 'string', title: 'Subject' },
         body: { type: 'string', title: 'Body' },
         attachments: { type: 'array', title: 'Attachments ([{ name, content, mimeType }])' },
@@ -646,7 +661,7 @@ export const NODE_DEFINITIONS = [
   makeNode({
     type: 'gmail.create_draft',
     displayName: 'Gmail: Create Draft',
-    description: 'Create an email draft in Gmail.',
+    description: 'Create an email draft for one or multiple recipients in Gmail.',
     category: 'integration',
     provider: 'google',
     riskCategory: 'write',
@@ -655,7 +670,9 @@ export const NODE_DEFINITIONS = [
       type: 'object',
       required: ['to', 'subject', 'body'],
       properties: {
-        to: { type: 'string', title: 'To' },
+        to: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], title: 'To' },
+        cc: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], title: 'CC' },
+        bcc: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], title: 'BCC' },
         subject: { type: 'string', title: 'Subject' },
         body: { type: 'string', title: 'Body' },
         attachments: { type: 'array', title: 'Attachments ([{ name, content, mimeType }])' },
@@ -700,6 +717,9 @@ export const NODE_DEFINITIONS = [
       properties: {
         repository: { type: 'string', title: 'Repository (owner/repo)' },
         state: { type: 'string', enum: ['open', 'closed', 'all'], default: 'open' },
+        perPage: { type: 'integer', minimum: 1, maximum: 100, default: 30 },
+        fetchAll: { type: 'boolean', title: 'Paginate Pages', default: false },
+        maxPages: { type: 'integer', minimum: 1, maximum: 10, default: 5 },
       },
     },
   }),
@@ -751,6 +771,9 @@ export const NODE_DEFINITIONS = [
       properties: {
         repository: { type: 'string', title: 'Repository (owner/repo)' },
         state: { type: 'string', enum: ['open', 'closed', 'all'], default: 'open' },
+        perPage: { type: 'integer', minimum: 1, maximum: 100, default: 30 },
+        fetchAll: { type: 'boolean', title: 'Paginate Pages', default: false },
+        maxPages: { type: 'integer', minimum: 1, maximum: 10, default: 5 },
       },
     },
   }),
@@ -868,7 +891,9 @@ export const NODE_DEFINITIONS = [
       type: 'object',
       properties: {
         query: { type: 'string', title: 'Drive Query' },
-        pageSize: { type: 'integer', default: 20 },
+        pageSize: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+        fetchAll: { type: 'boolean', title: 'Paginate Next Pages', default: false },
+        maxPages: { type: 'integer', minimum: 1, maximum: 10, default: 3 },
       },
     },
   }),
@@ -910,14 +935,14 @@ export const NODE_DEFINITIONS = [
   makeNode({
     type: 'docs.get_document',
     displayName: 'Google Docs: Read Document',
-    description: 'Read a Google Doc title and extracted plain text content.',
+    description: 'Read a Google Doc by ID, URL, or title and return extracted text, lines, and email addresses.',
     category: 'integration',
     provider: 'google',
     configSchema: {
       type: 'object',
       required: ['documentId'],
       properties: {
-        documentId: { type: 'string', title: 'Document ID' },
+        documentId: { type: 'string', title: 'Document ID, URL, or Title' },
       },
     },
   }),

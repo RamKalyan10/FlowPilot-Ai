@@ -1,4 +1,4 @@
-import { AppError, ERROR_CODES, validateWorkflowDefinition, ROLE_HIERARCHY } from '@flowpilot/contracts';
+import { AppError, ERROR_CODES, validateWorkflowDefinition, computeWorkflowDiff, ROLE_HIERARCHY } from '@flowpilot/contracts';
 import { config } from '../../config/env.js';
 import {
   createCopilotSession,
@@ -19,7 +19,7 @@ import {
   clearCopilotMemory,
   recordCopilotAudit,
 } from '../../repositories/copilotRepo.js';
-import { createWorkflow } from '../../repositories/workflowRepo.js';
+import { createWorkflow, getWorkflowById } from '../../repositories/workflowRepo.js';
 import { copilotRespondWithAi } from '../aiClient.js';
 import { buildVerifiedCopilotContext } from './contextBuilder.js';
 import { executeOrProposeTool } from './toolExecutor.js';
@@ -268,6 +268,10 @@ export async function handleCopilotMessage({
     const modProp = aiRes.workflowChangeProposal;
     const modValidation = validateWorkflowDefinition(modProp.proposedDefinition);
     if (modValidation.valid) {
+      const existingWf = modProp.workflowId
+        ? await getWorkflowById(workspaceId, modProp.workflowId).catch(() => null)
+        : null;
+      const diff = existingWf ? computeWorkflowDiff(existingWf.definition || {}, modProp.proposedDefinition) : null;
       const proposal = await createActionProposal({
         workspaceId,
         sessionId,
@@ -284,7 +288,9 @@ export async function handleCopilotMessage({
           beforeSummary: modProp.beforeSummary,
           afterSummary: modProp.afterSummary,
           workflowName: modProp.workflowName,
-          consequences: 'Creates a new immutable workflow version in TiDB and MongoDB.',
+          diff,
+          previousVersion: existingWf?.current_version || null,
+          consequences: 'Creates a new draft workflow version in TiDB and MongoDB without altering the published live version.',
         },
       });
       workflowChangeProposalRecord = proposal;

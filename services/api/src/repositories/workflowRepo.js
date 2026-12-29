@@ -2,9 +2,9 @@ import crypto from 'node:crypto';
 import { getTidbPool, getMongoDb, logger } from '../config/databases.js';
 import { sha256Hex } from '../auth/crypto.js';
 
-export async function listWorkflows(workspaceId, { status, search } = {}) {
+export async function listWorkflows(workspaceId, { status, search, folder, favorite } = {}) {
   const pool = getTidbPool();
-  let sql = `SELECT id, workspace_id, name, description, status, current_version, trigger_type, definition_hash, created_by, created_at, updated_at, last_run_at
+  let sql = `SELECT id, workspace_id, name, description, status, current_version, published_version, folder, is_favorite, tags_json, trigger_type, definition_hash, created_by, created_at, updated_at, last_run_at
              FROM workflows WHERE workspace_id = ? AND status != 'archived'`;
   const params = [workspaceId];
 
@@ -12,11 +12,18 @@ export async function listWorkflows(workspaceId, { status, search } = {}) {
     sql += ' AND status = ?';
     params.push(status);
   }
+  if (folder) {
+    sql += ' AND folder = ?';
+    params.push(folder);
+  }
+  if (favorite === 'true' || favorite === true) {
+    sql += ' AND is_favorite = 1';
+  }
   if (search) {
     sql += ' AND (name LIKE ? OR description LIKE ?)';
     params.push(`%${search}%`, `%${search}%`);
   }
-  sql += ' ORDER BY updated_at DESC';
+  sql += ' ORDER BY is_favorite DESC, updated_at DESC';
 
   const [rows] = await pool.query(sql, params);
   return rows;
@@ -25,7 +32,7 @@ export async function listWorkflows(workspaceId, { status, search } = {}) {
 export async function getWorkflowById(workspaceId, workflowId) {
   const pool = getTidbPool();
   const [rows] = await pool.query(
-    `SELECT id, workspace_id, name, description, status, current_version, trigger_type, definition_hash, created_by, created_at, updated_at, last_run_at
+    `SELECT id, workspace_id, name, description, status, current_version, published_version, folder, is_favorite, tags_json, trigger_type, definition_hash, created_by, created_at, updated_at, last_run_at
      FROM workflows WHERE id = ? AND workspace_id = ? LIMIT 1`,
     [workflowId, workspaceId]
   );
@@ -78,8 +85,8 @@ export async function createWorkflow({ workspaceId, userId, definition, status =
   try {
     await conn.beginTransaction();
     await conn.query(
-      `INSERT INTO workflows (id, workspace_id, name, description, status, current_version, trigger_type, definition_hash, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+      `INSERT INTO workflows (id, workspace_id, name, description, status, current_version, folder, tags_json, trigger_type, definition_hash, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
       [
         workflowId,
         workspaceId,
@@ -87,6 +94,8 @@ export async function createWorkflow({ workspaceId, userId, definition, status =
         definition.description || '',
         status,
         version,
+        definition.folder || '',
+        JSON.stringify(definition.tags || []),
         triggerType,
         definitionHash,
         userId,
@@ -148,9 +157,20 @@ export async function createWorkflowNewVersion({ workspaceId, workflowId, userId
     await conn.beginTransaction();
     await conn.query(
       `UPDATE workflows
-       SET name = ?, description = ?, status = ?, current_version = ?, trigger_type = ?, definition_hash = ?, updated_at = UTC_TIMESTAMP(3)
+       SET name = ?, description = ?, status = ?, current_version = ?, folder = ?, tags_json = ?, trigger_type = ?, definition_hash = ?, updated_at = UTC_TIMESTAMP(3)
        WHERE id = ? AND workspace_id = ?`,
-      [definition.name, definition.description || '', nextStatus, nextVersion, triggerType, definitionHash, workflowId, workspaceId]
+      [
+        definition.name,
+        definition.description || '',
+        nextStatus,
+        nextVersion,
+        definition.folder || '',
+        JSON.stringify(definition.tags || []),
+        triggerType,
+        definitionHash,
+        workflowId,
+        workspaceId,
+      ]
     );
     await conn.query(
       `INSERT INTO workflow_versions (id, workflow_id, version, definition_doc_id, definition_hash, schema_version, created_by, change_summary, created_at)
@@ -194,6 +214,30 @@ export async function listWorkflowVersions(workspaceId, workflowId) {
     [workflowId, workspaceId]
   );
   return rows;
+}
+
+export async function publishWorkflowVersion(workspaceId, workflowId, version = null) {
+  const pool = getTidbPool();
+  const [rows] = await pool.query(
+    'SELECT current_version FROM workflows WHERE id = ? AND workspace_id = ? LIMIT 1',
+    [workflowId, workspaceId]
+  );
+  if (rows.length === 0) return null;
+  const targetVer = version ? Number(version) : Number(rows[0].current_version);
+  await pool.query(
+    `UPDATE workflows SET published_version = ?, status = 'active', updated_at = UTC_TIMESTAMP(3) WHERE id = ? AND workspace_id = ?`,
+    [targetVer, workflowId, workspaceId]
+  );
+  return getWorkflowById(workspaceId, workflowId);
+}
+
+export async function updateWorkflowFavorite(workspaceId, workflowId, isFavorite) {
+  const pool = getTidbPool();
+  await pool.query(
+    `UPDATE workflows SET is_favorite = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ? AND workspace_id = ?`,
+    [isFavorite ? 1 : 0, workflowId, workspaceId]
+  );
+  return getWorkflowById(workspaceId, workflowId);
 }
 
 export async function getWorkflowVersion(workspaceId, workflowId, version) {

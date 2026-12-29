@@ -27,6 +27,7 @@ const snapshot = {
     provider: n.provider || null,
     riskCategory: n.riskCategory,
     requiredFields: n.configSchema?.required || [],
+    configSchema: n.configSchema || { type: 'object', properties: {} },
   })),
 };
 

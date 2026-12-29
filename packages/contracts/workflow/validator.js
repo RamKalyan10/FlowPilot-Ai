@@ -101,6 +101,28 @@ export function validateWorkflowDefinition(definition) {
         path: '/trigger/nodeId',
         message: `Trigger node "${triggerNode.id}" (${triggerNode.type}) is not a trigger type.`,
       });
+    } else if (triggerNode.disabled) {
+      errors.push({
+        code: 'DISABLED_TRIGGER_NODE',
+        path: '/trigger/nodeId',
+        message: `Trigger node "${triggerNode.id}" cannot be disabled.`,
+      });
+    }
+  }
+
+  // Warn if a disabled node is explicitly referenced by downstream nodes
+  for (const node of definition.nodes || []) {
+    if (!node.disabled) continue;
+    const refNeedle = `nodes.${node.id}.`;
+    const dependents = (definition.nodes || []).filter(
+      (other) => other.id !== node.id && !other.disabled && JSON.stringify(other.config || {}).includes(refNeedle)
+    );
+    if (dependents.length > 0) {
+      warnings.push({
+        code: 'DISABLED_NODE_REFERENCED',
+        path: `/nodes`,
+        message: `Disabled node "${node.id}" is referenced by ${dependents.map((d) => d.id).join(', ')}.`,
+      });
     }
   }
 

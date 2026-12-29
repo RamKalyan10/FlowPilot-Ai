@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Ban,
   Box,
   Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Cog,
   Copy,
   Database,
   FlaskConical,
   GitBranch,
   Globe,
+  History,
   Info,
   Layers,
   LayoutGrid,
@@ -20,16 +23,21 @@ import {
   Pencil,
   Play,
   Plus,
+  Power,
   Redo2,
+  RefreshCw,
+  Rocket,
   Save,
   Search,
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  StickyNote,
   Terminal,
   Trash2,
   Undo2,
+  Wand2,
   Webhook,
   Zap,
 } from 'lucide-react';
@@ -47,7 +55,12 @@ import {
   useEdgesState,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { listNodeDefinitions, getNodeDefinition, validateWorkflowDefinition } from '@flowpilot/contracts';
+import {
+  listNodeDefinitions,
+  getNodeDefinition,
+  validateWorkflowDefinition,
+  analyzeNodeDisable,
+} from '@flowpilot/contracts';
 import { apiRequest } from '@/services/apiClient';
 import { useAppStore } from '@/stores/useAppStore';
 import { useCopilotContext } from '@/hooks/useCopilotContext';
@@ -55,6 +68,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { NodeSchemaInspector } from '@/components/workflow/NodeSchemaInspector';
+import { NodeReplaceModal } from '@/components/workflow/NodeReplaceModal';
+import { WorkflowSettingsModal } from '@/components/workflow/WorkflowSettingsModal';
+import { VersionHistoryDrawer } from '@/components/workflow/VersionHistoryDrawer';
+import { StickyNoteNode } from '@/components/workflow/StickyNoteNode';
+import {
+  autoLayoutNodes,
+  computeUpstreamNodes,
+  isValidWorkflowConnection,
+} from '@/components/workflow/canvasUtils';
 
 const DEFAULT_WORKFLOW = {
   schemaVersion: '1.0',
@@ -149,13 +171,16 @@ function FlowPilotNode({ id, data, selected }) {
   const inputPorts = reg?.inputPorts ?? [{ name: 'input', label: 'Input' }];
   const outputPorts = reg?.outputPorts ?? [{ name: 'output', label: 'Output' }];
   const { icon: NodeIcon, tone } = getNodeVisualMeta(data.nodeType);
+  const isDisabled = Boolean(data.disabled);
 
   return (
     <div
       className={`group relative min-w-[235px] rounded-2xl border bg-[hsl(var(--card)/0.92)] px-4 py-3.5 text-card-foreground backdrop-blur-md transition-all ${
-        selected
-          ? 'border-accent shadow-[0_0_26px_-4px_hsl(var(--accent)/0.45),0_0_0_1px_hsl(var(--accent)/0.35)]'
-          : 'border-[var(--hairline-strong)] hover:border-accent/45'
+        isDisabled
+          ? 'border-dashed border-amber-500/45 opacity-55'
+          : selected
+            ? 'border-accent shadow-[0_0_26px_-4px_hsl(var(--accent)/0.45),0_0_0_1px_hsl(var(--accent)/0.35)]'
+            : 'border-[var(--hairline-strong)] hover:border-accent/45'
       }`}
     >
       {inputPorts.map((port, idx) => (
@@ -177,8 +202,21 @@ function FlowPilotNode({ id, data, selected }) {
         </span>
 
         <div className="min-w-0 flex-1 pr-4">
-          <div className="truncate text-[13px] font-semibold tracking-[-0.01em] text-foreground">
-            {data.label || reg?.displayName || data.nodeType}
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+              {data.label || reg?.displayName || data.nodeType}
+            </span>
+            {isDisabled && (
+              <span className="shrink-0 rounded bg-amber-500/20 px-1 py-0.5 font-mono text-[9px] font-semibold text-amber-300">
+                OFF
+              </span>
+            )}
+            {data.testStatus === 'passed' && (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" title="Last step test passed" />
+            )}
+            {data.testStatus === 'failed' && (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-red-400" title="Last step test failed" />
+            )}
           </div>
           <div className="mt-0.5 truncate font-mono text-[10.5px] text-muted-foreground">
             {data.nodeType}
@@ -201,8 +239,30 @@ function FlowPilotNode({ id, data, selected }) {
       {menuOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="verity-glass absolute right-2 top-11 z-30 w-36 rounded-xl border border-[var(--hairline-strong)] p-1 text-[11px] shadow-xl"
+          className="verity-glass absolute right-2 top-11 z-30 w-44 rounded-xl border border-[var(--hairline-strong)] p-1 text-[11px] shadow-xl"
         >
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              data.onOpenReplace?.(id);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-foreground hover:bg-white/[0.06]"
+          >
+            <RefreshCw className="h-3 w-3 text-accent" />
+            Change App / Op
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              data.onToggleDisable?.(id);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-foreground hover:bg-white/[0.06]"
+          >
+            <Power className="h-3 w-3 text-amber-300" />
+            {isDisabled ? 'Enable Node' : 'Disable Node'}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -243,12 +303,13 @@ function FlowPilotNode({ id, data, selected }) {
   );
 }
 
-const NODE_TYPES = { flowpilot: FlowPilotNode };
+const NODE_TYPES = { flowpilot: FlowPilotNode, stickyNote: StickyNoteNode };
 
 export function WorkflowEditorPage() {
   const { workflowId } = useParams();
   const isNew = !workflowId || workflowId === 'new';
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const workspaceId = useAppStore((s) => s.activeWorkspaceId);
   const theme = useAppStore((s) => s.theme);
 
@@ -270,11 +331,19 @@ export function WorkflowEditorPage() {
   const [inspectorTab, setInspectorTab] = useState('properties');
   const [validationResult, setValidationResult] = useState(null);
   const [simResult, setSimResult] = useState(null);
+  const [nodeTestResult, setNodeTestResult] = useState(null);
+  const [testingNode, setTestingNode] = useState(false);
+  const [testInputJson, setTestInputJson] = useState('{}');
   const [statusLogs, setStatusLogs] = useState([]);
   const [statusMsg, setStatusMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
   const [editingNodeName, setEditingNodeName] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [replaceModalOpen, setReplaceModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
+  const [clipboardNode, setClipboardNode] = useState(null);
   const [history, setHistory] = useState({ past: [], future: [] });
 
   const titleInputRef = useRef(null);
@@ -295,6 +364,7 @@ export function WorkflowEditorPage() {
   }, []);
 
   const snapshotHistory = useCallback(() => {
+    setIsDirty(true);
     setHistory((h) => ({
       past: [...h.past.slice(-19), { nodes: nodesRef.current, edges: edgesRef.current }],
       future: [],
@@ -304,7 +374,7 @@ export function WorkflowEditorPage() {
   const handleDuplicateNode = useCallback(
     (nodeId) => {
       const target = nodesRef.current.find((n) => n.id === nodeId);
-      if (!target) return;
+      if (!target || target.type === 'stickyNote') return;
       snapshotHistory();
       const newId = `${target.data.nodeType.split('.')[0]}-${Date.now().toString().slice(-4)}`;
       setNodes((nds) => [
@@ -331,17 +401,64 @@ export function WorkflowEditorPage() {
     [setNodes, setEdges, snapshotHistory]
   );
 
+  const handleToggleDisableNode = useCallback(
+    (nodeId) => {
+      const target = nodesRef.current.find((n) => n.id === nodeId);
+      if (!target || target.type === 'stickyNote') return;
+      if (target.data?.nodeType?.startsWith('trigger.')) {
+        pushLog('Trigger node cannot be disabled.', 'error');
+        return;
+      }
+      snapshotHistory();
+      const nextDisabled = !target.data?.disabled;
+      setNodes((nds) =>
+        nds.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, disabled: nextDisabled } } : n))
+      );
+      pushLog(
+        `${nextDisabled ? 'Disabled' : 'Enabled'} "${target.data?.label || nodeId}".`,
+        nextDisabled ? 'info' : 'success'
+      );
+    },
+    [setNodes, snapshotHistory, pushLog]
+  );
+
+  const handleOpenReplaceNode = useCallback((nodeId) => {
+    setSelectedNodeId(nodeId);
+    setReplaceModalOpen(true);
+  }, []);
+
+  const handleUpdateNoteText = useCallback(
+    (noteId, text) => {
+      setIsDirty(true);
+      setNodes((nds) => nds.map((n) => (n.id === noteId ? { ...n, data: { ...n.data, text } } : n)));
+    },
+    [setNodes]
+  );
+
   const attachNodeCallbacks = useCallback(
     (list) =>
-      list.map((n) => ({
-        ...n,
-        data: {
-          ...n.data,
-          onDuplicate: handleDuplicateNode,
-          onDelete: handleDeleteNode,
-        },
-      })),
-    [handleDuplicateNode, handleDeleteNode]
+      list.map((n) =>
+        n.type === 'stickyNote'
+          ? {
+              ...n,
+              data: {
+                ...n.data,
+                onChangeText: handleUpdateNoteText,
+                onDelete: handleDeleteNode,
+              },
+            }
+          : {
+              ...n,
+              data: {
+                ...n.data,
+                onDuplicate: handleDuplicateNode,
+                onDelete: handleDeleteNode,
+                onToggleDisable: handleToggleDisableNode,
+                onOpenReplace: handleOpenReplaceNode,
+              },
+            }
+      ),
+    [handleDuplicateNode, handleDeleteNode, handleToggleDisableNode, handleOpenReplaceNode, handleUpdateNoteText]
   );
 
   useEffect(() => {
@@ -365,18 +482,40 @@ export function WorkflowEditorPage() {
     enabled: Boolean(workspaceId),
   });
 
+  const { data: allWorkflowsData } = useQuery({
+    queryKey: ['workflows', workspaceId],
+    queryFn: () => apiRequest('/workflows'),
+    enabled: Boolean(workspaceId),
+  });
+
   useEffect(() => {
     const def = isNew ? DEFAULT_WORKFLOW : loadedData?.workflow?.definition;
     if (!def) return;
     setWfMeta(def);
-    const initialNodes = attachNodeCallbacks(
-      (def.nodes || []).map((n, idx) => ({
-        id: n.id,
-        type: 'flowpilot',
-        position: n.position || { x: 140 + idx * 260, y: 170 },
-        data: { label: n.label || n.type, nodeType: n.type, config: n.config || {}, version: n.version || 1 },
-      }))
-    );
+    const flowNodes = (def.nodes || []).map((n, idx) => ({
+      id: n.id,
+      type: 'flowpilot',
+      position: n.position || { x: 140 + idx * 260, y: 170 },
+      data: {
+        label: n.label || n.type,
+        nodeType: n.type,
+        config: n.config || {},
+        version: n.version || 1,
+        disabled: Boolean(n.disabled),
+        notes: n.notes || '',
+        timeoutMs: n.timeoutMs,
+        continueOnError: Boolean(n.continueOnError),
+        executeOnce: Boolean(n.executeOnce),
+        retry: n.retry || { enabled: false, maxAttempts: 2, delayMs: 1000 },
+      },
+    }));
+    const noteNodes = (def.notes || []).map((note) => ({
+      id: note.id,
+      type: 'stickyNote',
+      position: note.position || { x: 160, y: 60 },
+      data: { text: note.text || '' },
+    }));
+    const initialNodes = attachNodeCallbacks([...flowNodes, ...noteNodes]);
     setNodes(initialNodes);
     setEdges(
       (def.edges || []).map((e) => ({
@@ -392,8 +531,10 @@ export function WorkflowEditorPage() {
         label: e.sourcePort && e.sourcePort !== 'output' ? e.sourcePort : undefined,
       }))
     );
-    setSelectedNodeId(initialNodes[0]?.id || null);
+    setSelectedNodeId(flowNodes[0]?.id || null);
     setHistory({ past: [], future: [] });
+    setIsDirty(false);
+    setNodeTestResult(null);
   }, [isNew, loadedData, setNodes, setEdges, attachNodeCallbacks]);
 
   const onConnect = useCallback(
@@ -439,20 +580,35 @@ export function WorkflowEditorPage() {
   }
 
   function buildDefinitionFromCanvas() {
-    const triggerNode = nodes.find((n) => n.data?.nodeType?.startsWith('trigger.')) || nodes[0];
+    const flowNodes = nodes.filter((n) => n.type !== 'stickyNote');
+    const noteNodes = nodes.filter((n) => n.type === 'stickyNote');
+    const triggerNode = flowNodes.find((n) => n.data?.nodeType?.startsWith('trigger.')) || flowNodes[0];
     return {
       schemaVersion: '1.0',
       name: wfMeta.name || 'Untitled Workflow',
       description: wfMeta.description || '',
+      folder: wfMeta.folder || 'General',
+      tags: Array.isArray(wfMeta.tags) ? wfMeta.tags : [],
       trigger: { nodeId: triggerNode?.id || 'trigger-1' },
       variables: wfMeta.variables || {},
-      nodes: nodes.map((n) => ({
+      nodes: flowNodes.map((n) => ({
         id: n.id,
         type: n.data.nodeType,
         version: n.data.version || 1,
         label: n.data.label,
         position: n.position,
         config: n.data.config || {},
+        ...(n.data.disabled ? { disabled: true } : {}),
+        ...(n.data.notes ? { notes: n.data.notes } : {}),
+        ...(n.data.timeoutMs ? { timeoutMs: Number(n.data.timeoutMs) } : {}),
+        ...(n.data.continueOnError ? { continueOnError: true } : {}),
+        ...(n.data.executeOnce ? { executeOnce: true } : {}),
+        ...(n.data.retry?.enabled ? { retry: n.data.retry } : {}),
+      })),
+      notes: noteNodes.map((n) => ({
+        id: n.id,
+        position: n.position,
+        text: n.data?.text || '',
       })),
       edges: edges.map((e) => ({
         id: e.id,
@@ -465,23 +621,102 @@ export function WorkflowEditorPage() {
     };
   }
 
-  function handleAddNode(type, customPosition) {
-    const reg = registry.find((r) => r.type === type);
-    const id = `${type.split('.')[0]}-${Date.now().toString().slice(-4)}`;
+  function handleAddStickyNote() {
     snapshotHistory();
+    const id = `note-${Date.now().toString().slice(-5)}`;
     setNodes((nds) =>
       attachNodeCallbacks([
         ...nds,
         {
           id,
-          type: 'flowpilot',
-          position: customPosition || { x: 180 + nds.length * 70, y: 180 + (nds.length % 3) * 75 },
-          data: { label: reg?.displayName || type, nodeType: type, config: {}, version: reg?.version || 1 },
+          type: 'stickyNote',
+          position: { x: 140 + (nds.length % 4) * 60, y: 70 },
+          data: { text: '' },
         },
       ])
     );
-    setSelectedNodeId(id);
-    setInspectorTab('properties');
+  }
+
+  function handleAutoLayout() {
+    snapshotHistory();
+    setNodes((nds) => attachNodeCallbacks(autoLayoutNodes(nds, edges)));
+    pushLog('Auto-arranged workflow nodes topologically.', 'success');
+  }
+
+  function handleApplyNodeReplace({ nodeId, newType, newLabel, newConfig, portIssues }) {
+    snapshotHistory();
+    setNodes((nds) =>
+      nds.map((n) =>
+        n.id === nodeId
+          ? {
+              ...n,
+              data: {
+                ...n.data,
+                nodeType: newType,
+                label: newLabel,
+                config: newConfig,
+              },
+            }
+          : n
+      )
+    );
+    if (portIssues?.length) {
+      const fixMap = new Map(portIssues.map((p) => [p.edgeId, p.suggestedPort]));
+      setEdges((eds) =>
+        eds.map((e) =>
+          fixMap.has(e.id)
+            ? { ...e, sourceHandle: fixMap.get(e.id), label: fixMap.get(e.id) !== 'output' ? fixMap.get(e.id) : undefined }
+            : e
+        )
+      );
+    }
+    pushLog(`Changed node to ${newType}.`, 'success');
+  }
+
+  async function handleTestSelectedNode() {
+    if (!selectedNode || selectedNode.type === 'stickyNote') return;
+    setTestingNode(true);
+    setNodeTestResult(null);
+    let parsedInput = {};
+    try {
+      parsedInput = JSON.parse(testInputJson || '{}');
+    } catch {
+      setNodeTestResult({ ok: false, error: 'Sample input JSON is invalid' });
+      setTestingNode(false);
+      return;
+    }
+    try {
+      const payloadNode = {
+        id: selectedNode.id,
+        type: selectedNode.data.nodeType,
+        label: selectedNode.data.label,
+        config: selectedNode.data.config || {},
+      };
+      const res = await apiRequest(`/workflows/${isNew ? 'new' : workflowId}/nodes/${selectedNode.id}/test`, {
+        method: 'POST',
+        body: {
+          node: payloadNode,
+          context: {
+            input: parsedInput,
+            variables: wfMeta.variables || {},
+            nodes: parsedInput.nodes || {},
+            lastOutput: parsedInput.lastOutput ?? parsedInput,
+          },
+        },
+      });
+      setNodeTestResult(res);
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === selectedNode.id ? { ...n, data: { ...n.data, testStatus: res.ok ? 'passed' : 'failed' } } : n
+        )
+      );
+      pushLog(res.ok ? `Step test passed in ${res.durationMs}ms.` : `Step test failed: ${res.error}`, res.ok ? 'success' : 'error');
+    } catch (err) {
+      setNodeTestResult({ ok: false, error: err.message });
+      pushLog(`Step test error: ${err.message}`, 'error');
+    } finally {
+      setTestingNode(false);
+    }
   }
 
   async function handleSave() {
@@ -492,18 +727,51 @@ export function WorkflowEditorPage() {
       if (isNew) {
         const res = await apiRequest('/workflows', { method: 'POST', body: { definition } });
         setValidationResult(res.validation);
-        pushLog('Workflow created cleanly.', 'success');
+        setIsDirty(false);
+        queryClient.invalidateQueries({ queryKey: ['workflows', workspaceId] });
+        pushLog('Workflow draft created cleanly.', 'success');
         navigate(`/editor/${res.workflow.id}`, { replace: true });
       } else {
         const res = await apiRequest(`/workflows/${workflowId}`, {
           method: 'PATCH',
-          body: { definition, changeSummary: 'Updated in visual editor' },
+          body: { definition, changeSummary: 'Saved draft in Workflow Studio' },
         });
         setValidationResult(res.validation);
-        pushLog(`Saved version v${res.workflow.current_version}.`, 'success');
+        setIsDirty(false);
+        queryClient.invalidateQueries({ queryKey: ['workflow', workspaceId, workflowId] });
+        queryClient.invalidateQueries({ queryKey: ['workflows', workspaceId] });
+        pushLog(`Saved draft v${res.workflow.current_version}.`, 'success');
       }
     } catch (err) {
       pushLog(`Error: ${err.message}`, 'error');
+      setInspectorTab('logs');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePublish() {
+    if (isNew) {
+      await handleSave();
+      return;
+    }
+    setBusy(true);
+    try {
+      if (isDirty) {
+        const definition = buildDefinitionFromCanvas();
+        await apiRequest(`/workflows/${workflowId}`, {
+          method: 'PATCH',
+          body: { definition, changeSummary: 'Saved before publishing' },
+        });
+        setIsDirty(false);
+      }
+      const res = await apiRequest(`/workflows/${workflowId}/publish`, { method: 'POST', body: {} });
+      setValidationResult(res.validation);
+      queryClient.invalidateQueries({ queryKey: ['workflow', workspaceId, workflowId] });
+      queryClient.invalidateQueries({ queryKey: ['workflows', workspaceId] });
+      pushLog(`Published v${res.workflow.published_version || res.workflow.current_version} live.`, 'success');
+    } catch (err) {
+      pushLog(`Publish error: ${err.message}`, 'error');
       setInspectorTab('logs');
     } finally {
       setBusy(false);
@@ -588,6 +856,66 @@ export function WorkflowEditorPage() {
   const isSearchingOrFiltered = Boolean(paletteSearch.trim()) || quickFilter !== 'all';
   const workflowStatus = loadedData?.workflow?.status || 'Draft';
   const workflowVersion = loadedData?.workflow?.current_version;
+  const publishedVersion = loadedData?.workflow?.published_version;
+  const upstreamNodes = useMemo(
+    () => computeUpstreamNodes(selectedNodeId, nodes, edges),
+    [selectedNodeId, nodes, edges]
+  );
+  const disableImpact = useMemo(() => {
+    if (!selectedNode || selectedNode.type === 'stickyNote') return null;
+    return analyzeNodeDisable({ definition: buildDefinitionFromCanvas(), nodeId: selectedNode.id });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedNodeId, nodes, edges]);
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) {
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if ((mod && e.key.toLowerCase() === 'y') || (mod && e.shiftKey && e.key.toLowerCase() === 'z')) {
+        e.preventDefault();
+        handleRedo();
+      } else if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handleSave();
+      } else if (mod && e.key.toLowerCase() === 'd' && selectedNode && selectedNode.type !== 'stickyNote') {
+        e.preventDefault();
+        handleDuplicateNode(selectedNode.id);
+      } else if (mod && e.key.toLowerCase() === 'c' && selectedNode && selectedNode.type !== 'stickyNote') {
+        setClipboardNode(selectedNode);
+        pushLog(`Copied "${selectedNode.data?.label || selectedNode.id}".`, 'info');
+      } else if (mod && e.key.toLowerCase() === 'v' && clipboardNode) {
+        e.preventDefault();
+        snapshotHistory();
+        const newId = `${clipboardNode.data.nodeType.split('.')[0]}-${Date.now().toString().slice(-4)}`;
+        setNodes((nds) =>
+          attachNodeCallbacks([
+            ...nds,
+            {
+              ...clipboardNode,
+              id: newId,
+              position: { x: clipboardNode.position.x + 52, y: clipboardNode.position.y + 52 },
+              data: { ...clipboardNode.data, label: `${clipboardNode.data.label} (Copy)` },
+            },
+          ])
+        );
+        setSelectedNodeId(newId);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNode) {
+        if (selectedNode.data?.nodeType?.startsWith('trigger.') && nodes.filter((n) => n.data?.nodeType?.startsWith('trigger.')).length <= 1) {
+          return;
+        }
+        e.preventDefault();
+        handleDeleteNode(selectedNode.id);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   return (
     <div className="flex h-[calc(100vh-5.5rem)] flex-col gap-3">
@@ -603,7 +931,10 @@ export function WorkflowEditorPage() {
               ref={titleInputRef}
               aria-label="Workflow name"
               value={wfMeta.name}
-              onChange={(e) => setWfMeta((m) => ({ ...m, name: e.target.value }))}
+              onChange={(e) => {
+                setIsDirty(true);
+                setWfMeta((m) => ({ ...m, name: e.target.value }));
+              }}
               onBlur={() => setEditingTitle(false)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === 'Escape') setEditingTitle(false);
@@ -632,8 +963,14 @@ export function WorkflowEditorPage() {
           )}
 
           <Badge dot variant={workflowStatus === 'active' ? 'success' : 'secondary'}>
-            {workflowVersion ? `v${workflowVersion} · ${workflowStatus}` : 'Draft'}
+            {workflowVersion ? `Draft v${workflowVersion}` : 'Draft'}
           </Badge>
+          {publishedVersion && (
+            <Badge variant="accent">Live v{publishedVersion}</Badge>
+          )}
+          {isDirty && (
+            <Badge variant="warning">Unsaved</Badge>
+          )}
 
           {statusMsg && (
             <span className="hidden font-mono text-[11px] text-accent xl:inline">{statusMsg}</span>
@@ -646,7 +983,7 @@ export function WorkflowEditorPage() {
               type="button"
               onClick={handleUndo}
               disabled={!history.past.length}
-              title="Undo"
+              title="Undo (Ctrl+Z)"
               aria-label="Undo"
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-[var(--hairline)] hover:bg-white/[0.05] hover:text-foreground disabled:opacity-35"
             >
@@ -656,11 +993,29 @@ export function WorkflowEditorPage() {
               type="button"
               onClick={handleRedo}
               disabled={!history.future.length}
-              title="Redo"
+              title="Redo (Ctrl+Y)"
               aria-label="Redo"
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-[var(--hairline)] hover:bg-white/[0.05] hover:text-foreground disabled:opacity-35"
             >
               <Redo2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleAutoLayout}
+              title="Auto-Layout Canvas"
+              aria-label="Auto-Layout Canvas"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-[var(--hairline)] hover:bg-white/[0.05] hover:text-foreground"
+            >
+              <Wand2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleAddStickyNote}
+              title="Add Sticky Note"
+              aria-label="Add Sticky Note"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-[var(--hairline)] hover:bg-white/[0.05] hover:text-amber-300"
+            >
+              <StickyNote className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -676,6 +1031,14 @@ export function WorkflowEditorPage() {
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3 text-muted-foreground" />}
             Test Run
           </Button>
+          <Button variant="outline" size="sm" pill onClick={handleSave} disabled={busy} className="gap-1.5 bg-background/50">
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5 text-muted-foreground" />}
+            Save Draft
+          </Button>
+          <Button variant="outline" size="sm" pill onClick={handlePublish} disabled={busy} className="gap-1.5 border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20">
+            <Rocket className="h-3.5 w-3.5" />
+            Publish
+          </Button>
           <Button
             size="sm"
             pill
@@ -686,10 +1049,25 @@ export function WorkflowEditorPage() {
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3 w-3 fill-current" />}
             Run Live
           </Button>
-          <Button variant="outline" size="sm" pill onClick={handleSave} disabled={busy} className="gap-1.5 bg-background/50">
-            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5 text-muted-foreground" />}
-            Save Version
-          </Button>
+
+          <button
+            type="button"
+            onClick={() => setHistoryDrawerOpen(true)}
+            title="Version History & Diff"
+            aria-label="Version History"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--hairline)] text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+          >
+            <History className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsModalOpen(true)}
+            title="Workflow Settings & Schedule"
+            aria-label="Workflow Settings"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--hairline)] text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+          >
+            <Cog className="h-3.5 w-3.5" />
+          </button>
 
           <div className="relative">
             <button
@@ -888,9 +1266,13 @@ export function WorkflowEditorPage() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            isValidConnection={(conn) => isValidWorkflowConnection(conn, nodesRef.current)}
+            selectionOnDrag
+            multiSelectionKeyCode="Shift"
             onNodeClick={(_e, node) => {
               setSelectedNodeId(node.id);
               setEditingNodeName(false);
+              setNodeTestResult(null);
             }}
             fitView
           >
@@ -910,34 +1292,46 @@ export function WorkflowEditorPage() {
           </ReactFlow>
         </div>
 
-        {/* RIGHT PANE: Properties & Logs Inspector */}
+        {/* RIGHT PANE: Parameters, Node Settings & Test/Logs Inspector */}
         <div className="verity-card flex min-h-0 flex-col overflow-hidden rounded-2xl border-[var(--hairline-strong)]">
           {/* Inspector Tabs */}
-          <div className="grid shrink-0 grid-cols-2 border-b border-[var(--hairline)]">
+          <div className="grid shrink-0 grid-cols-3 border-b border-[var(--hairline)]">
             <button
               type="button"
               onClick={() => setInspectorTab('properties')}
-              className={`flex items-center justify-center gap-1.5 border-b-2 px-3 py-3 text-xs font-medium transition-colors ${
+              className={`flex items-center justify-center gap-1 border-b-2 px-2 py-3 text-[11px] font-medium transition-colors ${
                 inspectorTab === 'properties'
                   ? 'border-accent text-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
               <Settings2 className={`h-3.5 w-3.5 ${inspectorTab === 'properties' ? 'text-accent' : ''}`} />
-              Properties
+              Parameters
+            </button>
+            <button
+              type="button"
+              onClick={() => setInspectorTab('settings')}
+              className={`flex items-center justify-center gap-1 border-b-2 px-2 py-3 text-[11px] font-medium transition-colors ${
+                inspectorTab === 'settings'
+                  ? 'border-accent text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Cog className={`h-3.5 w-3.5 ${inspectorTab === 'settings' ? 'text-accent' : ''}`} />
+              Settings
             </button>
             <button
               type="button"
               onClick={() => setInspectorTab('logs')}
-              className={`flex items-center justify-center gap-1.5 border-b-2 px-3 py-3 text-xs font-medium transition-colors ${
+              className={`flex items-center justify-center gap-1 border-b-2 px-2 py-3 text-[11px] font-medium transition-colors ${
                 inspectorTab === 'logs'
                   ? 'border-accent text-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
               <Terminal className={`h-3.5 w-3.5 ${inspectorTab === 'logs' ? 'text-accent' : ''}`} />
-              Logs
-              {(validationResult || simResult || statusLogs.length > 0) && (
+              Test &amp; Logs
+              {(validationResult || simResult || nodeTestResult || statusLogs.length > 0) && (
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" />
               )}
             </button>
@@ -945,7 +1339,7 @@ export function WorkflowEditorPage() {
 
           {inspectorTab === 'properties' ? (
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs">
-              {selectedNode ? (
+              {selectedNode && selectedNode.type !== 'stickyNote' ? (
                 <>
                   {/* Selected Node Identity Header */}
                   <div className="space-y-2.5 border-b border-[var(--hairline)] pb-4">
@@ -963,6 +1357,7 @@ export function WorkflowEditorPage() {
                               value={selectedNode.data?.label || ''}
                               onChange={(e) => {
                                 const val = e.target.value;
+                                setIsDirty(true);
                                 setNodes((nds) =>
                                   nds.map((n) => (n.id === selectedNode.id ? { ...n, data: { ...n.data, label: val } } : n))
                                 );
@@ -998,6 +1393,32 @@ export function WorkflowEditorPage() {
                         {selectedReg.description}
                       </p>
                     )}
+                    {!selectedNode.data?.nodeType?.startsWith('trigger.') && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setReplaceModalOpen(true)}
+                          className="h-7 gap-1 px-2.5 text-[11px]"
+                        >
+                          <RefreshCw className="h-3 w-3 text-accent" />
+                          Change App / Op
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleToggleDisableNode(selectedNode.id)}
+                          className={`h-7 gap-1 px-2.5 text-[11px] ${
+                            selectedNode.data?.disabled ? 'border-amber-500/45 text-amber-300' : ''
+                          }`}
+                        >
+                          <Ban className="h-3 w-3" />
+                          {selectedNode.data?.disabled ? 'Enable' : 'Disable'}
+                        </Button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Configuration Section */}
@@ -1011,16 +1432,19 @@ export function WorkflowEditorPage() {
                       embedded
                       selectedNode={selectedNode}
                       integrations={integrationsData?.integrations || []}
-                      onChangeLabel={(val) =>
+                      upstreamNodes={upstreamNodes}
+                      onChangeLabel={(val) => {
+                        setIsDirty(true);
                         setNodes((nds) =>
                           nds.map((n) => (n.id === selectedNode.id ? { ...n, data: { ...n.data, label: val } } : n))
-                        )
-                      }
-                      onChangeConfig={(parsed) =>
+                        );
+                      }}
+                      onChangeConfig={(parsed) => {
+                        setIsDirty(true);
                         setNodes((nds) =>
                           nds.map((n) => (n.id === selectedNode.id ? { ...n, data: { ...n.data, config: parsed } } : n))
-                        )
-                      }
+                        );
+                      }}
                     />
                   </div>
 
@@ -1037,12 +1461,243 @@ export function WorkflowEditorPage() {
                 </>
               ) : (
                 <div className="rounded-xl border border-[var(--hairline)] bg-background/50 p-4 text-center text-muted-foreground">
-                  Select a node on the canvas to configure its properties.
+                  Select a workflow node on the canvas to configure its parameters.
+                </div>
+              )}
+            </div>
+          ) : inspectorTab === 'settings' ? (
+            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 text-xs">
+              {selectedNode && selectedNode.type !== 'stickyNote' ? (
+                <>
+                  <div className="border-b border-[var(--hairline)] pb-2.5">
+                    <div className="font-semibold text-foreground">{selectedNode.data?.label || selectedNode.id}</div>
+                    <p className="text-[11px] text-muted-foreground">Node execution resilience, retries, timeout, and notes</p>
+                  </div>
+
+                  {!selectedNode.data?.nodeType?.startsWith('trigger.') && (
+                    <div className="space-y-2 rounded-xl border border-[var(--hairline)] bg-surface/50 p-3">
+                      <label className="flex cursor-pointer items-center justify-between">
+                        <span className="font-medium">Disable (Bypass) Node</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(selectedNode.data?.disabled)}
+                          onChange={() => handleToggleDisableNode(selectedNode.id)}
+                          className="h-4 w-4 accent-amber-400"
+                        />
+                      </label>
+                      {disableImpact?.reason && (
+                        <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-[10.5px] text-amber-200">
+                          {disableImpact.reason}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-2.5 rounded-xl border border-[var(--hairline)] bg-surface/50 p-3">
+                    <label className="flex cursor-pointer items-center justify-between">
+                      <span className="font-medium">Retry on Failure</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedNode.data?.retry?.enabled)}
+                        onChange={(e) => {
+                          setIsDirty(true);
+                          setNodes((nds) =>
+                            nds.map((n) =>
+                              n.id === selectedNode.id
+                                ? {
+                                    ...n,
+                                    data: {
+                                      ...n.data,
+                                      retry: {
+                                        maxAttempts: 2,
+                                        delayMs: 1000,
+                                        ...(n.data.retry || {}),
+                                        enabled: e.target.checked,
+                                      },
+                                    },
+                                  }
+                                : n
+                            )
+                          );
+                        }}
+                        className="h-4 w-4 accent-cyan-400"
+                      />
+                    </label>
+                    {selectedNode.data?.retry?.enabled && (
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <div>
+                          <label className="text-[10px] text-muted-foreground">Max Attempts</label>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={selectedNode.data?.retry?.maxAttempts ?? 2}
+                            onChange={(e) => {
+                              const maxAttempts = Number(e.target.value) || 1;
+                              setIsDirty(true);
+                              setNodes((nds) =>
+                                nds.map((n) =>
+                                  n.id === selectedNode.id
+                                    ? { ...n, data: { ...n.data, retry: { ...(n.data.retry || {}), enabled: true, maxAttempts } } }
+                                    : n
+                                )
+                              );
+                            }}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-muted-foreground">Delay (ms)</label>
+                          <Input
+                            type="number"
+                            min={100}
+                            max={60000}
+                            value={selectedNode.data?.retry?.delayMs ?? 1000}
+                            onChange={(e) => {
+                              const delayMs = Number(e.target.value) || 1000;
+                              setIsDirty(true);
+                              setNodes((nds) =>
+                                nds.map((n) =>
+                                  n.id === selectedNode.id
+                                    ? { ...n, data: { ...n.data, retry: { ...(n.data.retry || {}), enabled: true, delayMs } } }
+                                    : n
+                                )
+                              );
+                            }}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-muted-foreground">Timeout Override (ms)</label>
+                    <Input
+                      type="number"
+                      min={1000}
+                      max={300000}
+                      placeholder="Default (30000 ms)"
+                      value={selectedNode.data?.timeoutMs ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setIsDirty(true);
+                        setNodes((nds) =>
+                          nds.map((n) =>
+                            n.id === selectedNode.id
+                              ? { ...n, data: { ...n.data, timeoutMs: raw ? Number(raw) : undefined } }
+                              : n
+                          )
+                        );
+                      }}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--hairline)] bg-surface/40 px-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedNode.data?.continueOnError)}
+                        onChange={(e) => {
+                          setIsDirty(true);
+                          setNodes((nds) =>
+                            nds.map((n) =>
+                              n.id === selectedNode.id
+                                ? { ...n, data: { ...n.data, continueOnError: e.target.checked } }
+                                : n
+                            )
+                          );
+                        }}
+                        className="accent-cyan-400"
+                      />
+                      <span>Continue workflow if this node errors</span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--hairline)] bg-surface/40 px-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedNode.data?.executeOnce)}
+                        onChange={(e) => {
+                          setIsDirty(true);
+                          setNodes((nds) =>
+                            nds.map((n) =>
+                              n.id === selectedNode.id
+                                ? { ...n, data: { ...n.data, executeOnce: e.target.checked } }
+                                : n
+                            )
+                          );
+                        }}
+                        className="accent-cyan-400"
+                      />
+                      <span>Execute once across loops</span>
+                    </label>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-muted-foreground">Node Notes</label>
+                    <textarea
+                      rows={3}
+                      value={selectedNode.data?.notes || ''}
+                      onChange={(e) => {
+                        const notes = e.target.value;
+                        setIsDirty(true);
+                        setNodes((nds) =>
+                          nds.map((n) => (n.id === selectedNode.id ? { ...n, data: { ...n.data, notes } } : n))
+                        );
+                      }}
+                      placeholder="Document assumptions, credential notes, or owner..."
+                      className="w-full rounded-lg border border-[var(--hairline-strong)] bg-background/80 p-2 text-xs text-foreground"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-xl border border-[var(--hairline)] bg-background/50 p-4 text-center text-muted-foreground">
+                  Select a workflow node to configure execution settings.
                 </div>
               )}
             </div>
           ) : (
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+              {selectedNode && selectedNode.type !== 'stickyNote' && (
+                <div className="space-y-2 rounded-xl border border-[var(--hairline-strong)] bg-surface/60 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">Single-Node Test</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={testingNode}
+                      onClick={handleTestSelectedNode}
+                      className="h-7 px-2.5 text-[11px]"
+                    >
+                      {testingNode ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
+                      Test Step
+                    </Button>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground">Sample Context Input (JSON)</label>
+                    <textarea
+                      rows={2}
+                      value={testInputJson}
+                      onChange={(e) => setTestInputJson(e.target.value)}
+                      className="w-full rounded-md border border-[var(--hairline)] bg-background/80 p-1.5 font-mono text-[10px]"
+                    />
+                  </div>
+                  {nodeTestResult && (
+                    <div className="space-y-1">
+                      <div className={`font-mono text-[10.5px] ${nodeTestResult.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {nodeTestResult.ok
+                          ? `Passed (${nodeTestResult.durationMs}ms · port: ${nodeTestResult.selectedPort || 'output'})`
+                          : `Failed: ${nodeTestResult.error}`}
+                      </div>
+                      {nodeTestResult.output !== undefined && (
+                        <pre className="max-h-48 overflow-auto rounded-lg border border-[var(--hairline)] bg-background/90 p-2 font-mono text-[10px] text-foreground-secondary">
+                          {JSON.stringify(nodeTestResult.output, null, 2)}
+                        </pre>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               {validationResult && (
                 <div className="rounded-xl border border-[var(--hairline)] bg-background/60 p-3.5">
                   <div className="flex items-center gap-1.5 font-semibold text-foreground">
@@ -1107,6 +1762,62 @@ export function WorkflowEditorPage() {
           )}
         </div>
       </div>
+
+      <NodeReplaceModal
+        open={replaceModalOpen}
+        onClose={() => setReplaceModalOpen(false)}
+        workflowId={isNew ? 'new' : workflowId}
+        definition={buildDefinitionFromCanvas()}
+        selectedNode={selectedNode}
+        integrations={integrationsData?.integrations || []}
+        onApply={handleApplyNodeReplace}
+      />
+
+      <WorkflowSettingsModal
+        open={settingsModalOpen}
+        onClose={() => setSettingsModalOpen(false)}
+        workflowId={isNew ? 'new' : workflowId}
+        workflowName={wfMeta.name}
+        description={wfMeta.description}
+        folder={loadedData?.workflow?.folder || wfMeta.folder || 'General'}
+        tags={loadedData?.workflow?.tags_json || wfMeta.tags || []}
+        settings={wfMeta.settings || {}}
+        triggerConfig={
+          nodes.find((n) => n.data?.nodeType === 'trigger.schedule')?.data?.config || null
+        }
+        isScheduled={nodes.some((n) => n.data?.nodeType === 'trigger.schedule')}
+        workflows={allWorkflowsData?.workflows || []}
+        onApplied={({ workflow, localPayload }) => {
+          if (workflow) {
+            queryClient.invalidateQueries({ queryKey: ['workflow', workspaceId, workflowId] });
+            queryClient.invalidateQueries({ queryKey: ['workflows', workspaceId] });
+            pushLog('Updated workflow settings & schedule cleanly.', 'success');
+          } else if (localPayload) {
+            setIsDirty(true);
+            setWfMeta((m) => ({
+              ...m,
+              name: localPayload.name,
+              description: localPayload.description,
+              folder: localPayload.folder,
+              tags: localPayload.tags,
+              settings: localPayload.settings,
+            }));
+            pushLog('Updated local draft settings.', 'info');
+          }
+        }}
+      />
+
+      <VersionHistoryDrawer
+        open={historyDrawerOpen}
+        onClose={() => setHistoryDrawerOpen(false)}
+        workflowId={isNew ? 'new' : workflowId}
+        currentVersion={workflowVersion}
+        publishedVersion={publishedVersion}
+        onRestored={(restoredWf) => {
+          queryClient.invalidateQueries({ queryKey: ['workflow', workspaceId, workflowId] });
+          pushLog(`Restored checkpoint cleanly as v${restoredWf.current_version}.`, 'success');
+        }}
+      />
     </div>
   );
 }

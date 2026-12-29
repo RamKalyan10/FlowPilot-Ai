@@ -1,0 +1,6 @@
+-- FlowPilot AI — TiDB Cloud Postgres Schema Migration (006): Workflow Studio
+
+ALTER TABLE workflows ADD COLUMN IF NOT EXISTS published_version INT DEFAULT NULL;
+ALTER TABLE workflows ADD COLUMN IF NOT EXISTS folder VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE workflows ADD COLUMN IF NOT EXISTS is_favorite SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE workflows ADD COLUMN IF NOT EXISTS tags_json JSONB DEFAULT NULL;

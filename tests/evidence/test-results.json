@@ -1,0 +1,5671 @@
+{
+  "summary": {
+    "generatedAt": "2026-12-29T16:38:00.348Z",
+    "environment": "Isolated Sandbox Harness (live third-party APIs BLOCKED without test workspace tokens)",
+    "totals": {
+      "providersAudited": 34,
+      "totalTestsPlannedAndExecuted": 108,
+      "workflowTests": 86,
+      "workflowSandboxPassed": 57,
+      "workflowSandboxPartialDueToMissingOps": 29,
+      "workflowSandboxFailed": 0,
+      "liveCloudApisBlockedNoCredentials": 86,
+      "editingSuitePassed": 6,
+      "stressSuitePassed": 16
+    },
+    "complexity": {
+      "avgNodeCount": 4.99,
+      "maxNodeCount": 9,
+      "maxBatchTested": 1000,
+      "crossIntegrationWorkflowsVerified": 12,
+      "avgValidationMs": 1.25,
+      "avgExecutionMs": 3.27
+    }
+  },
+  "capabilityMatrix": [
+    {
+      "provider": "google",
+      "name": "Google Workspace (Gmail, Docs, Sheets, Forms, Calendar, Drive)",
+      "category": "Communication",
+      "authMethod": "oauth2",
+      "availableOperations": [
+        "trigger.email_event",
+        "gmail.list_messages",
+        "gmail.delete_messages",
+        "gmail.read_message",
+        "gmail.send_email",
+        "gmail.create_draft",
+        "sheets.read_values",
+        "sheets.append_rows",
+        "sheets.update_cells",
+        "calendar.list_events",
+        "calendar.create_event",
+        "drive.list_files",
+        "drive.upload_file",
+        "docs.create_document",
+        "docs.get_document",
+        "docs.append_text",
+        "forms.create_form",
+        "forms.get_form",
+        "forms.list_responses"
+      ],
+      "implementedOperations": [
+        "gmail.list_messages",
+        "gmail.delete_messages",
+        "gmail.read_message",
+        "gmail.send_email",
+        "gmail.create_draft",
+        "sheets.read_values",
+        "sheets.append_rows",
+        "sheets.update_cells",
+        "calendar.list_events",
+        "calendar.create_event",
+        "drive.list_files",
+        "drive.upload_file",
+        "docs.create_document",
+        "docs.get_document",
+        "docs.append_text",
+        "forms.create_form",
+        "forms.get_form",
+        "forms.list_responses"
+      ],
+      "missingOperations": [
+        "trigger.email_event",
+        "sheets.create_spreadsheet",
+        "sheets.add_tab",
+        "calendar.freebusy",
+        "calendar.add_attendees",
+        "forms.add_questions_batch",
+        "drive.create_folder_explicit"
+      ],
+      "unimplementedCatalogOps": [
+        "trigger.email_event"
+      ],
+      "missingRequestedOps": [
+        "sheets.create_spreadsheet",
+        "sheets.add_tab",
+        "calendar.freebusy",
+        "calendar.add_attendees",
+        "forms.add_questions_batch",
+        "drive.create_folder_explicit"
+      ],
+      "requiredPermissions": [
+        "openid",
+        "email",
+        "profile",
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/documents",
+        "https://www.googleapis.com/auth/spreadsheets",
+        "https://www.googleapis.com/auth/forms.body",
+        "https://www.googleapis.com/auth/forms.responses.readonly",
+        "https://www.googleapis.com/auth/calendar",
+        "https://www.googleapis.com/auth/drive.file",
+        "gmail.readonly",
+        "gmail.modify",
+        "gmail.send",
+        "gmail.compose"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "github",
+      "name": "GitHub",
+      "category": "Developer Tools",
+      "authMethod": "oauth2",
+      "availableOperations": [
+        "github.list_repositories",
+        "github.get_file",
+        "github.list_issues",
+        "github.create_issue",
+        "github.update_issue",
+        "github.list_pull_requests",
+        "github.create_comment"
+      ],
+      "implementedOperations": [
+        "github.list_repositories",
+        "github.get_file",
+        "github.list_issues",
+        "github.create_issue",
+        "github.update_issue",
+        "github.list_pull_requests",
+        "github.create_comment"
+      ],
+      "missingOperations": [
+        "github.list_commits",
+        "github.list_branches",
+        "github.create_release",
+        "github.list_workflow_runs",
+        "github.list_dependabot_alerts"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "github.list_commits",
+        "github.list_branches",
+        "github.create_release",
+        "github.list_workflow_runs",
+        "github.list_dependabot_alerts"
+      ],
+      "requiredPermissions": [
+        "repo",
+        "read:user",
+        "write:repo_hook"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "slack",
+      "name": "Slack",
+      "category": "Communication",
+      "authMethod": "oauth2",
+      "availableOperations": [
+        "slack.send_message",
+        "slack.list_channels"
+      ],
+      "implementedOperations": [
+        "slack.send_message",
+        "slack.list_channels"
+      ],
+      "missingOperations": [
+        "slack.read_channel_history",
+        "slack.add_reaction",
+        "slack.thread_reply",
+        "slack.schedule_message"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "slack.read_channel_history",
+        "slack.add_reaction",
+        "slack.thread_reply",
+        "slack.schedule_message"
+      ],
+      "requiredPermissions": [
+        "channels:read",
+        "chat:write",
+        "users:read"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "notion",
+      "name": "Notion",
+      "category": "Storage",
+      "authMethod": "oauth2 / api_key",
+      "availableOperations": [
+        "notion.search_pages",
+        "notion.create_page",
+        "notion.query_database"
+      ],
+      "implementedOperations": [
+        "notion.search_pages",
+        "notion.create_page",
+        "notion.query_database"
+      ],
+      "missingOperations": [
+        "notion.update_page",
+        "notion.append_blocks",
+        "notion.get_page"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "notion.update_page",
+        "notion.append_blocks",
+        "notion.get_page"
+      ],
+      "requiredPermissions": [
+        "read_content",
+        "insert_content",
+        "update_content"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "discord",
+      "name": "Discord",
+      "category": "Communication",
+      "authMethod": "bot_token",
+      "availableOperations": [
+        "discord.send_message"
+      ],
+      "implementedOperations": [
+        "discord.send_message"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "bot"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": false,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "webhooks",
+      "name": "Webhooks",
+      "category": "Developer Tools",
+      "authMethod": "hmac_secret",
+      "availableOperations": [],
+      "implementedOperations": [],
+      "missingOperations": [
+        "webhooks.respond_sync"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "webhooks.respond_sync"
+      ],
+      "requiredPermissions": [
+        "webhook:receive"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": false,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "telegram",
+      "name": "Telegram",
+      "category": "Communication",
+      "authMethod": "bot_token",
+      "availableOperations": [
+        "telegram.send_message",
+        "telegram.send_media",
+        "telegram.get_updates"
+      ],
+      "implementedOperations": [
+        "telegram.send_message",
+        "telegram.send_media",
+        "telegram.get_updates"
+      ],
+      "missingOperations": [
+        "telegram.edit_message",
+        "telegram.answer_callback_query"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "telegram.edit_message",
+        "telegram.answer_callback_query"
+      ],
+      "requiredPermissions": [
+        "bot_api"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "zoom",
+      "name": "Zoom",
+      "category": "Communication",
+      "authMethod": "oauth2",
+      "availableOperations": [
+        "zoom.get_current_user",
+        "zoom.list_meetings",
+        "zoom.get_meeting",
+        "zoom.create_meeting"
+      ],
+      "implementedOperations": [
+        "zoom.get_current_user",
+        "zoom.list_meetings",
+        "zoom.get_meeting",
+        "zoom.create_meeting"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "user:read:user",
+        "meeting:read:list_meetings",
+        "meeting:read:meeting",
+        "meeting:write:meeting"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "todoist",
+      "name": "Todoist",
+      "category": "Project Management",
+      "authMethod": "api_key / oauth2",
+      "availableOperations": [
+        "todoist.list_projects",
+        "todoist.list_tasks",
+        "todoist.create_task",
+        "todoist.update_task",
+        "todoist.complete_task",
+        "todoist.reopen_task",
+        "todoist.delete_task"
+      ],
+      "implementedOperations": [
+        "todoist.list_projects",
+        "todoist.list_tasks",
+        "todoist.create_task",
+        "todoist.update_task",
+        "todoist.complete_task",
+        "todoist.reopen_task",
+        "todoist.delete_task"
+      ],
+      "missingOperations": [
+        "todoist.list_completed_tasks",
+        "todoist.add_comment"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "todoist.list_completed_tasks",
+        "todoist.add_comment"
+      ],
+      "requiredPermissions": [
+        "data:read_write",
+        "data:delete"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "asana",
+      "name": "Asana",
+      "category": "Project Management",
+      "authMethod": "pat / oauth2",
+      "availableOperations": [
+        "asana.list_workspaces",
+        "asana.list_projects",
+        "asana.list_tasks",
+        "asana.create_task",
+        "asana.update_task"
+      ],
+      "implementedOperations": [
+        "asana.list_workspaces",
+        "asana.list_projects",
+        "asana.list_tasks",
+        "asana.create_task",
+        "asana.update_task"
+      ],
+      "missingOperations": [
+        "asana.create_project",
+        "asana.create_section",
+        "asana.create_subtask",
+        "asana.add_dependency"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "asana.create_project",
+        "asana.create_section",
+        "asana.create_subtask",
+        "asana.add_dependency"
+      ],
+      "requiredPermissions": [
+        "default"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "gitlab",
+      "name": "GitLab",
+      "category": "Developer Tools",
+      "authMethod": "pat / oauth2",
+      "availableOperations": [
+        "gitlab.list_projects",
+        "gitlab.list_issues",
+        "gitlab.create_issue",
+        "gitlab.update_issue",
+        "gitlab.list_merge_requests",
+        "gitlab.get_pipeline_status",
+        "gitlab.trigger_pipeline"
+      ],
+      "implementedOperations": [
+        "gitlab.list_projects",
+        "gitlab.list_issues",
+        "gitlab.create_issue",
+        "gitlab.update_issue",
+        "gitlab.list_merge_requests",
+        "gitlab.get_pipeline_status",
+        "gitlab.trigger_pipeline"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "api",
+        "read_user"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "bitbucket",
+      "name": "Bitbucket Cloud",
+      "category": "Developer Tools",
+      "authMethod": "oauth2 / api_key",
+      "availableOperations": [
+        "bitbucket.list_repositories",
+        "bitbucket.list_pull_requests",
+        "bitbucket.create_issue",
+        "bitbucket.list_pipelines",
+        "bitbucket.trigger_pipeline"
+      ],
+      "implementedOperations": [
+        "bitbucket.list_repositories",
+        "bitbucket.list_pull_requests",
+        "bitbucket.create_issue",
+        "bitbucket.list_pipelines",
+        "bitbucket.trigger_pipeline"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "repository",
+        "pullrequest",
+        "issue",
+        "pipeline:write"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "azure_devops",
+      "name": "Azure DevOps",
+      "category": "Developer Tools",
+      "authMethod": "pat",
+      "availableOperations": [
+        "azure_devops.list_projects",
+        "azure_devops.create_work_item",
+        "azure_devops.update_work_item",
+        "azure_devops.list_repositories",
+        "azure_devops.list_builds",
+        "azure_devops.trigger_pipeline"
+      ],
+      "implementedOperations": [
+        "azure_devops.list_projects",
+        "azure_devops.create_work_item",
+        "azure_devops.update_work_item",
+        "azure_devops.list_repositories",
+        "azure_devops.list_builds",
+        "azure_devops.trigger_pipeline"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "vso.work_write",
+        "vso.code",
+        "vso.build_execute"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "jenkins",
+      "name": "Jenkins",
+      "category": "Developer Tools",
+      "authMethod": "basic_token",
+      "availableOperations": [
+        "jenkins.list_jobs",
+        "jenkins.get_build_status",
+        "jenkins.get_build_log",
+        "jenkins.trigger_build"
+      ],
+      "implementedOperations": [
+        "jenkins.list_jobs",
+        "jenkins.get_build_status",
+        "jenkins.get_build_log",
+        "jenkins.trigger_build"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "job:read",
+        "job:build"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "vercel",
+      "name": "Vercel",
+      "category": "Developer Tools",
+      "authMethod": "oauth2 / api_key",
+      "availableOperations": [
+        "vercel.list_projects",
+        "vercel.list_deployments",
+        "vercel.get_deployment",
+        "vercel.trigger_deployment"
+      ],
+      "implementedOperations": [
+        "vercel.list_projects",
+        "vercel.list_deployments",
+        "vercel.get_deployment",
+        "vercel.trigger_deployment"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "deployments:read",
+        "deployments:write",
+        "projects:read"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "netlify",
+      "name": "Netlify",
+      "category": "Developer Tools",
+      "authMethod": "pat / oauth2",
+      "availableOperations": [
+        "netlify.list_sites",
+        "netlify.list_deploys",
+        "netlify.trigger_deploy"
+      ],
+      "implementedOperations": [
+        "netlify.list_sites",
+        "netlify.list_deploys",
+        "netlify.trigger_deploy"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "all"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "docker_hub",
+      "name": "Docker Hub",
+      "category": "Developer Tools",
+      "authMethod": "basic_token",
+      "availableOperations": [
+        "docker_hub.list_repositories",
+        "docker_hub.list_tags"
+      ],
+      "implementedOperations": [
+        "docker_hub.list_repositories",
+        "docker_hub.list_tags"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "repo:read"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "hubspot",
+      "name": "HubSpot",
+      "category": "CRM",
+      "authMethod": "api_key / oauth2",
+      "availableOperations": [
+        "hubspot.list_objects",
+        "hubspot.search_objects",
+        "hubspot.create_contact",
+        "hubspot.update_contact",
+        "hubspot.create_company",
+        "hubspot.create_deal"
+      ],
+      "implementedOperations": [
+        "hubspot.list_objects",
+        "hubspot.search_objects",
+        "hubspot.create_contact",
+        "hubspot.update_contact",
+        "hubspot.create_company",
+        "hubspot.create_deal"
+      ],
+      "missingOperations": [
+        "hubspot.create_association",
+        "hubspot.list_pipelines",
+        "hubspot.create_task_engagement"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "hubspot.create_association",
+        "hubspot.list_pipelines",
+        "hubspot.create_task_engagement"
+      ],
+      "requiredPermissions": [
+        "crm.objects.contacts.read",
+        "crm.objects.contacts.write",
+        "crm.objects.companies.read",
+        "crm.objects.companies.write",
+        "crm.objects.deals.read",
+        "crm.objects.deals.write"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "zoho_crm",
+      "name": "Zoho CRM",
+      "category": "CRM",
+      "authMethod": "oauth2",
+      "availableOperations": [
+        "zoho_crm.list_records",
+        "zoho_crm.search_records",
+        "zoho_crm.create_record",
+        "zoho_crm.update_record"
+      ],
+      "implementedOperations": [
+        "zoho_crm.list_records",
+        "zoho_crm.search_records",
+        "zoho_crm.create_record",
+        "zoho_crm.update_record"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "ZohoCRM.modules.ALL",
+        "ZohoCRM.settings.modules.READ"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "freshsales",
+      "name": "Freshsales",
+      "category": "CRM",
+      "authMethod": "api_key",
+      "availableOperations": [
+        "freshsales.search_records",
+        "freshsales.create_record",
+        "freshsales.update_record"
+      ],
+      "implementedOperations": [
+        "freshsales.search_records",
+        "freshsales.create_record",
+        "freshsales.update_record"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "box",
+      "name": "Box",
+      "category": "Storage",
+      "authMethod": "oauth2 / api_key",
+      "availableOperations": [
+        "box.list_folder",
+        "box.search_files",
+        "box.upload_file",
+        "box.download_file",
+        "box.create_folder",
+        "box.create_shared_link"
+      ],
+      "implementedOperations": [
+        "box.list_folder",
+        "box.search_files",
+        "box.upload_file",
+        "box.download_file",
+        "box.create_folder",
+        "box.create_shared_link"
+      ],
+      "missingOperations": [
+        "box.delete_file",
+        "box.move_file"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "box.delete_file",
+        "box.move_file"
+      ],
+      "requiredPermissions": [
+        "root_readwrite"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "miro",
+      "name": "Miro",
+      "category": "Storage",
+      "authMethod": "oauth2 / api_key",
+      "availableOperations": [
+        "miro.list_boards",
+        "miro.list_items",
+        "miro.create_sticky_note",
+        "miro.update_item"
+      ],
+      "implementedOperations": [
+        "miro.list_boards",
+        "miro.list_items",
+        "miro.create_sticky_note",
+        "miro.update_item"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "boards:read",
+        "boards:write"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "supabase",
+      "name": "Supabase",
+      "category": "Databases",
+      "authMethod": "api_key",
+      "availableOperations": [
+        "supabase.list_tables",
+        "supabase.select_rows",
+        "supabase.insert_rows",
+        "supabase.update_rows"
+      ],
+      "implementedOperations": [
+        "supabase.list_tables",
+        "supabase.select_rows",
+        "supabase.insert_rows",
+        "supabase.update_rows"
+      ],
+      "missingOperations": [
+        "supabase.auth_admin_manage",
+        "supabase.delete_rows"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "supabase.auth_admin_manage",
+        "supabase.delete_rows"
+      ],
+      "requiredPermissions": [
+        "postgrest.read",
+        "postgrest.write"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "postgresql",
+      "name": "PostgreSQL",
+      "category": "Databases",
+      "authMethod": "connection_string",
+      "availableOperations": [
+        "postgresql.list_tables",
+        "postgresql.execute_query",
+        "postgresql.insert_row",
+        "postgresql.update_rows",
+        "postgresql.delete_rows"
+      ],
+      "implementedOperations": [
+        "postgresql.list_tables",
+        "postgresql.execute_query",
+        "postgresql.insert_row",
+        "postgresql.update_rows",
+        "postgresql.delete_rows"
+      ],
+      "missingOperations": [
+        "postgresql.bulk_upsert_batch"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "postgresql.bulk_upsert_batch"
+      ],
+      "requiredPermissions": [
+        "db:read",
+        "db:write"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "mysql",
+      "name": "MySQL / TiDB",
+      "category": "Databases",
+      "authMethod": "connection_string",
+      "availableOperations": [
+        "mysql.list_tables",
+        "mysql.execute_query",
+        "mysql.insert_row",
+        "mysql.update_rows",
+        "mysql.delete_rows"
+      ],
+      "implementedOperations": [
+        "mysql.list_tables",
+        "mysql.execute_query",
+        "mysql.insert_row",
+        "mysql.update_rows",
+        "mysql.delete_rows"
+      ],
+      "missingOperations": [
+        "mysql.bulk_upsert_batch"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "mysql.bulk_upsert_batch"
+      ],
+      "requiredPermissions": [
+        "db:read",
+        "db:write"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "firebase",
+      "name": "Firebase (Firestore)",
+      "category": "Databases",
+      "authMethod": "service_account",
+      "availableOperations": [
+        "firebase.query_collection",
+        "firebase.get_document",
+        "firebase.create_document",
+        "firebase.update_document",
+        "firebase.delete_document"
+      ],
+      "implementedOperations": [
+        "firebase.query_collection",
+        "firebase.get_document",
+        "firebase.create_document",
+        "firebase.update_document",
+        "firebase.delete_document"
+      ],
+      "missingOperations": [
+        "firebase.auth_admin_manage"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "firebase.auth_admin_manage"
+      ],
+      "requiredPermissions": [
+        "datastore"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": false,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "mongodb_atlas",
+      "name": "MongoDB Atlas",
+      "category": "Databases",
+      "authMethod": "connection_string",
+      "availableOperations": [
+        "mongodb_atlas.list_collections",
+        "mongodb_atlas.find_documents",
+        "mongodb_atlas.aggregate",
+        "mongodb_atlas.insert_document",
+        "mongodb_atlas.update_document",
+        "mongodb_atlas.delete_document"
+      ],
+      "implementedOperations": [
+        "mongodb_atlas.list_collections",
+        "mongodb_atlas.find_documents",
+        "mongodb_atlas.aggregate",
+        "mongodb_atlas.insert_document",
+        "mongodb_atlas.update_document",
+        "mongodb_atlas.delete_document"
+      ],
+      "missingOperations": [
+        "mongodb_atlas.bulk_write"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "mongodb_atlas.bulk_write"
+      ],
+      "requiredPermissions": [
+        "db:read",
+        "db:write"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "redis",
+      "name": "Redis",
+      "category": "Databases",
+      "authMethod": "connection_string",
+      "availableOperations": [
+        "redis.get_key",
+        "redis.set_key",
+        "redis.delete_key",
+        "redis.key_metadata",
+        "redis.hash_operation",
+        "redis.list_operation"
+      ],
+      "implementedOperations": [
+        "redis.get_key",
+        "redis.set_key",
+        "redis.delete_key",
+        "redis.key_metadata",
+        "redis.hash_operation",
+        "redis.list_operation"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "redis:read",
+        "redis:write"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "google_bigquery",
+      "name": "Google BigQuery",
+      "category": "Data and Analytics",
+      "authMethod": "service_account",
+      "availableOperations": [
+        "google_bigquery.list_datasets",
+        "google_bigquery.list_tables",
+        "google_bigquery.execute_query"
+      ],
+      "implementedOperations": [
+        "google_bigquery.list_datasets",
+        "google_bigquery.list_tables",
+        "google_bigquery.execute_query"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "https://www.googleapis.com/auth/bigquery.readonly",
+        "https://www.googleapis.com/auth/bigquery"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": false,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "google_cloud_storage",
+      "name": "Google Cloud Storage",
+      "category": "Storage",
+      "authMethod": "service_account",
+      "availableOperations": [
+        "google_cloud_storage.list_buckets",
+        "google_cloud_storage.list_objects",
+        "google_cloud_storage.get_object",
+        "google_cloud_storage.upload_object"
+      ],
+      "implementedOperations": [
+        "google_cloud_storage.list_buckets",
+        "google_cloud_storage.list_objects",
+        "google_cloud_storage.get_object",
+        "google_cloud_storage.upload_object"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "https://www.googleapis.com/auth/devstorage.read_only",
+        "https://www.googleapis.com/auth/devstorage.read_write"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "tally",
+      "name": "Tally",
+      "category": "Forms",
+      "authMethod": "api_key",
+      "availableOperations": [
+        "tally.list_forms",
+        "tally.list_submissions",
+        "tally.get_submission"
+      ],
+      "implementedOperations": [
+        "tally.list_forms",
+        "tally.list_submissions",
+        "tally.get_submission"
+      ],
+      "missingOperations": [
+        "tally.list_questions"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "tally.list_questions"
+      ],
+      "requiredPermissions": [
+        "forms:read",
+        "submissions:read",
+        "webhooks:write"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "zoho_books",
+      "name": "Zoho Books",
+      "category": "Finance",
+      "authMethod": "oauth2",
+      "availableOperations": [
+        "zoho_books.list_organizations",
+        "zoho_books.list_contacts",
+        "zoho_books.list_invoices",
+        "zoho_books.get_invoice",
+        "zoho_books.list_expenses",
+        "zoho_books.create_invoice",
+        "zoho_books.update_invoice"
+      ],
+      "implementedOperations": [
+        "zoho_books.list_organizations",
+        "zoho_books.list_contacts",
+        "zoho_books.list_invoices",
+        "zoho_books.get_invoice",
+        "zoho_books.list_expenses",
+        "zoho_books.create_invoice",
+        "zoho_books.update_invoice"
+      ],
+      "missingOperations": [],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [],
+      "requiredPermissions": [
+        "ZohoBooks.fullaccess.all"
+      ],
+      "hasServerEnvConfig": true,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "google_gemini",
+      "name": "Google Gemini",
+      "category": "AI Providers",
+      "authMethod": "api_key",
+      "availableOperations": [
+        "google_gemini.list_models",
+        "google_gemini.generate_text",
+        "google_gemini.generate_structured"
+      ],
+      "implementedOperations": [
+        "google_gemini.list_models",
+        "google_gemini.generate_text",
+        "google_gemini.generate_structured"
+      ],
+      "missingOperations": [
+        "google_gemini.count_tokens"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "google_gemini.count_tokens"
+      ],
+      "requiredPermissions": [
+        "models.list",
+        "models.generateContent"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    },
+    {
+      "provider": "groq",
+      "name": "Groq",
+      "category": "AI Providers",
+      "authMethod": "api_key",
+      "availableOperations": [
+        "groq.list_models",
+        "groq.generate_text",
+        "groq.generate_structured"
+      ],
+      "implementedOperations": [
+        "groq.list_models",
+        "groq.generate_text",
+        "groq.generate_structured"
+      ],
+      "missingOperations": [
+        "groq.transcribe_audio"
+      ],
+      "unimplementedCatalogOps": [],
+      "missingRequestedOps": [
+        "groq.transcribe_audio"
+      ],
+      "requiredPermissions": [
+        "models:read",
+        "chat:completions"
+      ],
+      "hasServerEnvConfig": false,
+      "testableInSandbox": true,
+      "liveCredentialsAvailable": false,
+      "hasAutomatedTests": true,
+      "liveExecutionEvidence": false
+    }
+  ],
+  "workflowEvidence": [
+    {
+      "testId": "GGL-01",
+      "category": "Google Workspace",
+      "name": "Automated business intelligence report",
+      "workflowId": "wf-ggl-01",
+      "runId": "run-814173e0",
+      "nodeCount": 7,
+      "validationMs": 21.38,
+      "executionMs": 4.81,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.schedule",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1.1
+        },
+        {
+          "nodeId": "n1",
+          "nodeType": "sheets.read_values",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1.15
+        },
+        {
+          "nodeId": "n2",
+          "nodeType": "drive.list_files",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.2
+        },
+        {
+          "nodeId": "n3",
+          "nodeType": "data.merge",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        },
+        {
+          "nodeId": "n4",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.11
+        },
+        {
+          "nodeId": "n5",
+          "nodeType": "docs.create_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.23
+        },
+        {
+          "nodeId": "n6",
+          "nodeType": "gmail.send_email",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.65
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GGL-02",
+      "category": "Google Workspace",
+      "name": "Spreadsheet reconciliation with approval",
+      "workflowId": "wf-ggl-02",
+      "runId": "run-21819247",
+      "nodeCount": 7,
+      "validationMs": 6.51,
+      "executionMs": 0.62,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "sheets.read_values",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "s2",
+          "nodeType": "sheets.read_values",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "m1",
+          "nodeType": "data.merge",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.14
+        },
+        {
+          "nodeId": "a1",
+          "nodeType": "ai.structured_output",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "w1",
+          "nodeType": "sheets.append_rows",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        }
+      ],
+      "missingOps": [
+        "sheets.create_spreadsheet",
+        "sheets.add_tab"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GGL-03",
+      "category": "Google Workspace",
+      "name": "Automated calendar coordination",
+      "workflowId": "wf-ggl-03",
+      "runId": "run-ab7ced90",
+      "nodeCount": 6,
+      "validationMs": 1.85,
+      "executionMs": 0.6,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "c1",
+          "nodeType": "calendar.list_events",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.35
+        },
+        {
+          "nodeId": "c2",
+          "nodeType": "calendar.create_event",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "d1",
+          "nodeType": "docs.create_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        }
+      ],
+      "missingOps": [
+        "calendar.freebusy",
+        "calendar.add_attendees"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GGL-04",
+      "category": "Google Workspace",
+      "name": "Multi-document reporting from Drive folder",
+      "workflowId": "wf-ggl-04",
+      "runId": "run-9a27d3b2",
+      "nodeCount": 7,
+      "validationMs": 2.82,
+      "executionMs": 0.96,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "dr1",
+          "nodeType": "drive.list_files",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "gd1",
+          "nodeType": "docs.get_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "gd1",
+          "nodeType": "docs.get_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "lp1",
+          "nodeType": "logic.loop",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1
+        },
+        {
+          "nodeId": "sum1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        },
+        {
+          "nodeId": "doc1",
+          "nodeType": "docs.create_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GGL-05",
+      "category": "Google Workspace",
+      "name": "Scheduled spreadsheet monitoring & diff notification",
+      "workflowId": "wf-ggl-05",
+      "runId": "run-162a63de",
+      "nodeCount": 6,
+      "validationMs": 3.59,
+      "executionMs": 5.45,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.schedule",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "r1",
+          "nodeType": "redis.get_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 3.82
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "sheets.read_values",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.extract",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        },
+        {
+          "nodeId": "m1",
+          "nodeType": "gmail.send_email",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.1
+        },
+        {
+          "nodeId": "r2",
+          "nodeType": "redis.set_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1.25
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GGL-06",
+      "category": "Google Workspace",
+      "name": "Automated department report distribution",
+      "workflowId": "wf-ggl-06",
+      "runId": "run-833aad2e",
+      "nodeCount": 6,
+      "validationMs": 0.74,
+      "executionMs": 0.48,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "sheets.read_values",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "f1",
+          "nodeType": "data.filter",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.15
+        },
+        {
+          "nodeId": "d1",
+          "nodeType": "docs.create_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "g1",
+          "nodeType": "docs.get_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "m1",
+          "nodeType": "gmail.send_email",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GGL-07",
+      "category": "Google Workspace",
+      "name": "Google Forms creation and response processing",
+      "workflowId": "wf-ggl-07",
+      "runId": "run-26ce71a7",
+      "nodeCount": 5,
+      "validationMs": 1.44,
+      "executionMs": 0.2,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "fm1",
+          "nodeType": "forms.create_form",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "fm2",
+          "nodeType": "forms.get_form",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "fm3",
+          "nodeType": "forms.list_responses",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [
+        "forms.add_questions_batch"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GIT-01",
+      "category": "GitHub",
+      "name": "Repository health intelligence",
+      "workflowId": "wf-git-01",
+      "runId": "run-85235f5c",
+      "nodeCount": 5,
+      "validationMs": 4.62,
+      "executionMs": 0.32,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "i1",
+          "nodeType": "github.list_issues",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        },
+        {
+          "nodeId": "p1",
+          "nodeType": "github.list_pull_requests",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "a1",
+          "nodeType": "ai.structured_output",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "c1",
+          "nodeType": "github.create_issue",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        }
+      ],
+      "missingOps": [
+        "github.list_branches",
+        "github.list_commits",
+        "github.list_workflow_runs"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GIT-02",
+      "category": "GitHub",
+      "name": "Release automation with approval",
+      "workflowId": "wf-git-02",
+      "runId": "run-30422598",
+      "nodeCount": 5,
+      "validationMs": 0.1,
+      "executionMs": 0.29,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "p1",
+          "nodeType": "github.list_pull_requests",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        },
+        {
+          "nodeId": "a1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "i1",
+          "nodeType": "github.create_issue",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        }
+      ],
+      "missingOps": [
+        "github.list_commits",
+        "github.create_release"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GIT-03",
+      "category": "GitHub",
+      "name": "Automated issue triage & routing",
+      "workflowId": "wf-git-03",
+      "runId": "run-4f9ed861",
+      "nodeCount": 4,
+      "validationMs": 2.98,
+      "executionMs": 0.22,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.app_event",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "u1",
+          "nodeType": "github.update_issue",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "cm1",
+          "nodeType": "github.create_comment",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GIT-04",
+      "category": "GitHub",
+      "name": "Pull request review coordination",
+      "workflowId": "wf-git-04",
+      "runId": "run-0f8d99af",
+      "nodeCount": 4,
+      "validationMs": 0.68,
+      "executionMs": 0.27,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "p1",
+          "nodeType": "github.list_pull_requests",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "a1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        }
+      ],
+      "missingOps": [
+        "github.list_workflow_runs"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GIT-05",
+      "category": "GitHub",
+      "name": "Cross-repository dependency management",
+      "workflowId": "wf-git-05",
+      "runId": "run-4c9cde00",
+      "nodeCount": 5,
+      "validationMs": 1.17,
+      "executionMs": 4.93,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "r1",
+          "nodeType": "github.list_repositories",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "f1",
+          "nodeType": "github.get_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 4.23
+        },
+        {
+          "nodeId": "f1",
+          "nodeType": "github.get_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.48
+        },
+        {
+          "nodeId": "lp1",
+          "nodeType": "logic.loop",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1
+        },
+        {
+          "nodeId": "a1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        }
+      ],
+      "missingOps": [
+        "github.list_dependabot_alerts"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GIT-06",
+      "category": "GitHub",
+      "name": "Commit-to-release traceability",
+      "workflowId": "wf-git-06",
+      "runId": "run-ed1d822e",
+      "nodeCount": 4,
+      "validationMs": 0.06,
+      "executionMs": 0.11,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "i1",
+          "nodeType": "github.list_issues",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "p1",
+          "nodeType": "github.list_pull_requests",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "a1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        }
+      ],
+      "missingOps": [
+        "github.list_commits",
+        "github.list_releases"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "GIT-07",
+      "category": "GitHub",
+      "name": "Automated project documentation audit",
+      "workflowId": "wf-git-07",
+      "runId": "run-61a0fd71",
+      "nodeCount": 6,
+      "validationMs": 1.55,
+      "executionMs": 0.63,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "g1",
+          "nodeType": "github.get_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.37
+        },
+        {
+          "nodeId": "i1",
+          "nodeType": "github.list_issues",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "a1",
+          "nodeType": "ai.generate_text",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "cm1",
+          "nodeType": "github.create_comment",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        }
+      ],
+      "missingOps": [
+        "github.create_pull_request",
+        "github.update_file"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "SLK-01",
+      "category": "Slack",
+      "name": "Intelligent incident management",
+      "workflowId": "wf-slk-01",
+      "runId": "run-2785df04",
+      "nodeCount": 4,
+      "validationMs": 0.64,
+      "executionMs": 0.41,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.app_event",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "db1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.29
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        }
+      ],
+      "missingOps": [
+        "slack.read_channel_history",
+        "slack.thread_reply"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "SLK-02",
+      "category": "Slack",
+      "name": "Weekly team intelligence report",
+      "workflowId": "wf-slk-02",
+      "runId": "run-efd92901",
+      "nodeCount": 4,
+      "validationMs": 0.32,
+      "executionMs": 0.12,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "ch1",
+          "nodeType": "slack.list_channels",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [
+        "slack.read_channel_history"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "SLK-03",
+      "category": "Slack",
+      "name": "Multi-stage approval management",
+      "workflowId": "wf-slk-03",
+      "runId": "run-457d50fe",
+      "nodeCount": 5,
+      "validationMs": 1.63,
+      "executionMs": 0.49,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "h1",
+          "nodeType": "http.request",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.28
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "SLK-04",
+      "category": "Slack",
+      "name": "Cross-application notification router",
+      "workflowId": "wf-slk-04",
+      "runId": "run-c5ef0979",
+      "nodeCount": 5,
+      "validationMs": 1.49,
+      "executionMs": 0.16,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "sw1",
+          "nodeType": "logic.switch",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        },
+        {
+          "nodeId": "s2",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "SLK-05",
+      "category": "Slack",
+      "name": "Automated daily project standup",
+      "workflowId": "wf-slk-05",
+      "runId": "run-dae7ad2e",
+      "nodeCount": 5,
+      "validationMs": 0.53,
+      "executionMs": 1.16,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.schedule",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "p1",
+          "nodeType": "github.list_pull_requests",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "a1",
+          "nodeType": "asana.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.9
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "SLK-06",
+      "category": "Slack",
+      "name": "Incident escalation timer",
+      "workflowId": "wf-slk-06",
+      "runId": "run-0bc7ba36",
+      "nodeCount": 6,
+      "validationMs": 0.81,
+      "executionMs": 0.26,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "dl1",
+          "nodeType": "control.delay",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "rk1",
+          "nodeType": "redis.get_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "s2",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "NOT-01",
+      "category": "Notion",
+      "name": "Automated knowledge management",
+      "workflowId": "wf-not-01",
+      "runId": "run-13b04be5",
+      "nodeCount": 5,
+      "validationMs": 1.44,
+      "executionMs": 0.73,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "g1",
+          "nodeType": "github.get_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.52
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "ns1",
+          "nodeType": "notion.search_pages",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "nc1",
+          "nodeType": "notion.create_page",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "NOT-02",
+      "category": "Notion",
+      "name": "Project documentation synchronisation",
+      "workflowId": "wf-not-02",
+      "runId": "run-124bd443",
+      "nodeCount": 6,
+      "validationMs": 0.52,
+      "executionMs": 0.12,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "nq1",
+          "nodeType": "notion.query_database",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "gi1",
+          "nodeType": "github.list_issues",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "nc1",
+          "nodeType": "notion.create_page",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [
+        "notion.update_page"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "NOT-03",
+      "category": "Notion",
+      "name": "Project execution dashboard page",
+      "workflowId": "wf-not-03",
+      "runId": "run-f8310ee0",
+      "nodeCount": 5,
+      "validationMs": 0.05,
+      "executionMs": 0.32,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "nq1",
+          "nodeType": "notion.query_database",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "as1",
+          "nodeType": "asana.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.23
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "nc1",
+          "nodeType": "notion.create_page",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "NOT-04",
+      "category": "Notion",
+      "name": "Meeting-to-project automation",
+      "workflowId": "wf-not-04",
+      "runId": "run-73da058d",
+      "nodeCount": 4,
+      "validationMs": 0.04,
+      "executionMs": 0.07,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.extract",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "nc1",
+          "nodeType": "notion.create_page",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "NOT-05",
+      "category": "Notion",
+      "name": "Knowledge base maintenance",
+      "workflowId": "wf-not-05",
+      "runId": "run-3816898b",
+      "nodeCount": 4,
+      "validationMs": 0.03,
+      "executionMs": 0.06,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "ns1",
+          "nodeType": "notion.search_pages",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "nc1",
+          "nodeType": "notion.create_page",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        }
+      ],
+      "missingOps": [
+        "notion.get_page",
+        "notion.update_page"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "WH-01",
+      "category": "Webhooks",
+      "name": "Universal event ingestion & invalid dead-letter storage",
+      "workflowId": "wf-wh-01",
+      "runId": "run-b6592070",
+      "nodeCount": 5,
+      "validationMs": 1.04,
+      "executionMs": 0.28,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "v1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        },
+        {
+          "nodeId": "dlq",
+          "nodeType": "mongodb_atlas.insert_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.15
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "WH-02",
+      "category": "Webhooks",
+      "name": "Multi-system transaction coordination with idempotency guard",
+      "workflowId": "wf-wh-02",
+      "runId": "run-84441b9d",
+      "nodeCount": 5,
+      "validationMs": 0.1,
+      "executionMs": 0.25,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "r1",
+          "nodeType": "redis.get_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "r2",
+          "nodeType": "redis.set_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "WH-03",
+      "category": "Webhooks",
+      "name": "Dynamic webhook router dispatching sub-workflows",
+      "workflowId": "wf-wh-03",
+      "runId": "run-2f4f8cdb",
+      "nodeCount": 3,
+      "validationMs": 0.04,
+      "executionMs": 0.27,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        },
+        {
+          "nodeId": "sw1",
+          "nodeType": "logic.switch",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "http1",
+          "nodeType": "http.request",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.14
+        }
+      ],
+      "missingOps": [
+        "webhooks.respond_sync"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "WH-04",
+      "category": "Webhooks",
+      "name": "Webhook aggregation barrier",
+      "workflowId": "wf-wh-04",
+      "runId": "run-cfebf651",
+      "nodeCount": 5,
+      "validationMs": 1.46,
+      "executionMs": 0.35,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "m1",
+          "nodeType": "mongodb_atlas.insert_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        },
+        {
+          "nodeId": "m2",
+          "nodeType": "mongodb_atlas.find_documents",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        }
+      ],
+      "missingOps": [
+        "webhooks.aggregator_barrier"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "WH-05",
+      "category": "Webhooks",
+      "name": "Delayed out-of-order event reconciliation",
+      "workflowId": "wf-wh-05",
+      "runId": "run-42f23c4d",
+      "nodeCount": 5,
+      "validationMs": 0.08,
+      "executionMs": 0.38,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        },
+        {
+          "nodeId": "d1",
+          "nodeType": "control.delay",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "m1",
+          "nodeType": "mongodb_atlas.find_documents",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        },
+        {
+          "nodeId": "a1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "g1",
+          "nodeType": "gmail.send_email",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TEL-01",
+      "category": "Telegram",
+      "name": "Conversational operations assistant",
+      "workflowId": "wf-tel-01",
+      "runId": "run-401f465a",
+      "nodeCount": 5,
+      "validationMs": 2.16,
+      "executionMs": 1,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.app_event",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "tg0",
+          "nodeType": "telegram.get_updates",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.57
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "tg1",
+          "nodeType": "telegram.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.31
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TEL-02",
+      "category": "Telegram",
+      "name": "Telegram approval gate workflow",
+      "workflowId": "wf-tel-02",
+      "runId": "run-f60de730",
+      "nodeCount": 4,
+      "validationMs": 0.84,
+      "executionMs": 0.55,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "tg1",
+          "nodeType": "telegram.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.41
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "db1",
+          "nodeType": "postgresql.update_rows",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        }
+      ],
+      "missingOps": [
+        "telegram.answer_callback_query"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TEL-03",
+      "category": "Telegram",
+      "name": "Daily business digest via Telegram",
+      "workflowId": "wf-tel-03",
+      "runId": "run-dc641aa7",
+      "nodeCount": 5,
+      "validationMs": 1.86,
+      "executionMs": 2.42,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.schedule",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.73
+        },
+        {
+          "nodeId": "td1",
+          "nodeType": "todoist.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1.19
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "tg1",
+          "nodeType": "telegram.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.31
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TEL-04",
+      "category": "Telegram",
+      "name": "Interactive workflow controls",
+      "workflowId": "wf-tel-04",
+      "runId": "run-3b0f55ea",
+      "nodeCount": 4,
+      "validationMs": 0.17,
+      "executionMs": 0.45,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.11
+        },
+        {
+          "nodeId": "h1",
+          "nodeType": "http.request",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.1
+        },
+        {
+          "nodeId": "tg1",
+          "nodeType": "telegram.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.16
+        }
+      ],
+      "missingOps": [
+        "telegram.edit_message"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TEL-05",
+      "category": "Telegram",
+      "name": "Scheduled reminder and escalation system",
+      "workflowId": "wf-tel-05",
+      "runId": "run-a18a7cbc",
+      "nodeCount": 4,
+      "validationMs": 0.04,
+      "executionMs": 0.37,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.schedule",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "td1",
+          "nodeType": "todoist.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.15
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "tg1",
+          "nodeType": "telegram.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.12
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "ASN-01",
+      "category": "Asana",
+      "name": "Complete project creation from brief",
+      "workflowId": "wf-asn-01",
+      "runId": "run-52feb55f",
+      "nodeCount": 5,
+      "validationMs": 2.1,
+      "executionMs": 1.3,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.structured_output",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "aw1",
+          "nodeType": "asana.list_workspaces",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.33
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "asana.list_projects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.52
+        },
+        {
+          "nodeId": "at1",
+          "nodeType": "asana.create_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.31
+        }
+      ],
+      "missingOps": [
+        "asana.create_project",
+        "asana.create_section",
+        "asana.create_subtask",
+        "asana.add_dependency"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "ASN-02",
+      "category": "Asana",
+      "name": "Team resource allocation with approval",
+      "workflowId": "wf-asn-02",
+      "runId": "run-448ed91f",
+      "nodeCount": 5,
+      "validationMs": 1.69,
+      "executionMs": 0.61,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "at1",
+          "nodeType": "asana.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.28
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "au1",
+          "nodeType": "asana.update_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.21
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "ASN-03",
+      "category": "Asana",
+      "name": "Cross-project dependency monitoring",
+      "workflowId": "wf-asn-03",
+      "runId": "run-218c21f3",
+      "nodeCount": 4,
+      "validationMs": 0.05,
+      "executionMs": 0.23,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "at1",
+          "nodeType": "asana.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.14
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.extract",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [
+        "asana.get_dependencies"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "ASN-04",
+      "category": "Asana",
+      "name": "Weekly project status reporting",
+      "workflowId": "wf-asn-04",
+      "runId": "run-f73b3856",
+      "nodeCount": 4,
+      "validationMs": 0.04,
+      "executionMs": 0.27,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.schedule",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "at1",
+          "nodeType": "asana.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.13
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "gmail.send_email",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "ASN-05",
+      "category": "Asana",
+      "name": "Cross-project task synchronization (Asana <-> Todoist)",
+      "workflowId": "wf-asn-05",
+      "runId": "run-31be3427",
+      "nodeCount": 6,
+      "validationMs": 1.35,
+      "executionMs": 0.9,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "as1",
+          "nodeType": "asana.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.17
+        },
+        {
+          "nodeId": "td1",
+          "nodeType": "todoist.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.28
+        },
+        {
+          "nodeId": "mg1",
+          "nodeType": "data.merge",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "td2",
+          "nodeType": "todoist.create_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.23
+        },
+        {
+          "nodeId": "rk1",
+          "nodeType": "redis.set_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TDO-01",
+      "category": "Todoist",
+      "name": "Dynamic productivity planner",
+      "workflowId": "wf-tdo-01",
+      "runId": "run-fff54fe9",
+      "nodeCount": 4,
+      "validationMs": 0.56,
+      "executionMs": 0.49,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.structured_output",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "tp1",
+          "nodeType": "todoist.list_projects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.23
+        },
+        {
+          "nodeId": "tc1",
+          "nodeType": "todoist.create_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.18
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TDO-02",
+      "category": "Todoist",
+      "name": "Cross-platform task sync (Todoist -> Asana)",
+      "workflowId": "wf-tdo-02",
+      "runId": "run-23ed5ec5",
+      "nodeCount": 4,
+      "validationMs": 0.96,
+      "executionMs": 0.62,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "tl1",
+          "nodeType": "todoist.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.21
+        },
+        {
+          "nodeId": "ac1",
+          "nodeType": "asana.create_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.2
+        },
+        {
+          "nodeId": "tu1",
+          "nodeType": "todoist.update_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.16
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TDO-03",
+      "category": "Todoist",
+      "name": "Overdue task recovery with approval",
+      "workflowId": "wf-tdo-03",
+      "runId": "run-d2112efa",
+      "nodeCount": 5,
+      "validationMs": 0.07,
+      "executionMs": 0.44,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "tl1",
+          "nodeType": "todoist.list_tasks",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.19
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "tu1",
+          "nodeType": "todoist.update_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.18
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TDO-04",
+      "category": "Todoist",
+      "name": "Recurring project review tasks",
+      "workflowId": "wf-tdo-04",
+      "runId": "run-f702b1cb",
+      "nodeCount": 3,
+      "validationMs": 0.04,
+      "executionMs": 0.2,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.schedule",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "tc1",
+          "nodeType": "todoist.create_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.15
+        },
+        {
+          "nodeId": "s1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "HUB-01",
+      "category": "HubSpot & CRM",
+      "name": "Complete lead qualification & dedup",
+      "workflowId": "wf-hub-01",
+      "runId": "run-f7e3f8fe",
+      "nodeCount": 6,
+      "validationMs": 2.24,
+      "executionMs": 0.9,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "hs1",
+          "nodeType": "hubspot.search_objects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.74
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        }
+      ],
+      "missingOps": [
+        "hubspot.create_association"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "HUB-02",
+      "category": "HubSpot & CRM",
+      "name": "Customer churn risk detection",
+      "workflowId": "wf-hub-02",
+      "runId": "run-15d529b6",
+      "nodeCount": 4,
+      "validationMs": 1.04,
+      "executionMs": 0.46,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "hl1",
+          "nodeType": "hubspot.list_objects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.23
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.structured_output",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "as1",
+          "nodeType": "asana.create_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.15
+        }
+      ],
+      "missingOps": [
+        "hubspot.list_engagements"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "HUB-03",
+      "category": "HubSpot & CRM",
+      "name": "Sales pipeline forecast intelligence",
+      "workflowId": "wf-hub-03",
+      "runId": "run-69d26c82",
+      "nodeCount": 4,
+      "validationMs": 0.05,
+      "executionMs": 0.23,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "hl1",
+          "nodeType": "hubspot.list_objects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.14
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "gmail.send_email",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        }
+      ],
+      "missingOps": [
+        "hubspot.list_pipelines"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "HUB-04",
+      "category": "HubSpot & CRM",
+      "name": "Customer lifecycle automation",
+      "workflowId": "wf-hub-04",
+      "runId": "run-075429a4",
+      "nodeCount": 4,
+      "validationMs": 0.99,
+      "executionMs": 0.42,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "hs1",
+          "nodeType": "hubspot.search_objects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.2
+        },
+        {
+          "nodeId": "hu1",
+          "nodeType": "hubspot.update_contact",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.15
+        },
+        {
+          "nodeId": "d1",
+          "nodeType": "docs.create_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "HUB-05",
+      "category": "HubSpot & CRM",
+      "name": "CRM data quality audit with approval",
+      "workflowId": "wf-hub-05",
+      "runId": "run-564ae43f",
+      "nodeCount": 5,
+      "validationMs": 0.08,
+      "executionMs": 0.45,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "hl1",
+          "nodeType": "hubspot.list_objects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.19
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.structured_output",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "hu1",
+          "nodeType": "hubspot.update_contact",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.13
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "DB-01",
+      "category": "PostgreSQL & MySQL",
+      "name": "Complex business intelligence via read-only SQL",
+      "workflowId": "wf-db-01",
+      "runId": "run-51d20ff9",
+      "nodeCount": 4,
+      "validationMs": 0.05,
+      "executionMs": 0.36,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.27
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "d1",
+          "nodeType": "docs.create_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "DB-02",
+      "category": "PostgreSQL & MySQL",
+      "name": "Large-scale data ingestion with checkpoints",
+      "workflowId": "wf-db-02",
+      "runId": "run-bf0eb246",
+      "nodeCount": 5,
+      "validationMs": 1.62,
+      "executionMs": 0.38,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        },
+        {
+          "nodeId": "mp1",
+          "nodeType": "data.map",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.15
+        },
+        {
+          "nodeId": "my1",
+          "nodeType": "mysql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "rk1",
+          "nodeType": "redis.set_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [
+        "postgresql.bulk_upsert_batch",
+        "mysql.bulk_upsert_batch"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "DB-03",
+      "category": "PostgreSQL & MySQL",
+      "name": "Read-only transaction anomaly investigation",
+      "workflowId": "wf-db-03",
+      "runId": "run-7b53e311",
+      "nodeCount": 4,
+      "validationMs": 0.06,
+      "executionMs": 0.16,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.structured_output",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "DB-04",
+      "category": "PostgreSQL & MySQL",
+      "name": "PostgreSQL <-> MySQL synchronization & conflict log",
+      "workflowId": "wf-db-04",
+      "runId": "run-45b3a228",
+      "nodeCount": 5,
+      "validationMs": 1.83,
+      "executionMs": 0.2,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "my1",
+          "nodeType": "mysql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "mg1",
+          "nodeType": "data.merge",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "my2",
+          "nodeType": "mysql.update_rows",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "DB-05",
+      "category": "PostgreSQL & MySQL",
+      "name": "Incremental checkpointed reporting",
+      "workflowId": "wf-db-05",
+      "runId": "run-5ad7a09c",
+      "nodeCount": 5,
+      "validationMs": 0.05,
+      "executionMs": 0.15,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "rk1",
+          "nodeType": "redis.get_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "pg2",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "rk2",
+          "nodeType": "redis.set_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "DB-06",
+      "category": "PostgreSQL & MySQL",
+      "name": "Automated database backup verification",
+      "workflowId": "wf-db-06",
+      "runId": "run-08f5b0c6",
+      "nodeCount": 4,
+      "validationMs": 0.05,
+      "executionMs": 0.11,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "gmail.send_email",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "MNG-01",
+      "category": "MongoDB Atlas",
+      "name": "Batch document processing & rejection collection",
+      "workflowId": "wf-mng-01",
+      "runId": "run-b961a18a",
+      "nodeCount": 4,
+      "validationMs": 0.04,
+      "executionMs": 0.14,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "mf1",
+          "nodeType": "mongodb_atlas.find_documents",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "df1",
+          "nodeType": "data.filter",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "mi1",
+          "nodeType": "mongodb_atlas.insert_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [
+        "mongodb_atlas.bulk_write"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "MNG-02",
+      "category": "MongoDB Atlas",
+      "name": "Cross-collection integrity analysis",
+      "workflowId": "wf-mng-02",
+      "runId": "run-c75804c9",
+      "nodeCount": 3,
+      "validationMs": 0.82,
+      "executionMs": 0.2,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "ma1",
+          "nodeType": "mongodb_atlas.aggregate",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.12
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "MNG-03",
+      "category": "MongoDB Atlas",
+      "name": "Document version management & conflict update",
+      "workflowId": "wf-mng-03",
+      "runId": "run-76487fac",
+      "nodeCount": 3,
+      "validationMs": 0.77,
+      "executionMs": 0.11,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "mf1",
+          "nodeType": "mongodb_atlas.find_documents",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "mu1",
+          "nodeType": "mongodb_atlas.update_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "MNG-04",
+      "category": "MongoDB Atlas",
+      "name": "AI document classification with Redis checkpoint",
+      "workflowId": "wf-mng-04",
+      "runId": "run-a3a6ace1",
+      "nodeCount": 4,
+      "validationMs": 1.01,
+      "executionMs": 1.13,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "mf1",
+          "nodeType": "mongodb_atlas.find_documents",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.92
+        },
+        {
+          "nodeId": "rk1",
+          "nodeType": "redis.set_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "AUTH-01",
+      "category": "Supabase & Firebase",
+      "name": "User onboarding pipeline",
+      "workflowId": "wf-auth-01",
+      "runId": "run-1d5c4d10",
+      "nodeCount": 4,
+      "validationMs": 1.23,
+      "executionMs": 0.74,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "sb1",
+          "nodeType": "supabase.insert_rows",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.61
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [
+        "supabase.auth_admin_manage"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "AUTH-02",
+      "category": "Supabase & Firebase",
+      "name": "User lifecycle analytics",
+      "workflowId": "wf-auth-02",
+      "runId": "run-da74fb19",
+      "nodeCount": 4,
+      "validationMs": 1.95,
+      "executionMs": 0.32,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "sb1",
+          "nodeType": "supabase.select_rows",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.23
+        },
+        {
+          "nodeId": "fb1",
+          "nodeType": "firebase.query_collection",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "AUTH-03",
+      "category": "Supabase & Firebase",
+      "name": "Authorized account administration with approval & audit",
+      "workflowId": "wf-auth-03",
+      "runId": "run-30612fdc",
+      "nodeCount": 4,
+      "validationMs": 0.72,
+      "executionMs": 0.16,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "fb1",
+          "nodeType": "firebase.update_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        }
+      ],
+      "missingOps": [
+        "firebase.auth_admin_manage",
+        "supabase.auth_admin_manage"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "AUTH-04",
+      "category": "Supabase & Firebase",
+      "name": "Multi-database user profile sync",
+      "workflowId": "wf-auth-04",
+      "runId": "run-81cb5671",
+      "nodeCount": 4,
+      "validationMs": 1.11,
+      "executionMs": 0.55,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "sb1",
+          "nodeType": "supabase.select_rows",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.39
+        },
+        {
+          "nodeId": "fb1",
+          "nodeType": "firebase.create_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "BOX-01",
+      "category": "Box",
+      "name": "Intelligent document processing & folder routing",
+      "workflowId": "wf-box-01",
+      "runId": "run-98c94b32",
+      "nodeCount": 6,
+      "validationMs": 3.13,
+      "executionMs": 1.73,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "bl1",
+          "nodeType": "box.list_folder",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.34
+        },
+        {
+          "nodeId": "bd1",
+          "nodeType": "box.download_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.19
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "bf1",
+          "nodeType": "box.create_folder",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.23
+        },
+        {
+          "nodeId": "bu1",
+          "nodeType": "box.upload_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.87
+        }
+      ],
+      "missingOps": [
+        "box.move_file"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "BOX-02",
+      "category": "Box",
+      "name": "Document approval & publishing link",
+      "workflowId": "wf-box-02",
+      "runId": "run-2a3ff44f",
+      "nodeCount": 5,
+      "validationMs": 1.44,
+      "executionMs": 0.8,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "bd1",
+          "nodeType": "box.download_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.35
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "bs1",
+          "nodeType": "box.create_shared_link",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.28
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "BOX-03",
+      "category": "Box",
+      "name": "Document expiry monitoring",
+      "workflowId": "wf-box-03",
+      "runId": "run-521a92ed",
+      "nodeCount": 4,
+      "validationMs": 0.64,
+      "executionMs": 0.28,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "bs1",
+          "nodeType": "box.search_files",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.16
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "gmail.send_email",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TAL-01",
+      "category": "Tally",
+      "name": "Application processing system",
+      "workflowId": "wf-tal-01",
+      "runId": "run-906c67df",
+      "nodeCount": 4,
+      "validationMs": 0.64,
+      "executionMs": 0.37,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "tl1",
+          "nodeType": "tally.list_submissions",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.25
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        }
+      ],
+      "missingOps": [
+        "tally.list_questions"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TAL-02",
+      "category": "Tally",
+      "name": "Customer feedback sentiment analytics",
+      "workflowId": "wf-tal-02",
+      "runId": "run-2025913b",
+      "nodeCount": 4,
+      "validationMs": 0.06,
+      "executionMs": 0.29,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "tl1",
+          "nodeType": "tally.list_submissions",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.2
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "d1",
+          "nodeType": "docs.create_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "TAL-03",
+      "category": "Tally",
+      "name": "Dynamic conditional approval routing",
+      "workflowId": "wf-tal-03",
+      "runId": "run-d38aaa47",
+      "nodeCount": 6,
+      "validationMs": 0.82,
+      "executionMs": 0.3,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "ts1",
+          "nodeType": "tally.get_submission",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.17
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "AI-01",
+      "category": "Gemini & Groq",
+      "name": "Multi-document research synthesis",
+      "workflowId": "wf-ai-01",
+      "runId": "run-9fc936ce",
+      "nodeCount": 4,
+      "validationMs": 0.05,
+      "executionMs": 0.43,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "dr1",
+          "nodeType": "drive.list_files",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.34
+        },
+        {
+          "nodeId": "d1",
+          "nodeType": "docs.create_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "AI-02",
+      "category": "Gemini & Groq",
+      "name": "Schema classification & confidence-gated human review",
+      "workflowId": "wf-ai-02",
+      "runId": "run-5a591138",
+      "nodeCount": 5,
+      "validationMs": 0.07,
+      "executionMs": 0.16,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "ai.classify",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "AI-03",
+      "category": "Gemini & Groq",
+      "name": "LLM provider fallback (Gemini -> Groq)",
+      "workflowId": "wf-ai-03",
+      "runId": "run-aa30f8cc",
+      "nodeCount": 4,
+      "validationMs": 1.17,
+      "executionMs": 108.43,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_structured",
+          "status": "failed",
+          "attempt": 2,
+          "durationMs": 106.99
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        },
+        {
+          "nodeId": "gq1",
+          "nodeType": "groq.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1.19
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "AI-04",
+      "category": "Gemini & Groq",
+      "name": "Automated workflow failure diagnosis proposal",
+      "workflowId": "wf-ai-04",
+      "runId": "run-46f871ff",
+      "nodeCount": 4,
+      "validationMs": 0.15,
+      "executionMs": 0.51,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.37
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "AI-05",
+      "category": "Gemini & Groq",
+      "name": "Bounded batch AI processing with recovery checkpoint",
+      "workflowId": "wf-ai-05",
+      "runId": "run-1b110d67",
+      "nodeCount": 4,
+      "validationMs": 1.77,
+      "executionMs": 1,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "gq1",
+          "nodeType": "groq.generate_text",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.37
+        },
+        {
+          "nodeId": "gq1",
+          "nodeType": "groq.generate_text",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.19
+        },
+        {
+          "nodeId": "gq1",
+          "nodeType": "groq.generate_text",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.21
+        },
+        {
+          "nodeId": "lp1",
+          "nodeType": "logic.loop",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1
+        },
+        {
+          "nodeId": "rk1",
+          "nodeType": "redis.set_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-01",
+      "category": "Cross-Integration",
+      "name": "End-to-end SaaS onboarding (Tally -> HubSpot -> Notion -> Asana -> Google -> Slack)",
+      "workflowId": "wf-cross-01",
+      "runId": "run-c3ea033c",
+      "nodeCount": 7,
+      "validationMs": 0.08,
+      "executionMs": 0.62,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "tl1",
+          "nodeType": "tally.get_submission",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.2
+        },
+        {
+          "nodeId": "hs1",
+          "nodeType": "hubspot.create_contact",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.15
+        },
+        {
+          "nodeId": "nt1",
+          "nodeType": "notion.create_page",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "as1",
+          "nodeType": "asana.create_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.14
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "calendar.create_event",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-02",
+      "category": "Cross-Integration",
+      "name": "Complete software release (GitHub + GitLab + Vercel + Notion + Approval + Slack)",
+      "workflowId": "wf-cross-02",
+      "runId": "run-0c8ea858",
+      "nodeCount": 8,
+      "validationMs": 1.62,
+      "executionMs": 0.79,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "gh1",
+          "nodeType": "github.list_pull_requests",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "gl1",
+          "nodeType": "gitlab.get_pipeline_status",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.36
+        },
+        {
+          "nodeId": "ai1",
+          "nodeType": "ai.summarize",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "vc1",
+          "nodeType": "vercel.trigger_deployment",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.27
+        },
+        {
+          "nodeId": "nt1",
+          "nodeType": "notion.create_page",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        }
+      ],
+      "missingOps": [
+        "github.create_release"
+      ],
+      "sandboxStatus": "PARTIALLY_PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-03",
+      "category": "Cross-Integration",
+      "name": "Financial operations automation (Box + Gemini + MongoDB + PG + Zoho Books + Slack)",
+      "workflowId": "wf-cross-03",
+      "runId": "run-9ca2261f",
+      "nodeCount": 8,
+      "validationMs": 1.25,
+      "executionMs": 1.54,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "bx1",
+          "nodeType": "box.download_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.33
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.36
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        },
+        {
+          "nodeId": "mn1",
+          "nodeType": "mongodb_atlas.insert_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "zb1",
+          "nodeType": "zoho_books.create_invoice",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.53
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-04",
+      "category": "Cross-Integration",
+      "name": "Enterprise KPI reporting pipeline (HubSpot + PG + Sheets + Gemini + Box + Slack)",
+      "workflowId": "wf-cross-04",
+      "runId": "run-b12f458a",
+      "nodeCount": 9,
+      "validationMs": 1.06,
+      "executionMs": 1.57,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.15
+        },
+        {
+          "nodeId": "hs1",
+          "nodeType": "hubspot.list_objects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.36
+        },
+        {
+          "nodeId": "par1",
+          "nodeType": "logic.parallel",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1
+        },
+        {
+          "nodeId": "sh1",
+          "nodeType": "sheets.read_values",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "mg1",
+          "nodeType": "data.merge",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.51
+        },
+        {
+          "nodeId": "bx1",
+          "nodeType": "box.upload_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.34
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-05",
+      "category": "Cross-Integration",
+      "name": "College placement management (Tally + PG + Calendar + Telegram + Notion)",
+      "workflowId": "wf-cross-05",
+      "runId": "run-1977581c",
+      "nodeCount": 6,
+      "validationMs": 0.12,
+      "executionMs": 1.12,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "tl1",
+          "nodeType": "tally.list_submissions",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.41
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.1
+        },
+        {
+          "nodeId": "cl1",
+          "nodeType": "calendar.create_event",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "tg1",
+          "nodeType": "telegram.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.38
+        },
+        {
+          "nodeId": "nt1",
+          "nodeType": "notion.create_page",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-06",
+      "category": "Cross-Integration",
+      "name": "Customer support intelligence (Webhook + HubSpot + Notion + Gemini + Slack)",
+      "workflowId": "wf-cross-06",
+      "runId": "run-dfd4a043",
+      "nodeCount": 6,
+      "validationMs": 2.33,
+      "executionMs": 1.22,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.webhook",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "hs1",
+          "nodeType": "hubspot.search_objects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.82
+        },
+        {
+          "nodeId": "nt1",
+          "nodeType": "notion.search_pages",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_text",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.21
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.01
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-07",
+      "category": "Cross-Integration",
+      "name": "Multi-stage purchase approval (Tally + PG + Telegram + Slack + Zoho Books)",
+      "workflowId": "wf-cross-07",
+      "runId": "run-6c3e551b",
+      "nodeCount": 7,
+      "validationMs": 0.09,
+      "executionMs": 0.85,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "tl1",
+          "nodeType": "tally.get_submission",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.22
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        },
+        {
+          "nodeId": "tg1",
+          "nodeType": "telegram.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.18
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "zb1",
+          "nodeType": "zoho_books.create_invoice",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.2
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-08",
+      "category": "Cross-Integration",
+      "name": "Intelligent infrastructure monitoring (Vercel + Netlify + Redis + GitHub + Slack + Gemini)",
+      "workflowId": "wf-cross-08",
+      "runId": "run-c81cbd7c",
+      "nodeCount": 7,
+      "validationMs": 2.23,
+      "executionMs": 1.79,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.04
+        },
+        {
+          "nodeId": "vc1",
+          "nodeType": "vercel.list_deployments",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.53
+        },
+        {
+          "nodeId": "nf1",
+          "nodeType": "netlify.list_deploys",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.57
+        },
+        {
+          "nodeId": "rd1",
+          "nodeType": "redis.key_metadata",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.09
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.39
+        },
+        {
+          "nodeId": "gh1",
+          "nodeType": "github.create_issue",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-09",
+      "category": "Cross-Integration",
+      "name": "Multi-source data migration (MySQL + PG + MongoDB + Supabase + Redis)",
+      "workflowId": "wf-cross-09",
+      "runId": "run-adc6e939",
+      "nodeCount": 7,
+      "validationMs": 0.09,
+      "executionMs": 0.61,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "my1",
+          "nodeType": "mysql.execute_query",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.07
+        },
+        {
+          "nodeId": "mp1",
+          "nodeType": "data.map",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        },
+        {
+          "nodeId": "pg1",
+          "nodeType": "postgresql.insert_row",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "mn1",
+          "nodeType": "mongodb_atlas.insert_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "sb1",
+          "nodeType": "supabase.insert_rows",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.31
+        },
+        {
+          "nodeId": "rk1",
+          "nodeType": "redis.set_key",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-10",
+      "category": "Cross-Integration",
+      "name": "Automated marketing campaign (HubSpot + Sheets + Gemini + Asana + Approval + Slack)",
+      "workflowId": "wf-cross-10",
+      "runId": "run-85869f9c",
+      "nodeCount": 7,
+      "validationMs": 0.09,
+      "executionMs": 0.68,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "hs1",
+          "nodeType": "hubspot.list_objects",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.23
+        },
+        {
+          "nodeId": "sh1",
+          "nodeType": "sheets.read_values",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_text",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.2
+        },
+        {
+          "nodeId": "as1",
+          "nodeType": "asana.create_task",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.13
+        },
+        {
+          "nodeId": "ap1",
+          "nodeType": "control.approval",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-11",
+      "category": "Cross-Integration",
+      "name": "Multi-provider AI research (Box + GCS + Parallel(Gemini, Groq) + MongoDB)",
+      "workflowId": "wf-cross-11",
+      "runId": "run-3b2916a7",
+      "nodeCount": 7,
+      "validationMs": 1.07,
+      "executionMs": 0.7,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "bx1",
+          "nodeType": "box.download_file",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.17
+        },
+        {
+          "nodeId": "gc1",
+          "nodeType": "google_cloud_storage.get_object",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.03
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.35
+        },
+        {
+          "nodeId": "gq1",
+          "nodeType": "groq.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.22
+        },
+        {
+          "nodeId": "par1",
+          "nodeType": "logic.parallel",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 1
+        },
+        {
+          "nodeId": "mn1",
+          "nodeType": "mongodb_atlas.insert_document",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.06
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    },
+    {
+      "testId": "CROSS-12",
+      "category": "Cross-Integration",
+      "name": "Self-healing automation (Retry -> ContinueOnError -> Groq Fallback -> Approval -> Slack)",
+      "workflowId": "wf-cross-12",
+      "runId": "run-68af43d5",
+      "nodeCount": 5,
+      "validationMs": 0.08,
+      "executionMs": 113.29,
+      "executedNodes": [
+        {
+          "nodeId": "trigger-1",
+          "nodeType": "trigger.manual",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.02
+        },
+        {
+          "nodeId": "gm1",
+          "nodeType": "google_gemini.generate_structured",
+          "status": "failed",
+          "attempt": 2,
+          "durationMs": 112.28
+        },
+        {
+          "nodeId": "if1",
+          "nodeType": "logic.if_else",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.05
+        },
+        {
+          "nodeId": "gq1",
+          "nodeType": "groq.generate_structured",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.77
+        },
+        {
+          "nodeId": "sl1",
+          "nodeType": "slack.send_message",
+          "status": "completed",
+          "attempt": 1,
+          "durationMs": 0.08
+        }
+      ],
+      "missingOps": [],
+      "sandboxStatus": "PASSED",
+      "liveCloudStatus": "BLOCKED (no isolated live OAuth credentials provisioned in CI/local shell)"
+    }
+  ],
+  "editingResults": [
+    {
+      "step": "1. Open existing workflow",
+      "status": "PASSED"
+    },
+    {
+      "step": "2-3. Change integration & operation + compatibility detection",
+      "status": "PASSED"
+    },
+    {
+      "step": "4-7. Change params, credentials, mappings, schedule",
+      "status": "PASSED"
+    },
+    {
+      "step": "8-15. Branch, errorWorkflowId, notify, disable, duplicate/delete, reconnect, approval",
+      "status": "PASSED"
+    },
+    {
+      "step": "16-17. Draft isolation vs Published & Version Diff",
+      "status": "PASSED"
+    },
+    {
+      "step": "18-20. Execute modified workflow, bypass disabled node & verify zero credential leaks",
+      "status": "PASSED"
+    }
+  ],
+  "stressResults": [
+    {
+      "id": "ST-01",
+      "name": "Pagination across multi-page responses",
+      "status": "PASSED",
+      "detail": "3 pages, 6 unique items"
+    },
+    {
+      "id": "ST-02",
+      "name": "Batch processing (1,000 records)",
+      "status": "PASSED",
+      "detail": "17.45ms"
+    },
+    {
+      "id": "ST-03",
+      "name": "Parallel branch execution & merge",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-04",
+      "name": "Sequential dependency ordering",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-05",
+      "name": "HTTP 429 Rate-limit handling",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-06",
+      "name": "Retry & exponential backoff",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-07",
+      "name": "Idempotency duplicate event prevention",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-08",
+      "name": "Long-running state persistence & delay config",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-09",
+      "name": "Approval waiting & resumption",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-11",
+      "name": "Worker checkpoint crash recovery",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-10",
+      "name": "Partial failure continuation in loops",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-12",
+      "name": "Concurrent execution isolation (10 parallel runs)",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-13",
+      "name": "Cancellation stops pending downstream nodes",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-14",
+      "name": "Sub-workflow schema & worker depth guard",
+      "status": "PASSED",
+      "detail": "Depth limit <= 4 implemented in workflowEngine.js"
+    },
+    {
+      "id": "ST-15",
+      "name": "Node & workflow execution timeout",
+      "status": "PASSED"
+    },
+    {
+      "id": "ST-16",
+      "name": "Deep JSON & array index expression mapping",
+      "status": "PASSED"
+    }
+  ]
+}

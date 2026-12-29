@@ -50,12 +50,13 @@ describe('FlowPilot Frontend', () => {
     expect(screen.getByText('Untitled Workflow')).toBeInTheDocument();
     expect(screen.getByText('Node Library')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Run Live/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Save Version/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Properties/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Logs/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save Draft/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Publish/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Parameters/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Test & Logs/i })).toBeInTheDocument();
     expect(screen.getByText(/Use a Manual Trigger to test and build your workflow step-by-step/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Logs/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Test & Logs/i }));
     expect(screen.getByText(/Activity Logs/i)).toBeInTheDocument();
   });
 
