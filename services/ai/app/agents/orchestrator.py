@@ -36,27 +36,46 @@ def _normalize_workflow(wf: Dict[str, Any]) -> Dict[str, Any]:
         "maxRetries": 2,
         "approvalPolicy": "workspace_default",
     })
-    for node in wf.get("nodes", []):
+    nodes = wf.get("nodes", [])
+    list_email_id = next((n.get("id") for n in nodes if n.get("type") == "gmail.list_messages" and n.get("id")), None)
+    email_trigger_id = next((n.get("id") for n in nodes if n.get("type") == "trigger.email_event" and n.get("id")), None)
+
+    for node in nodes:
         node.setdefault("version", 1)
         cfg = node.setdefault("config", {})
-        if node.get("type") == "data.transform" and "mapping" not in cfg:
+        ntype = node.get("type")
+        if ntype == "data.transform" and "mapping" not in cfg:
             node["config"] = {"mapping": dict(cfg) if cfg else {"data": "{{nodes.prev.output}}"}}
-        elif node.get("type") == "ai.summarize" and "instruction" not in cfg:
+        elif ntype == "ai.summarize" and "instruction" not in cfg:
             cfg["instruction"] = cfg.get("prompt", "Summarize the input concisely.")
-        elif node.get("type") == "http.request" and "method" not in cfg:
+        elif ntype == "http.request" and "method" not in cfg:
             cfg["method"] = "POST"
-        elif node.get("type") == "trigger.schedule":
+        elif ntype == "trigger.schedule":
             raw_cron = str(cfg.get("cron", "0 9 * * *")).strip()
             parts = raw_cron.split()
             if len(parts) > 5:
                 cfg["cron"] = " ".join(parts[:5])
             if "timezone" not in cfg or not cfg["timezone"]:
                 cfg["timezone"] = "UTC"
-        elif node.get("type") == "drive.upload_file":
+        elif ntype == "trigger.app_event":
+            if not str(cfg.get("eventType", "")).strip():
+                cfg["eventType"] = cfg.pop("event", f"{cfg.get('provider', 'app')}.event")
+        elif ntype == "gmail.read_message" and not str(cfg.get("messageId", "")).strip():
+            if list_email_id:
+                cfg["messageId"] = f"{{{{nodes.{list_email_id}.output.messages[0].id}}}}"
+            elif email_trigger_id:
+                cfg["messageId"] = f"{{{{nodes.{email_trigger_id}.output.id}}}}"
+        elif ntype == "docs.create_document":
+            if not str(cfg.get("title", "")).strip():
+                cfg["title"] = cfg.pop("name", cfg.pop("fileName", wf.get("name", "FlowPilot Document")))
+            if "content" not in cfg and ("body" in cfg or "text" in cfg):
+                cfg["content"] = cfg.pop("body", cfg.pop("text", ""))
+        elif ntype == "drive.upload_file":
             if "name" not in cfg:
                 cfg["name"] = cfg.pop("fileName", cfg.pop("filename", "FlowPilot-Report.txt"))
             if "content" not in cfg:
-                cfg["content"] = "{{nodes.ai_summary.output.summary}}"
+                fallback_ai = next((n.get("id") for n in nodes if str(n.get("type", "")).startswith("ai.") and n.get("id")), "ai_summary")
+                cfg["content"] = cfg.pop("fileContent", cfg.pop("body", f"{{{{nodes.{fallback_ai}.output.text}}}}"))
     return wf
 
 
@@ -107,6 +126,11 @@ def build_generation_graph(llm: LLMProvider):
         wf_schema = load_workflow_schema()
         catalog = load_catalog_snapshot()
         valid_node_types = [n["type"] for n in catalog.get("nodes", [])]
+        required_hints = ", ".join(
+            f"{n['type']}[{', '.join(n['requiredFields'])}]"
+            for n in catalog.get("nodes", [])
+            if n.get("requiredFields")
+        )
         provider_notes = "; ".join(
             f"{p['provider']} ({', '.join(p.get('actions', [])[:4])}{'...' if len(p.get('actions', [])) > 4 else ''})"
             for p in catalog.get("providers", [])
@@ -123,10 +147,14 @@ def build_generation_graph(llm: LLMProvider):
             f"Intent: {state['intent']}\nPlan: {state.get('plan', [])}\n"
             f"Connected integrations: {state.get('connected_integrations', [])}\n"
             f"Available integration providers: {provider_notes}\n"
+            f"STRICT SCOPE RULE: ONLY use integrations explicitly requested in the user's request or Intent. NEVER add unrequested Slack, Email, Discord, or Telegram notification steps simply because another integration is connected.\n"
             f"ONLY use registered node types from this authoritative catalog: {', '.join(valid_node_types)}.\n"
-            f"Always prefer official integration nodes (e.g. tally.list_submissions, hubspot.search_objects, telegram.send_message, github.list_repositories, drive.upload_file) over http.request.\n"
+            f"Required config fields by node type: {required_hints}.\n"
+            f"Always prefer official integration nodes (e.g. tally.list_submissions, hubspot.search_objects, telegram.send_message, github.list_repositories, drive.upload_file, docs.create_document) over http.request.\n"
             f"Node config rules:\n"
             f"- For logic.if_else: config.condition MUST be a JSON Logic object (e.g. {{\"==\": [{{\"var\": \"input.from\"}}, \"user@example.com\"]}}) and outgoing edge sourcePort MUST be \"true\" or \"false\".\n"
+            f"- For gmail.read_message: config MUST include \"messageId\" (e.g. \"{{{{nodes.<listNodeId>.output.messages[0].id}}}}\" when preceded by gmail.list_messages, or \"{{{{nodes.<triggerId>.output.id}}}}\" when preceded by trigger.email_event).\n"
+            f"- For docs.create_document: config MUST include \"title\" and should include \"content\" (use docs.create_document rather than drive.upload_file whenever a Google Doc is requested).\n"
             f"- For gmail.send_email: config MUST include \"to\", \"subject\", and \"body\" strings.\n"
             f"- For listing spam or trash in gmail.list_messages: set config.query to \"in:spam\" (or \"in:trash\"), config.includeSpamTrash to true, and NEVER combine query \"in:inbox\" with labelIds [\"SPAM\"].\n"
             f"- For deleting or trashing Gmail emails: ALWAYS use \"gmail.delete_messages\" with config.messageIdsPath set to \"nodes.<listNodeId>.output.messages\" (or config.query \"in:spam\") — NEVER use http.request for Gmail.\n"

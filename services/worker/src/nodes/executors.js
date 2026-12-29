@@ -1,5 +1,5 @@
 import { AppError, ERROR_CODES, getNodeDefinition, isNodeAllowedByPermissions } from '@flowpilot/contracts';
-import { getMongoDb, getTidbPool, decryptCredentialDoc, encryptCredentialDoc, workerConfig } from '../config.js';
+import { getMongoDb, getTidbPool, decryptCredentialDoc, encryptCredentialDoc, workerConfig, logger } from '../config.js';
 import { interpolateTemplates, evaluateCondition, resolvePath } from '../engine/expression.js';
 import { assertSafeOutboundUrl } from '../engine/ssrfGuard.js';
 import { PROVIDER_EXECUTORS } from './providers/index.js';
@@ -106,13 +106,24 @@ export async function fetchGitHubFileContent({ accessToken, repository, path = '
   };
 }
 
-function getWorkerRefreshConfig(provider) {
+export function getWorkerRefreshConfig(provider) {
   const o = workerConfig.oauth || {};
   const map = {
     google: {
       url: 'https://oauth2.googleapis.com/token',
       clientId: workerConfig.google.clientId,
       clientSecret: workerConfig.google.clientSecret,
+    },
+    github: {
+      url: 'https://github.com/login/oauth/access_token',
+      clientId: o.github?.clientId,
+      clientSecret: o.github?.clientSecret,
+    },
+    notion: {
+      url: 'https://api.notion.com/v1/oauth/token',
+      clientId: o.notion?.clientId,
+      clientSecret: o.notion?.clientSecret,
+      basic: true,
     },
     zoom: { url: 'https://zoom.us/oauth/token', clientId: o.zoom?.clientId, clientSecret: o.zoom?.clientSecret, basic: true },
     zoho_crm: {
@@ -137,6 +148,21 @@ function getWorkerRefreshConfig(provider) {
       clientId: o.bitbucket?.clientId,
       clientSecret: o.bitbucket?.clientSecret,
       basic: true,
+    },
+    netlify: {
+      url: 'https://api.netlify.com/oauth/token',
+      clientId: o.netlify?.clientId,
+      clientSecret: o.netlify?.clientSecret,
+    },
+    hubspot: {
+      url: 'https://api.hubapi.com/oauth/v1/token',
+      clientId: o.hubspot?.clientId,
+      clientSecret: o.hubspot?.clientSecret,
+    },
+    miro: {
+      url: 'https://api.miro.com/v1/oauth/token',
+      clientId: o.miro?.clientId,
+      clientSecret: o.miro?.clientSecret,
     },
     vercel: {
       url: 'https://api.vercel.com/v2/oauth/access_token',
@@ -170,6 +196,7 @@ async function refreshProviderAccessToken(workspaceId, integrationId, provider, 
   const res = await fetch(cfg.url, { method: 'POST', headers, body: form, signal: AbortSignal.timeout(15000) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) {
+    logger.warn({ provider, integrationId, status: res.status, error: data.error || data.error_description || 'refresh_failed' }, 'Worker OAuth token refresh failed');
     return null;
   }
 

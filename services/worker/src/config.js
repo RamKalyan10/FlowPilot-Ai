@@ -95,6 +95,8 @@ export const workerConfig = {
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
   },
   oauth: {
+    github: { clientId: process.env.GITHUB_CLIENT_ID || '', clientSecret: process.env.GITHUB_CLIENT_SECRET || '' },
+    notion: { clientId: process.env.NOTION_CLIENT_ID || '', clientSecret: process.env.NOTION_CLIENT_SECRET || '' },
     zoom: { clientId: process.env.ZOOM_CLIENT_ID || '', clientSecret: process.env.ZOOM_CLIENT_SECRET || '' },
     zoho: {
       clientId: process.env.ZOHO_CLIENT_ID || '',
@@ -109,6 +111,9 @@ export const workerConfig = {
     },
     asana: { clientId: process.env.ASANA_CLIENT_ID || '', clientSecret: process.env.ASANA_CLIENT_SECRET || '' },
     bitbucket: { clientId: process.env.BITBUCKET_CLIENT_ID || '', clientSecret: process.env.BITBUCKET_CLIENT_SECRET || '' },
+    netlify: { clientId: process.env.NETLIFY_CLIENT_ID || '', clientSecret: process.env.NETLIFY_CLIENT_SECRET || '' },
+    hubspot: { clientId: process.env.HUBSPOT_CLIENT_ID || '', clientSecret: process.env.HUBSPOT_CLIENT_SECRET || '' },
+    miro: { clientId: process.env.MIRO_CLIENT_ID || '', clientSecret: process.env.MIRO_CLIENT_SECRET || '' },
     vercel: {
       clientId: process.env.VERCEL_CLIENT_ID || '',
       clientSecret: process.env.VERCEL_CLIENT_SECRET || '',

@@ -163,3 +163,53 @@ def test_upstream_429_returns_429_json_not_500(monkeypatch):
     )
     assert resp.status_code == 429
     assert "Rate limit reached" in resp.json()["detail"]
+
+
+def test_validator_catches_missing_required_node_config_fields():
+    invalid_wf = {
+        "schemaVersion": "1.0",
+        "name": "Missing messageId",
+        "trigger": {"nodeId": "t1"},
+        "nodes": [
+            {"id": "t1", "type": "trigger.manual", "version": 1, "config": {}},
+            {"id": "read_email", "type": "gmail.read_message", "version": 1, "config": {}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "t1", "sourcePort": "output", "target": "read_email", "targetPort": "input"}
+        ],
+        "settings": {"executionTimeoutSeconds": 300, "errorPolicy": "stop", "maxRetries": 1, "approvalPolicy": "workspace_default"},
+    }
+    res = validate_workflow_json(invalid_wf)
+    assert res["valid"] is False
+    assert any(
+        e["code"] == "INVALID_NODE_CONFIG" and "messageId" in e["message"]
+        for e in res["errors"]
+    )
+
+
+def test_normalize_workflow_infers_gmail_message_id_and_docs_title():
+    from app.agents.orchestrator import _normalize_workflow
+
+    wf = {
+        "schemaVersion": "1.0",
+        "name": "Daily Email Summary Report",
+        "trigger": {"nodeId": "sched"},
+        "nodes": [
+            {"id": "sched", "type": "trigger.schedule", "version": 1, "config": {"cron": "45 14 * * *", "timezone": "Asia/Kolkata"}},
+            {"id": "list_emails", "type": "gmail.list_messages", "version": 1, "config": {"query": "newer_than:1d"}},
+            {"id": "read_email", "type": "gmail.read_message", "version": 1, "config": {}},
+            {"id": "make_doc", "type": "docs.create_document", "version": 1, "config": {"body": "{{nodes.read_email.output}}"}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "sched", "sourcePort": "output", "target": "list_emails", "targetPort": "input"},
+            {"id": "e2", "source": "list_emails", "sourcePort": "output", "target": "read_email", "targetPort": "input"},
+            {"id": "e3", "source": "read_email", "sourcePort": "output", "target": "make_doc", "targetPort": "input"},
+        ],
+    }
+    normalized = _normalize_workflow(wf)
+    read_node = next(n for n in normalized["nodes"] if n["id"] == "read_email")
+    doc_node = next(n for n in normalized["nodes"] if n["id"] == "make_doc")
+    assert read_node["config"]["messageId"] == "{{nodes.list_emails.output.messages[0].id}}"
+    assert doc_node["config"]["title"] == "Daily Email Summary Report"
+    assert doc_node["config"]["content"] == "{{nodes.read_email.output}}"
+    assert validate_workflow_json(normalized)["valid"] is True

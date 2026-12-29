@@ -20,11 +20,11 @@ def load_catalog_snapshot() -> Dict[str, Any]:
 
 
 def validate_workflow_json(definition: Dict[str, Any]) -> Dict[str, Any]:
-    """Deterministic Python validator using the shared JSON Schema contract."""
+    """Deterministic Python validator matching @flowpilot/contracts rules."""
     errors: List[Dict[str, str]] = []
     schema = load_workflow_schema()
     catalog = load_catalog_snapshot()
-    known_types = {n["type"] for n in catalog.get("nodes", [])}
+    nodes_catalog = {n["type"]: n for n in catalog.get("nodes", [])}
 
     try:
         jsonschema.validate(instance=definition, schema=schema)
@@ -32,25 +32,69 @@ def validate_workflow_json(definition: Dict[str, Any]) -> Dict[str, Any]:
         errors.append({"code": "SCHEMA_ERROR", "path": str(list(exc.path)), "message": exc.message})
         return {"valid": False, "errors": errors}
 
-    for node in definition.get("nodes", []):
+    node_ids = set()
+    for idx, node in enumerate(definition.get("nodes", [])):
+        nid = node.get("id")
+        if nid in node_ids:
+            errors.append({
+                "code": "DUPLICATE_NODE_ID",
+                "path": f"/nodes/{idx}/id",
+                "message": f'Duplicate node ID "{nid}".',
+            })
+            continue
+        node_ids.add(nid)
+
         ntype = node.get("type")
-        if known_types and ntype not in known_types:
+        meta = nodes_catalog.get(ntype)
+        if nodes_catalog and not meta:
             errors.append({
                 "code": "UNKNOWN_NODE_TYPE",
-                "path": f"nodes.{node.get('id')}.type",
+                "path": f"/nodes/{idx}/type",
                 "message": f"Unknown node type '{ntype}'. Only use registered FlowPilot node types.",
             })
+            continue
 
-    node_ids = {n["id"] for n in definition.get("nodes", [])}
+        if meta:
+            cfg = node.get("config") or {}
+            if not isinstance(cfg, dict):
+                errors.append({
+                    "code": "INVALID_NODE_CONFIG",
+                    "path": f"/nodes/{idx}/config",
+                    "message": f'Node "{nid}" config must be an object.',
+                })
+            else:
+                for req in meta.get("requiredFields", []):
+                    val = cfg.get(req)
+                    if req not in cfg or val is None or (isinstance(val, str) and val.strip() == ""):
+                        errors.append({
+                            "code": "INVALID_NODE_CONFIG",
+                            "path": f"/nodes/{idx}/config/{req}",
+                            "message": f"Node \"{nid}\" config must have required property '{req}'",
+                        })
+
     trigger_id = definition.get("trigger", {}).get("nodeId")
     if trigger_id not in node_ids:
         errors.append({"code": "MISSING_TRIGGER_NODE", "path": "trigger.nodeId", "message": "Trigger node missing"})
 
-    # Cycle detection
+    # Edge validity & cycle detection
+    edge_ids = set()
     adj: Dict[str, List[str]] = {nid: [] for nid in node_ids}
-    for edge in definition.get("edges", []):
-        if edge["source"] in adj and edge["target"] in node_ids:
-            adj[edge["source"]].append(edge["target"])
+    for idx, edge in enumerate(definition.get("edges", [])):
+        eid = edge.get("id")
+        if eid in edge_ids:
+            errors.append({"code": "DUPLICATE_EDGE_ID", "path": f"/edges/{idx}/id", "message": f'Duplicate edge ID "{eid}".'})
+        edge_ids.add(eid)
+
+        src = edge.get("source")
+        tgt = edge.get("target")
+        if src not in node_ids:
+            errors.append({"code": "MISSING_EDGE_SOURCE", "path": f"/edges/{idx}/source", "message": f'Edge "{eid}" references missing source "{src}".'})
+        if tgt not in node_ids:
+            errors.append({"code": "MISSING_EDGE_TARGET", "path": f"/edges/{idx}/target", "message": f'Edge "{eid}" references missing target "{tgt}".'})
+        if src in node_ids and tgt in node_ids:
+            if src == tgt:
+                errors.append({"code": "SELF_LOOP", "path": f"/edges/{idx}", "message": f'Edge "{eid}" creates a self-loop on "{src}".'})
+            adj[src].append(tgt)
 
     color = {nid: 0 for nid in node_ids}
 

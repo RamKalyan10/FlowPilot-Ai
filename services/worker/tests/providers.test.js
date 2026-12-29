@@ -261,3 +261,12 @@ test('github.get_file auto-resolves repo owner and decodes base64 README content
     globalThis.fetch = originalFetch;
   }
 });
+
+test('getWorkerRefreshConfig exposes token refresh endpoints for github and oauth providers', async () => {
+  const { getWorkerRefreshConfig } = await import('../src/nodes/executors.js');
+  assert.equal(getWorkerRefreshConfig('github')?.url, 'https://github.com/login/oauth/access_token');
+  assert.equal(getWorkerRefreshConfig('hubspot')?.url, 'https://api.hubapi.com/oauth/v1/token');
+  assert.equal(getWorkerRefreshConfig('netlify')?.url, 'https://api.netlify.com/oauth/token');
+  assert.equal(getWorkerRefreshConfig('miro')?.url, 'https://api.miro.com/v1/oauth/token');
+  assert.equal(getWorkerRefreshConfig('notion')?.url, 'https://api.notion.com/v1/oauth/token');
+});

@@ -15,7 +15,7 @@ def test_validator_accepts_new_integration_nodes_and_rejects_unknown():
         "name": "Tally to HubSpot and Telegram",
         "trigger": {"nodeId": "t1"},
         "nodes": [
-            {"id": "t1", "type": "trigger.app_event", "version": 1, "config": {"provider": "tally"}},
+            {"id": "t1", "type": "trigger.app_event", "version": 1, "config": {"provider": "tally", "eventType": "tally.form_submitted"}},
             {"id": "h1", "type": "hubspot.search_objects", "version": 1, "config": {"objectType": "contacts", "query": "a@b.com"}},
             {"id": "m1", "type": "telegram.send_message", "version": 1, "config": {"chatId": "101", "text": "Synced contact"}},
         ],
