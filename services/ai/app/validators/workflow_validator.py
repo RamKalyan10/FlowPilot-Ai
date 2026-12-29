@@ -79,6 +79,19 @@ def validate_workflow_json(definition: Dict[str, Any]) -> Dict[str, Any]:
                             "path": f"/nodes/{idx}/config/{req}",
                             "message": f"Node \"{nid}\" config must have required property '{req}'",
                         })
+                cfg_schema = meta.get("configSchema")
+                if isinstance(cfg_schema, dict):
+                    validator = jsonschema.Draft7Validator(cfg_schema)
+                    for cerr in sorted(validator.iter_errors(cfg), key=lambda e: str(list(e.path))):
+                        # Skip duplicate missing-required report already emitted above
+                        if cerr.validator == "required":
+                            continue
+                        err_path = "/".join(str(p) for p in cerr.path)
+                        errors.append({
+                            "code": "INVALID_NODE_CONFIG",
+                            "path": f"/nodes/{idx}/config/{err_path}" if err_path else f"/nodes/{idx}/config",
+                            "message": f'Node "{nid}" config /{err_path} {cerr.message}'.strip(),
+                        })
 
     trigger_id = definition.get("trigger", {}).get("nodeId")
     if trigger_id not in node_ids:

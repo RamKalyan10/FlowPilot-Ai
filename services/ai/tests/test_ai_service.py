@@ -233,3 +233,29 @@ def test_validator_rejects_invalid_output_port_on_logic_loop():
     res = validate_workflow_json(bad_loop)
     assert res["valid"] is False
     assert any(e["code"] == "INVALID_SOURCE_PORT" and "logic.loop" in e["message"] for e in res["errors"])
+
+
+def test_validator_rejects_out_of_range_max_results_and_normalizer_clamps():
+    from app.agents.orchestrator import _normalize_workflow
+
+    over_limit = {
+        "schemaVersion": "1.0",
+        "name": "Gmail Over Limit",
+        "trigger": {"nodeId": "t1"},
+        "nodes": [
+            {"id": "t1", "type": "trigger.manual", "version": 1, "config": {}},
+            {"id": "list_emails", "type": "gmail.list_messages", "version": 1, "config": {"query": "newer_than:1d", "maxResults": 500}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "t1", "sourcePort": "output", "target": "list_emails", "targetPort": "input"},
+        ],
+        "settings": {"executionTimeoutSeconds": 300, "errorPolicy": "stop", "maxRetries": 1, "approvalPolicy": "workspace_default"},
+    }
+    res = validate_workflow_json(over_limit)
+    assert res["valid"] is False
+    assert any(e["code"] == "INVALID_NODE_CONFIG" and "maxResults" in e["path"] for e in res["errors"])
+
+    clamped = _normalize_workflow(over_limit)
+    list_node = next(n for n in clamped["nodes"] if n["id"] == "list_emails")
+    assert list_node["config"]["maxResults"] == 100
+    assert validate_workflow_json(clamped)["valid"] is True

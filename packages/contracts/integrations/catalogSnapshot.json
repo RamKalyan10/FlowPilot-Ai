@@ -822,7 +822,20 @@
       "category": "trigger",
       "provider": null,
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "sampleInput": {
+            "type": "object",
+            "title": "Sample Input JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": []
     },
     {
       "type": "trigger.schedule",
@@ -834,7 +847,30 @@
       "requiredFields": [
         "cron",
         "timezone"
-      ]
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "cron",
+          "timezone"
+        ],
+        "properties": {
+          "cron": {
+            "type": "string",
+            "title": "Cron Expression",
+            "default": "0 9 * * *"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "UTC"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": []
     },
     {
       "type": "trigger.webhook",
@@ -843,7 +879,21 @@
       "category": "trigger",
       "provider": null,
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "verifySignature": {
+            "type": "boolean",
+            "title": "Verify HMAC Signature",
+            "default": true
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": []
     },
     {
       "type": "trigger.app_event",
@@ -855,7 +905,28 @@
       "requiredFields": [
         "provider",
         "eventType"
-      ]
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "provider",
+          "eventType"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "eventType": {
+            "type": "string",
+            "title": "Event Type"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": []
     },
     {
       "type": "trigger.email_event",
@@ -864,7 +935,21 @@
       "category": "trigger",
       "provider": "google",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Gmail Filter Query",
+            "default": "in:inbox"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": []
     },
     {
       "type": "trigger.database_event",
@@ -876,7 +961,38 @@
       "requiredFields": [
         "sourceType",
         "pollIntervalSeconds"
-      ]
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "sourceType",
+          "pollIntervalSeconds"
+        ],
+        "properties": {
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "tidb",
+              "mongodb"
+            ],
+            "title": "Source Type"
+          },
+          "pollIntervalSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "default": 300,
+            "title": "Poll Interval (s)"
+          },
+          "query": {
+            "type": "string",
+            "title": "Filter / Query"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": []
     },
     {
       "type": "ai.generate_text",
@@ -887,6 +1003,48 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "prompt"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "aiProvider": {
+            "type": "string",
+            "title": "AI Provider",
+            "enum": [
+              "default",
+              "google_gemini",
+              "groq"
+            ],
+            "default": "default"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Override (optional)"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "systemPrompt": {
+            "type": "string",
+            "title": "System Prompt"
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.2
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -898,6 +1056,45 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "instruction"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "instruction"
+        ],
+        "properties": {
+          "aiProvider": {
+            "type": "string",
+            "title": "AI Provider",
+            "enum": [
+              "default",
+              "google_gemini",
+              "groq"
+            ],
+            "default": "default"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Override (optional)"
+          },
+          "instruction": {
+            "type": "string",
+            "title": "Summarization Instruction",
+            "default": "Summarize concisely."
+          },
+          "maxLength": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 2000,
+            "default": 300
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -909,6 +1106,46 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "categories"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "categories"
+        ],
+        "properties": {
+          "aiProvider": {
+            "type": "string",
+            "title": "AI Provider",
+            "enum": [
+              "default",
+              "google_gemini",
+              "groq"
+            ],
+            "default": "default"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Override (optional)"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2,
+            "title": "Categories"
+          },
+          "instruction": {
+            "type": "string",
+            "title": "Classification Guidance"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -920,6 +1157,42 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "fields"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "fields"
+        ],
+        "properties": {
+          "aiProvider": {
+            "type": "string",
+            "title": "AI Provider",
+            "enum": [
+              "default",
+              "google_gemini",
+              "groq"
+            ],
+            "default": "default"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Override (optional)"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Fields to Extract"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -932,6 +1205,43 @@
       "requiredFields": [
         "prompt",
         "outputSchema"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "outputSchema"
+        ],
+        "properties": {
+          "aiProvider": {
+            "type": "string",
+            "title": "AI Provider",
+            "enum": [
+              "default",
+              "google_gemini",
+              "groq"
+            ],
+            "default": "default"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Override (optional)"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "outputSchema": {
+            "type": "object",
+            "title": "JSON Schema"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -943,6 +1253,38 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "instruction"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "instruction"
+        ],
+        "properties": {
+          "aiProvider": {
+            "type": "string",
+            "title": "AI Provider",
+            "enum": [
+              "default",
+              "google_gemini",
+              "groq"
+            ],
+            "default": "default"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Override (optional)"
+          },
+          "instruction": {
+            "type": "string",
+            "title": "Transformation Instruction"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -954,6 +1296,25 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "condition"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "condition"
+        ],
+        "properties": {
+          "condition": {
+            "type": "object",
+            "title": "JSON Logic Condition"
+          }
+        }
+      },
+      "outputPorts": [
+        "true",
+        "false"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -966,6 +1327,34 @@
       "requiredFields": [
         "expression",
         "cases"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "expression",
+          "cases"
+        ],
+        "properties": {
+          "expression": {
+            "type": "string",
+            "title": "Value Path"
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "title": "Cases"
+          }
+        }
+      },
+      "outputPorts": [
+        "case_1",
+        "case_2",
+        "default"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -977,6 +1366,24 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "condition"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "condition"
+        ],
+        "properties": {
+          "condition": {
+            "type": "object",
+            "title": "JSON Logic Condition"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -989,6 +1396,40 @@
       "requiredFields": [
         "itemsPath",
         "maxIterations"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "itemsPath",
+          "maxIterations"
+        ],
+        "properties": {
+          "itemsPath": {
+            "type": "string",
+            "title": "Items Path"
+          },
+          "maxIterations": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 50
+          },
+          "onItemError": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "continue"
+            ],
+            "default": "stop"
+          }
+        }
+      },
+      "outputPorts": [
+        "item",
+        "done"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -998,7 +1439,26 @@
       "category": "logic",
       "provider": null,
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "maxConcurrency": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 3
+          }
+        }
+      },
+      "outputPorts": [
+        "branch_1",
+        "branch_2",
+        "joined"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "data.transform",
@@ -1009,6 +1469,24 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "mapping"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "mapping"
+        ],
+        "properties": {
+          "mapping": {
+            "type": "object",
+            "title": "Field Mapping"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1018,7 +1496,27 @@
       "category": "data",
       "provider": null,
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "shallow",
+              "deep",
+              "array"
+            ],
+            "default": "shallow"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "data.split",
@@ -1029,6 +1527,28 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "path"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Source Path"
+          },
+          "delimiter": {
+            "type": "string",
+            "title": "Delimiter (for strings)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1041,6 +1561,29 @@
       "requiredFields": [
         "itemsPath",
         "itemMapping"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "itemsPath",
+          "itemMapping"
+        ],
+        "properties": {
+          "itemsPath": {
+            "type": "string",
+            "title": "Items Path"
+          },
+          "itemMapping": {
+            "type": "object",
+            "title": "Item Mapping"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1053,6 +1596,29 @@
       "requiredFields": [
         "itemsPath",
         "condition"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "itemsPath",
+          "condition"
+        ],
+        "properties": {
+          "itemsPath": {
+            "type": "string",
+            "title": "Items Path"
+          },
+          "condition": {
+            "type": "object",
+            "title": "JSON Logic Predicate"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1064,6 +1630,24 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "template"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "template"
+        ],
+        "properties": {
+          "template": {
+            "type": "string",
+            "title": "Template"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1076,6 +1660,28 @@
       "requiredFields": [
         "name",
         "value"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Variable Name"
+          },
+          "value": {
+            "title": "Value"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1088,6 +1694,49 @@
       "requiredFields": [
         "method",
         "url"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "method",
+          "url"
+        ],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "default": "GET"
+          },
+          "url": {
+            "type": "string",
+            "title": "URL"
+          },
+          "headers": {
+            "type": "object",
+            "title": "Headers"
+          },
+          "body": {
+            "title": "Request Body"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 60000,
+            "default": 15000
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1099,6 +1748,26 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "delaySeconds"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "delaySeconds"
+        ],
+        "properties": {
+          "delaySeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2592000,
+            "title": "Delay (seconds)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1108,7 +1777,24 @@
       "category": "control",
       "provider": null,
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 2592000,
+            "default": 86400
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "control.approval",
@@ -1119,6 +1805,35 @@
       "riskCategory": "write",
       "requiredFields": [
         "title"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Approval Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Instructions for Reviewer"
+          },
+          "expiresInHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "default": 24
+          }
+        }
+      },
+      "outputPorts": [
+        "approved",
+        "rejected"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1130,6 +1845,32 @@
       "riskCategory": "write",
       "requiredFields": [
         "workflowId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "workflowId"
+        ],
+        "properties": {
+          "workflowId": {
+            "type": "string",
+            "title": "Target Workflow ID"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version (optional)"
+          },
+          "inputMapping": {
+            "type": "object",
+            "title": "Input Mapping"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1141,6 +1882,24 @@
       "riskCategory": "browser_action",
       "requiredFields": [
         "url"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "URL"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1152,6 +1911,24 @@
       "riskCategory": "browser_action",
       "requiredFields": [
         "selector"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "selector"
+        ],
+        "properties": {
+          "selector": {
+            "type": "string",
+            "title": "CSS Selector"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1164,6 +1941,29 @@
       "requiredFields": [
         "selector",
         "value"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "selector",
+          "value"
+        ],
+        "properties": {
+          "selector": {
+            "type": "string",
+            "title": "CSS Selector"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1176,6 +1976,29 @@
       "requiredFields": [
         "selector",
         "value"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "selector",
+          "value"
+        ],
+        "properties": {
+          "selector": {
+            "type": "string",
+            "title": "CSS Selector"
+          },
+          "value": {
+            "type": "string",
+            "title": "Option Value"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1187,6 +2010,24 @@
       "riskCategory": "browser_action",
       "requiredFields": [
         "selector"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "selector"
+        ],
+        "properties": {
+          "selector": {
+            "type": "string",
+            "title": "CSS Selector"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1196,7 +2037,22 @@
       "category": "browser",
       "provider": null,
       "riskCategory": "browser_action",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "fullPage": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "browser.wait_for_selector",
@@ -1207,6 +2063,30 @@
       "riskCategory": "browser_action",
       "requiredFields": [
         "selector"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "selector"
+        ],
+        "properties": {
+          "selector": {
+            "type": "string",
+            "title": "CSS Selector"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 30000,
+            "default": 10000
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1216,7 +2096,41 @@
       "category": "integration",
       "provider": "google",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search Query",
+            "default": "in:inbox"
+          },
+          "labelIds": {
+            "type": "array",
+            "title": "Label IDs",
+            "items": {
+              "type": "string"
+            }
+          },
+          "includeSpamTrash": {
+            "type": "boolean",
+            "title": "Include Spam & Trash",
+            "default": false
+          },
+          "maxResults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "gmail.delete_messages",
@@ -1225,7 +2139,44 @@
       "category": "integration",
       "provider": "google",
       "riskCategory": "destructive",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "messageIdsPath": {
+            "type": "string",
+            "title": "Messages Array Path (e.g. nodes.list1.output.messages)"
+          },
+          "messageIds": {
+            "type": "array",
+            "title": "Explicit Message IDs",
+            "items": {
+              "type": "string"
+            }
+          },
+          "query": {
+            "type": "string",
+            "title": "Fallback Search Query (e.g. in:spam)"
+          },
+          "permanent": {
+            "type": "boolean",
+            "title": "Permanent Delete (bypass Trash)",
+            "default": false
+          },
+          "maxResults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "gmail.read_message",
@@ -1236,6 +2187,24 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "messageId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "messageId"
+        ],
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "title": "Message ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1249,6 +2218,38 @@
         "to",
         "subject",
         "body"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ],
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "attachments": {
+            "type": "array",
+            "title": "Attachments ([{ name, content, mimeType }])"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1262,6 +2263,38 @@
         "to",
         "subject",
         "body"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ],
+        "properties": {
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "attachments": {
+            "type": "array",
+            "title": "Attachments ([{ name, content, mimeType }])"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1271,7 +2304,17 @@
       "category": "integration",
       "provider": "github",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "github.get_file",
@@ -1282,6 +2325,33 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "repository"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "repository"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository (owner/repo or repo name)"
+          },
+          "path": {
+            "type": "string",
+            "title": "File Path",
+            "default": "README.md"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Branch / Tag / Commit (optional)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1293,6 +2363,33 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "repository"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "repository"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository (owner/repo)"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
+            "default": "open"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1305,6 +2402,33 @@
       "requiredFields": [
         "repository",
         "title"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "repository",
+          "title"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository (owner/repo)"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1317,6 +2441,44 @@
       "requiredFields": [
         "repository",
         "issueNumber"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "repository",
+          "issueNumber"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository (owner/repo)"
+          },
+          "issueNumber": {
+            "type": "integer",
+            "title": "Issue Number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1328,6 +2490,33 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "repository"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "repository"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository (owner/repo)"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
+            "default": "open"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1341,6 +2530,34 @@
         "repository",
         "issueNumber",
         "body"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "repository",
+          "issueNumber",
+          "body"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository (owner/repo)"
+          },
+          "issueNumber": {
+            "type": "integer",
+            "title": "Issue / PR Number"
+          },
+          "body": {
+            "type": "string",
+            "title": "Comment Body"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1353,6 +2570,29 @@
       "requiredFields": [
         "spreadsheetId",
         "range"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "spreadsheetId",
+          "range"
+        ],
+        "properties": {
+          "spreadsheetId": {
+            "type": "string",
+            "title": "Spreadsheet ID"
+          },
+          "range": {
+            "type": "string",
+            "title": "Range (e.g., Sheet1!A1:D20)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1366,6 +2606,34 @@
         "spreadsheetId",
         "range",
         "values"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "spreadsheetId",
+          "range",
+          "values"
+        ],
+        "properties": {
+          "spreadsheetId": {
+            "type": "string",
+            "title": "Spreadsheet ID"
+          },
+          "range": {
+            "type": "string",
+            "title": "Range"
+          },
+          "values": {
+            "type": "array",
+            "title": "Rows (2D array)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1379,6 +2647,34 @@
         "spreadsheetId",
         "range",
         "values"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "spreadsheetId",
+          "range",
+          "values"
+        ],
+        "properties": {
+          "spreadsheetId": {
+            "type": "string",
+            "title": "Spreadsheet ID"
+          },
+          "range": {
+            "type": "string",
+            "title": "Range"
+          },
+          "values": {
+            "type": "array",
+            "title": "Rows (2D array)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1388,7 +2684,28 @@
       "category": "integration",
       "provider": "google",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": "string",
+            "default": "primary",
+            "title": "Calendar ID"
+          },
+          "maxResults": {
+            "type": "integer",
+            "default": 10,
+            "title": "Max Results"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "calendar.create_event",
@@ -1401,6 +2718,38 @@
         "summary",
         "startTime",
         "endTime"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "summary",
+          "startTime",
+          "endTime"
+        ],
+        "properties": {
+          "calendarId": {
+            "type": "string",
+            "default": "primary"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "startTime": {
+            "type": "string",
+            "title": "Start ISO Time"
+          },
+          "endTime": {
+            "type": "string",
+            "title": "End ISO Time"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1410,7 +2759,26 @@
       "category": "integration",
       "provider": "google",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Drive Query"
+          },
+          "pageSize": {
+            "type": "integer",
+            "default": 20
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "drive.upload_file",
@@ -1422,6 +2790,33 @@
       "requiredFields": [
         "name",
         "content"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "content"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "mimeType": {
+            "type": "string",
+            "default": "text/plain"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1433,6 +2828,28 @@
       "riskCategory": "write",
       "requiredFields": [
         "title"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Document Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Initial Text Content"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1444,6 +2861,24 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "documentId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "documentId"
+        ],
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "title": "Document ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1456,6 +2891,29 @@
       "requiredFields": [
         "documentId",
         "text"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "documentId",
+          "text"
+        ],
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "title": "Document ID"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text to Append"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1467,6 +2925,28 @@
       "riskCategory": "write",
       "requiredFields": [
         "title"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Form Title"
+          },
+          "documentTitle": {
+            "type": "string",
+            "title": "Drive Document Title (optional)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1478,6 +2958,24 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "formId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "formId"
+        ],
+        "properties": {
+          "formId": {
+            "type": "string",
+            "title": "Form ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1489,6 +2987,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "formId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "formId"
+        ],
+        "properties": {
+          "formId": {
+            "type": "string",
+            "title": "Form ID"
+          },
+          "pageSize": {
+            "type": "integer",
+            "default": 50,
+            "title": "Max Responses"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1498,7 +3019,22 @@
       "category": "integration",
       "provider": "notion",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search Query"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "notion.create_page",
@@ -1510,6 +3046,33 @@
       "requiredFields": [
         "parentId",
         "title"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "parentId",
+          "title"
+        ],
+        "properties": {
+          "parentId": {
+            "type": "string",
+            "title": "Parent Page or Database ID"
+          },
+          "title": {
+            "type": "string",
+            "title": "Page Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Body Content"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1521,6 +3084,24 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "databaseId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "databaseId"
+        ],
+        "properties": {
+          "databaseId": {
+            "type": "string",
+            "title": "Database ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1533,6 +3114,29 @@
       "requiredFields": [
         "channel",
         "text"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "channel",
+          "text"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "title": "Channel ID or Name"
+          },
+          "text": {
+            "type": "string",
+            "title": "Message Text"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1542,7 +3146,17 @@
       "category": "integration",
       "provider": "slack",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "discord.send_message",
@@ -1554,6 +3168,29 @@
       "requiredFields": [
         "channelId",
         "content"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "channelId",
+          "content"
+        ],
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "title": "Channel ID"
+          },
+          "content": {
+            "type": "string",
+            "title": "Message Content"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1566,6 +3203,50 @@
       "requiredFields": [
         "chatId",
         "text"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "chatId",
+          "text"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "chatId": {
+            "type": "string",
+            "title": "Chat ID or @channelusername"
+          },
+          "text": {
+            "type": "string",
+            "title": "Message Text"
+          },
+          "parseMode": {
+            "type": "string",
+            "title": "Parse Mode",
+            "enum": [
+              "HTML",
+              "MarkdownV2",
+              "Markdown",
+              "Plain"
+            ],
+            "default": "HTML"
+          },
+          "disableNotification": {
+            "type": "boolean",
+            "title": "Silent Notification",
+            "default": false
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1578,6 +3259,47 @@
       "requiredFields": [
         "chatId",
         "mediaUrl"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "chatId",
+          "mediaUrl"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "chatId": {
+            "type": "string",
+            "title": "Chat ID or @channelusername"
+          },
+          "mediaType": {
+            "type": "string",
+            "title": "Media Type",
+            "enum": [
+              "photo",
+              "document"
+            ],
+            "default": "photo"
+          },
+          "mediaUrl": {
+            "type": "string",
+            "title": "Media URL or File ID"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1587,7 +3309,35 @@
       "category": "integration",
       "provider": "telegram",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "zoom.get_current_user",
@@ -1596,7 +3346,24 @@
       "category": "integration",
       "provider": "zoom",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "zoom.list_meetings",
@@ -1605,7 +3372,41 @@
       "category": "integration",
       "provider": "zoom",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "type": {
+            "type": "string",
+            "title": "Meeting Type",
+            "enum": [
+              "scheduled",
+              "live",
+              "upcoming"
+            ],
+            "default": "upcoming"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Page Size",
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "zoom.get_meeting",
@@ -1616,6 +3417,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "meetingId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "meetingId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "meetingId": {
+            "type": "string",
+            "title": "Meeting ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1627,6 +3451,49 @@
       "riskCategory": "write",
       "requiredFields": [
         "topic"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "topic"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "topic": {
+            "type": "string",
+            "title": "Meeting Topic"
+          },
+          "startTime": {
+            "type": "string",
+            "title": "Start Time (ISO 8601)"
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration (minutes)",
+            "default": 30,
+            "minimum": 1,
+            "maximum": 240
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "UTC"
+          },
+          "agenda": {
+            "type": "string",
+            "title": "Agenda"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1636,7 +3503,24 @@
       "category": "integration",
       "provider": "todoist",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "todoist.list_tasks",
@@ -1645,7 +3529,32 @@
       "category": "integration",
       "provider": "todoist",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "Project ID"
+          },
+          "filter": {
+            "type": "string",
+            "title": "Todoist Filter Query"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "todoist.create_task",
@@ -1656,6 +3565,48 @@
       "riskCategory": "write",
       "requiredFields": [
         "content"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "content": {
+            "type": "string",
+            "title": "Task Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "projectId": {
+            "type": "string",
+            "title": "Project ID"
+          },
+          "dueString": {
+            "type": "string",
+            "title": "Due String (e.g. tomorrow 9am)"
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority (1-4)",
+            "default": 1,
+            "minimum": 1,
+            "maximum": 4
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1667,6 +3618,47 @@
       "riskCategory": "write",
       "requiredFields": [
         "taskId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "taskId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "taskId": {
+            "type": "string",
+            "title": "Task ID"
+          },
+          "content": {
+            "type": "string",
+            "title": "New Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "dueString": {
+            "type": "string",
+            "title": "Due String"
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority (1-4)",
+            "minimum": 1,
+            "maximum": 4
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1678,6 +3670,29 @@
       "riskCategory": "write",
       "requiredFields": [
         "taskId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "taskId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "taskId": {
+            "type": "string",
+            "title": "Task ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1689,6 +3704,29 @@
       "riskCategory": "write",
       "requiredFields": [
         "taskId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "taskId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "taskId": {
+            "type": "string",
+            "title": "Task ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1700,6 +3738,29 @@
       "riskCategory": "write",
       "requiredFields": [
         "taskId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "taskId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "taskId": {
+            "type": "string",
+            "title": "Task ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1709,7 +3770,24 @@
       "category": "integration",
       "provider": "asana",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "asana.list_projects",
@@ -1720,6 +3798,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "workspaceGid"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "workspaceGid"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "workspaceGid": {
+            "type": "string",
+            "title": "Workspace GID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1731,6 +3832,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "projectGid"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "projectGid"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "projectGid": {
+            "type": "string",
+            "title": "Project GID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1742,6 +3866,49 @@
       "riskCategory": "write",
       "requiredFields": [
         "name"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "workspaceGid": {
+            "type": "string",
+            "title": "Workspace GID"
+          },
+          "projectGid": {
+            "type": "string",
+            "title": "Project GID"
+          },
+          "name": {
+            "type": "string",
+            "title": "Task Name"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "assignee": {
+            "type": "string",
+            "title": "Assignee User GID or me"
+          },
+          "dueOn": {
+            "type": "string",
+            "title": "Due Date (YYYY-MM-DD)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1753,6 +3920,49 @@
       "riskCategory": "write",
       "requiredFields": [
         "taskGid"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "taskGid"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "taskGid": {
+            "type": "string",
+            "title": "Task GID"
+          },
+          "name": {
+            "type": "string",
+            "title": "Task Name"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "assignee": {
+            "type": "string",
+            "title": "Assignee User GID"
+          },
+          "completed": {
+            "type": "boolean",
+            "title": "Completed"
+          },
+          "dueOn": {
+            "type": "string",
+            "title": "Due Date (YYYY-MM-DD)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1762,7 +3972,33 @@
       "category": "integration",
       "provider": "gitlab",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "search": {
+            "type": "string",
+            "title": "Search Filter"
+          },
+          "membership": {
+            "type": "boolean",
+            "title": "Member Projects Only",
+            "default": true
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "gitlab.list_issues",
@@ -1773,6 +4009,39 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "projectId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "projectId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "Project ID or URL-encoded path"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "enum": [
+              "opened",
+              "closed",
+              "all"
+            ],
+            "default": "opened"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1785,6 +4054,42 @@
       "requiredFields": [
         "projectId",
         "title"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "projectId",
+          "title"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "Project ID"
+          },
+          "title": {
+            "type": "string",
+            "title": "Issue Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "labels": {
+            "type": "string",
+            "title": "Comma-separated Labels"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1797,6 +4102,50 @@
       "requiredFields": [
         "projectId",
         "issueIid"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "projectId",
+          "issueIid"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "Project ID"
+          },
+          "issueIid": {
+            "type": "integer",
+            "title": "Issue IID"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "stateEvent": {
+            "type": "string",
+            "title": "State Transition",
+            "enum": [
+              "close",
+              "reopen"
+            ]
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1808,6 +4157,40 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "projectId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "projectId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "Project ID"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "enum": [
+              "opened",
+              "merged",
+              "closed",
+              "all"
+            ],
+            "default": "opened"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1819,6 +4202,33 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "projectId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "projectId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "Project ID"
+          },
+          "pipelineId": {
+            "type": "integer",
+            "title": "Pipeline ID (optional)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1831,6 +4241,35 @@
       "requiredFields": [
         "projectId",
         "ref"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "projectId",
+          "ref"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "Project ID"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Branch or Tag Name",
+            "default": "main"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1842,6 +4281,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "workspace"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "workspace"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Bitbucket Workspace Slug"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1854,6 +4316,45 @@
       "requiredFields": [
         "workspace",
         "repoSlug"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "workspace",
+          "repoSlug"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace Slug"
+          },
+          "repoSlug": {
+            "type": "string",
+            "title": "Repository Slug"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "enum": [
+              "OPEN",
+              "MERGED",
+              "DECLINED",
+              "SUPERSEDED"
+            ],
+            "default": "OPEN"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1867,6 +4368,43 @@
         "workspace",
         "repoSlug",
         "title"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "workspace",
+          "repoSlug",
+          "title"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace Slug"
+          },
+          "repoSlug": {
+            "type": "string",
+            "title": "Repository Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Issue Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Description"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1879,6 +4417,34 @@
       "requiredFields": [
         "workspace",
         "repoSlug"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "workspace",
+          "repoSlug"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace Slug"
+          },
+          "repoSlug": {
+            "type": "string",
+            "title": "Repository Slug"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1892,6 +4458,40 @@
         "workspace",
         "repoSlug",
         "branch"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "workspace",
+          "repoSlug",
+          "branch"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace Slug"
+          },
+          "repoSlug": {
+            "type": "string",
+            "title": "Repository Slug"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch Name",
+            "default": "main"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1901,7 +4501,24 @@
       "category": "integration",
       "provider": "azure_devops",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "azure_devops.create_work_item",
@@ -1913,6 +4530,49 @@
       "requiredFields": [
         "project",
         "title"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "project",
+          "title"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "workItemType": {
+            "type": "string",
+            "title": "Work Item Type",
+            "enum": [
+              "Task",
+              "Bug",
+              "Issue",
+              "User Story"
+            ],
+            "default": "Task"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1925,6 +4585,42 @@
       "requiredFields": [
         "project",
         "workItemId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "project",
+          "workItemId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "workItemId": {
+            "type": "integer",
+            "title": "Work Item ID"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "state": {
+            "type": "string",
+            "title": "State (e.g. Doing, Done)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1936,6 +4632,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "project"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project Name"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1947,6 +4666,34 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "project"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "top": {
+            "type": "integer",
+            "title": "Max Builds",
+            "default": 10
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1959,6 +4706,39 @@
       "requiredFields": [
         "project",
         "pipelineId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "project",
+          "pipelineId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "pipelineId": {
+            "type": "integer",
+            "title": "Pipeline ID"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Git Ref (e.g. refs/heads/main)",
+            "default": "refs/heads/main"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1968,7 +4748,24 @@
       "category": "integration",
       "provider": "jenkins",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "jenkins.get_build_status",
@@ -1979,6 +4776,34 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "jobName"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "jobName"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "jobName": {
+            "type": "string",
+            "title": "Job Name"
+          },
+          "buildNumber": {
+            "type": "string",
+            "title": "Build Number (or lastBuild)",
+            "default": "lastBuild"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -1990,6 +4815,34 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "jobName"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "jobName"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "jobName": {
+            "type": "string",
+            "title": "Job Name"
+          },
+          "buildNumber": {
+            "type": "string",
+            "title": "Build Number (or lastBuild)",
+            "default": "lastBuild"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2001,6 +4854,33 @@
       "riskCategory": "write",
       "requiredFields": [
         "jobName"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "jobName"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "jobName": {
+            "type": "string",
+            "title": "Job Name"
+          },
+          "parameters": {
+            "type": "object",
+            "title": "Build Parameters JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2010,7 +4890,29 @@
       "category": "integration",
       "provider": "vercel",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Max Projects",
+            "default": 20
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "vercel.list_deployments",
@@ -2019,7 +4921,33 @@
       "category": "integration",
       "provider": "vercel",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "projectId": {
+            "type": "string",
+            "title": "Project ID (optional)"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Max Deployments",
+            "default": 10
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "vercel.get_deployment",
@@ -2030,6 +4958,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "deploymentId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "deploymentId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "deploymentId": {
+            "type": "string",
+            "title": "Deployment ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2042,6 +4993,43 @@
       "requiredFields": [
         "name",
         "deploymentId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "deploymentId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "name": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "deploymentId": {
+            "type": "string",
+            "title": "Source Deployment ID"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target Environment",
+            "enum": [
+              "production",
+              "preview"
+            ],
+            "default": "production"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2051,7 +5039,24 @@
       "category": "integration",
       "provider": "netlify",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "netlify.list_deploys",
@@ -2062,6 +5067,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "siteId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "siteId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "siteId": {
+            "type": "string",
+            "title": "Site ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2073,6 +5101,34 @@
       "riskCategory": "write",
       "requiredFields": [
         "siteId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "siteId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "siteId": {
+            "type": "string",
+            "title": "Site ID"
+          },
+          "clearCache": {
+            "type": "boolean",
+            "title": "Clear Build Cache",
+            "default": false
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2084,6 +5140,34 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "namespace"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "namespace"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "namespace": {
+            "type": "string",
+            "title": "Namespace / Username"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Page Size",
+            "default": 25
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2096,6 +5180,39 @@
       "requiredFields": [
         "namespace",
         "repository"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "namespace",
+          "repository"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "namespace": {
+            "type": "string",
+            "title": "Namespace / Username"
+          },
+          "repository": {
+            "type": "string",
+            "title": "Repository Name"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Page Size",
+            "default": 25
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2107,6 +5224,42 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "objectType"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "objectType"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "objectType": {
+            "type": "string",
+            "title": "Object Type",
+            "enum": [
+              "contacts",
+              "companies",
+              "deals"
+            ],
+            "default": "contacts"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2119,6 +5272,45 @@
       "requiredFields": [
         "objectType",
         "query"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "objectType",
+          "query"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "objectType": {
+            "type": "string",
+            "title": "Object Type",
+            "enum": [
+              "contacts",
+              "companies",
+              "deals"
+            ],
+            "default": "contacts"
+          },
+          "query": {
+            "type": "string",
+            "title": "Search Query (e.g. email or name)"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 10
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2130,6 +5322,45 @@
       "riskCategory": "write",
       "requiredFields": [
         "email"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "firstname": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "lastname": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2142,6 +5373,34 @@
       "requiredFields": [
         "contactId",
         "properties"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "contactId",
+          "properties"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "contactId": {
+            "type": "string",
+            "title": "Contact ID"
+          },
+          "properties": {
+            "type": "object",
+            "title": "Properties JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2153,6 +5412,37 @@
       "riskCategory": "write",
       "requiredFields": [
         "name"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Website Domain"
+          },
+          "industry": {
+            "type": "string",
+            "title": "Industry"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2164,6 +5454,38 @@
       "riskCategory": "write",
       "requiredFields": [
         "dealname"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "dealname"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "dealname": {
+            "type": "string",
+            "title": "Deal Name"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "dealstage": {
+            "type": "string",
+            "title": "Deal Stage ID",
+            "default": "appointmentscheduled"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2175,6 +5497,41 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "moduleName"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "moduleName"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "moduleName": {
+            "type": "string",
+            "title": "Module Name",
+            "enum": [
+              "Leads",
+              "Contacts",
+              "Accounts",
+              "Deals"
+            ],
+            "default": "Leads"
+          },
+          "perPage": {
+            "type": "integer",
+            "title": "Per Page",
+            "default": 20
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2187,6 +5544,41 @@
       "requiredFields": [
         "moduleName",
         "criteria"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "moduleName",
+          "criteria"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "moduleName": {
+            "type": "string",
+            "title": "Module Name",
+            "enum": [
+              "Leads",
+              "Contacts",
+              "Accounts",
+              "Deals"
+            ],
+            "default": "Leads"
+          },
+          "criteria": {
+            "type": "string",
+            "title": "Search Criteria (e.g. (Email:equals:user@example.com))"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2199,6 +5591,41 @@
       "requiredFields": [
         "moduleName",
         "data"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "moduleName",
+          "data"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "moduleName": {
+            "type": "string",
+            "title": "Module Name",
+            "enum": [
+              "Leads",
+              "Contacts",
+              "Accounts",
+              "Deals"
+            ],
+            "default": "Leads"
+          },
+          "data": {
+            "type": "object",
+            "title": "Record Fields JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2212,6 +5639,46 @@
         "moduleName",
         "recordId",
         "data"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "moduleName",
+          "recordId",
+          "data"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "moduleName": {
+            "type": "string",
+            "title": "Module Name",
+            "enum": [
+              "Leads",
+              "Contacts",
+              "Accounts",
+              "Deals"
+            ],
+            "default": "Leads"
+          },
+          "recordId": {
+            "type": "string",
+            "title": "Record ID"
+          },
+          "data": {
+            "type": "object",
+            "title": "Updated Fields JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2223,6 +5690,40 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "query"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "query": {
+            "type": "string",
+            "title": "Search Query"
+          },
+          "include": {
+            "type": "string",
+            "title": "Entity Scope",
+            "enum": [
+              "contact",
+              "lead",
+              "deal",
+              "sales_account"
+            ],
+            "default": "contact"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2235,6 +5736,40 @@
       "requiredFields": [
         "entityType",
         "payload"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "entityType",
+          "payload"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "entityType": {
+            "type": "string",
+            "title": "Entity Type",
+            "enum": [
+              "contacts",
+              "leads",
+              "deals"
+            ],
+            "default": "contacts"
+          },
+          "payload": {
+            "type": "object",
+            "title": "Record Fields JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2248,6 +5783,45 @@
         "entityType",
         "recordId",
         "payload"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "entityType",
+          "recordId",
+          "payload"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "entityType": {
+            "type": "string",
+            "title": "Entity Type",
+            "enum": [
+              "contacts",
+              "leads",
+              "deals"
+            ],
+            "default": "contacts"
+          },
+          "recordId": {
+            "type": "string",
+            "title": "Record ID"
+          },
+          "payload": {
+            "type": "object",
+            "title": "Updated Fields JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2257,7 +5831,29 @@
       "category": "integration",
       "provider": "box",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "folderId": {
+            "type": "string",
+            "title": "Folder ID (0 = root)",
+            "default": "0"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "box.search_files",
@@ -2268,6 +5864,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "query"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "query": {
+            "type": "string",
+            "title": "Search Query"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2281,6 +5900,40 @@
         "folderId",
         "fileName",
         "content"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "folderId",
+          "fileName",
+          "content"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "folderId": {
+            "type": "string",
+            "title": "Folder ID",
+            "default": "0"
+          },
+          "fileName": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "content": {
+            "type": "string",
+            "title": "File Content"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2292,6 +5945,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "fileId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "fileId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "fileId": {
+            "type": "string",
+            "title": "Box File ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2303,6 +5979,34 @@
       "riskCategory": "write",
       "requiredFields": [
         "name"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "parentFolderId": {
+            "type": "string",
+            "title": "Parent Folder ID",
+            "default": "0"
+          },
+          "name": {
+            "type": "string",
+            "title": "Folder Name"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2314,6 +6018,39 @@
       "riskCategory": "write",
       "requiredFields": [
         "fileId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "fileId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "fileId": {
+            "type": "string",
+            "title": "Box File ID"
+          },
+          "access": {
+            "type": "string",
+            "title": "Link Access",
+            "enum": [
+              "open",
+              "company",
+              "collaborators"
+            ],
+            "default": "company"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2323,7 +6060,28 @@
       "category": "integration",
       "provider": "miro",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "query": {
+            "type": "string",
+            "title": "Search Query (optional)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "miro.list_items",
@@ -2334,6 +6092,33 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "boardId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "boardId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "boardId": {
+            "type": "string",
+            "title": "Miro Board ID"
+          },
+          "type": {
+            "type": "string",
+            "title": "Item Type Filter (optional)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2346,6 +6131,54 @@
       "requiredFields": [
         "boardId",
         "content"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "boardId",
+          "content"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "boardId": {
+            "type": "string",
+            "title": "Miro Board ID"
+          },
+          "content": {
+            "type": "string",
+            "title": "Sticky Note Text"
+          },
+          "shape": {
+            "type": "string",
+            "title": "Shape",
+            "enum": [
+              "square",
+              "rectangle"
+            ],
+            "default": "square"
+          },
+          "fillColor": {
+            "type": "string",
+            "title": "Fill Color",
+            "enum": [
+              "light_yellow",
+              "light_blue",
+              "light_green",
+              "light_pink"
+            ],
+            "default": "light_yellow"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2359,6 +6192,39 @@
         "boardId",
         "itemId",
         "content"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "boardId",
+          "itemId",
+          "content"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "boardId": {
+            "type": "string",
+            "title": "Board ID"
+          },
+          "itemId": {
+            "type": "string",
+            "title": "Item ID"
+          },
+          "content": {
+            "type": "string",
+            "title": "Updated Text"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2368,7 +6234,24 @@
       "category": "integration",
       "provider": "supabase",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "supabase.select_rows",
@@ -2379,6 +6262,45 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "table"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "table": {
+            "type": "string",
+            "title": "Table Name"
+          },
+          "select": {
+            "type": "string",
+            "title": "Columns",
+            "default": "*"
+          },
+          "filters": {
+            "type": "object",
+            "title": "Equality Filters JSON"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Max Rows",
+            "default": 50,
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2391,6 +6313,34 @@
       "requiredFields": [
         "table",
         "rows"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "table",
+          "rows"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "table": {
+            "type": "string",
+            "title": "Table Name"
+          },
+          "rows": {
+            "type": "object",
+            "title": "Row Object or Array JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2404,6 +6354,39 @@
         "table",
         "values",
         "match"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "table",
+          "values",
+          "match"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "table": {
+            "type": "string",
+            "title": "Table Name"
+          },
+          "values": {
+            "type": "object",
+            "title": "Updated Fields JSON"
+          },
+          "match": {
+            "type": "object",
+            "title": "Match Criteria JSON (required)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2413,7 +6396,29 @@
       "category": "integration",
       "provider": "postgresql",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "schema": {
+            "type": "string",
+            "title": "Schema Name",
+            "default": "public"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "postgresql.execute_query",
@@ -2424,6 +6429,39 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "sql"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "sql"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "sql": {
+            "type": "string",
+            "title": "Parameterized SQL ($1, $2)"
+          },
+          "params": {
+            "type": "array",
+            "title": "Query Parameters Array",
+            "default": []
+          },
+          "allowWrite": {
+            "type": "boolean",
+            "title": "Allow INSERT/UPDATE/DELETE (Requires Read & Write integration)",
+            "default": false
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2436,6 +6474,34 @@
       "requiredFields": [
         "table",
         "data"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "table",
+          "data"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "table": {
+            "type": "string",
+            "title": "Table Name"
+          },
+          "data": {
+            "type": "object",
+            "title": "Column/Value Map JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2450,6 +6516,44 @@
         "data",
         "whereColumn",
         "whereValue"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "table",
+          "data",
+          "whereColumn",
+          "whereValue"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "table": {
+            "type": "string",
+            "title": "Table Name"
+          },
+          "data": {
+            "type": "object",
+            "title": "Updated Columns JSON"
+          },
+          "whereColumn": {
+            "type": "string",
+            "title": "Filter Column"
+          },
+          "whereValue": {
+            "type": "string",
+            "title": "Filter Value"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2463,6 +6567,39 @@
         "table",
         "whereColumn",
         "whereValue"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "table",
+          "whereColumn",
+          "whereValue"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "table": {
+            "type": "string",
+            "title": "Table Name"
+          },
+          "whereColumn": {
+            "type": "string",
+            "title": "Filter Column"
+          },
+          "whereValue": {
+            "type": "string",
+            "title": "Filter Value"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2472,7 +6609,24 @@
       "category": "integration",
       "provider": "mysql",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "mysql.execute_query",
@@ -2483,6 +6637,39 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "sql"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "sql"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "sql": {
+            "type": "string",
+            "title": "Parameterized SQL (?)"
+          },
+          "params": {
+            "type": "array",
+            "title": "Query Parameters Array",
+            "default": []
+          },
+          "allowWrite": {
+            "type": "boolean",
+            "title": "Allow INSERT/UPDATE/DELETE",
+            "default": false
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2495,6 +6682,34 @@
       "requiredFields": [
         "table",
         "data"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "table",
+          "data"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "table": {
+            "type": "string",
+            "title": "Table Name"
+          },
+          "data": {
+            "type": "object",
+            "title": "Column/Value Map JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2509,6 +6724,44 @@
         "data",
         "whereColumn",
         "whereValue"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "table",
+          "data",
+          "whereColumn",
+          "whereValue"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "table": {
+            "type": "string",
+            "title": "Table Name"
+          },
+          "data": {
+            "type": "object",
+            "title": "Updated Columns JSON"
+          },
+          "whereColumn": {
+            "type": "string",
+            "title": "Filter Column"
+          },
+          "whereValue": {
+            "type": "string",
+            "title": "Filter Value"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2522,6 +6775,39 @@
         "table",
         "whereColumn",
         "whereValue"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "table",
+          "whereColumn",
+          "whereValue"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "table": {
+            "type": "string",
+            "title": "Table Name"
+          },
+          "whereColumn": {
+            "type": "string",
+            "title": "Filter Column"
+          },
+          "whereValue": {
+            "type": "string",
+            "title": "Filter Value"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2533,6 +6819,56 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "collectionPath"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "collectionPath"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "collectionPath": {
+            "type": "string",
+            "title": "Collection Path"
+          },
+          "fieldPath": {
+            "type": "string",
+            "title": "Filter Field (optional)"
+          },
+          "opStr": {
+            "type": "string",
+            "title": "Operator",
+            "enum": [
+              "==",
+              ">",
+              ">=",
+              "<",
+              "<="
+            ],
+            "default": "=="
+          },
+          "value": {
+            "type": "string",
+            "title": "Filter Value"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 50,
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2544,6 +6880,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "documentPath"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "documentPath"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "documentPath": {
+            "type": "string",
+            "title": "Document Path (collection/docId)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2556,6 +6915,38 @@
       "requiredFields": [
         "collectionPath",
         "data"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "collectionPath",
+          "data"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "collectionPath": {
+            "type": "string",
+            "title": "Collection Path"
+          },
+          "documentId": {
+            "type": "string",
+            "title": "Document ID (optional auto-ID)"
+          },
+          "data": {
+            "type": "object",
+            "title": "Document Data JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2568,6 +6959,34 @@
       "requiredFields": [
         "documentPath",
         "data"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "documentPath",
+          "data"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "documentPath": {
+            "type": "string",
+            "title": "Document Path (collection/docId)"
+          },
+          "data": {
+            "type": "object",
+            "title": "Updated Fields JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2579,6 +6998,29 @@
       "riskCategory": "privileged_db",
       "requiredFields": [
         "documentPath"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "documentPath"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "documentPath": {
+            "type": "string",
+            "title": "Document Path (collection/docId)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2588,7 +7030,28 @@
       "category": "integration",
       "provider": "mongodb_atlas",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "database": {
+            "type": "string",
+            "title": "Database Name (optional override)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "mongodb_atlas.find_documents",
@@ -2599,6 +7062,45 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "collection"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "collection"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "database": {
+            "type": "string",
+            "title": "Database Name (optional)"
+          },
+          "collection": {
+            "type": "string",
+            "title": "Collection Name"
+          },
+          "filter": {
+            "type": "object",
+            "title": "Query Filter JSON",
+            "default": {}
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Max Documents",
+            "default": 50,
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2611,6 +7113,38 @@
       "requiredFields": [
         "collection",
         "pipeline"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "collection",
+          "pipeline"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "database": {
+            "type": "string",
+            "title": "Database Name (optional)"
+          },
+          "collection": {
+            "type": "string",
+            "title": "Collection Name"
+          },
+          "pipeline": {
+            "type": "array",
+            "title": "Pipeline Stages Array"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2623,6 +7157,38 @@
       "requiredFields": [
         "collection",
         "document"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "collection",
+          "document"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "database": {
+            "type": "string",
+            "title": "Database Name (optional)"
+          },
+          "collection": {
+            "type": "string",
+            "title": "Collection Name"
+          },
+          "document": {
+            "type": "object",
+            "title": "Document JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2636,6 +7202,43 @@
         "collection",
         "filter",
         "update"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "collection",
+          "filter",
+          "update"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "database": {
+            "type": "string",
+            "title": "Database Name (optional)"
+          },
+          "collection": {
+            "type": "string",
+            "title": "Collection Name"
+          },
+          "filter": {
+            "type": "object",
+            "title": "Match Filter JSON"
+          },
+          "update": {
+            "type": "object",
+            "title": "Update Fields ($set payload) JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2648,6 +7251,38 @@
       "requiredFields": [
         "collection",
         "filter"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "collection",
+          "filter"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "database": {
+            "type": "string",
+            "title": "Database Name (optional)"
+          },
+          "collection": {
+            "type": "string",
+            "title": "Collection Name"
+          },
+          "filter": {
+            "type": "object",
+            "title": "Match Filter JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2659,6 +7294,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "key"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "key": {
+            "type": "string",
+            "title": "Key Name"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2671,6 +7329,39 @@
       "requiredFields": [
         "key",
         "value"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "key": {
+            "type": "string",
+            "title": "Key Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "title": "Expiration Seconds (optional)",
+            "minimum": 1
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2682,6 +7373,29 @@
       "riskCategory": "write",
       "requiredFields": [
         "key"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "key": {
+            "type": "string",
+            "title": "Key Name"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2693,6 +7407,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "key"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "key": {
+            "type": "string",
+            "title": "Key Name"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2705,6 +7442,49 @@
       "requiredFields": [
         "operation",
         "key"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "operation",
+          "key"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "operation": {
+            "type": "string",
+            "title": "Command",
+            "enum": [
+              "hget",
+              "hgetall",
+              "hset",
+              "hdel"
+            ],
+            "default": "hgetall"
+          },
+          "key": {
+            "type": "string",
+            "title": "Hash Key"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Field Value (for hset)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2717,6 +7497,55 @@
       "requiredFields": [
         "operation",
         "key"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "operation",
+          "key"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "operation": {
+            "type": "string",
+            "title": "Command",
+            "enum": [
+              "lrange",
+              "lpush",
+              "rpush",
+              "llen"
+            ],
+            "default": "lrange"
+          },
+          "key": {
+            "type": "string",
+            "title": "List Key"
+          },
+          "value": {
+            "type": "string",
+            "title": "Item Value (for lpush/rpush)"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Range Start",
+            "default": 0
+          },
+          "stop": {
+            "type": "integer",
+            "title": "Range Stop",
+            "default": 49
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2726,7 +7555,24 @@
       "category": "integration",
       "provider": "google_bigquery",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "google_bigquery.list_tables",
@@ -2737,6 +7583,29 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "datasetId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "datasetId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "datasetId": {
+            "type": "string",
+            "title": "Dataset ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2748,6 +7617,39 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "sql"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "sql"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "sql": {
+            "type": "string",
+            "title": "Standard SQL Query"
+          },
+          "queryParameters": {
+            "type": "array",
+            "title": "BigQuery Named QueryParameters JSON",
+            "default": []
+          },
+          "maximumBytesBilled": {
+            "type": "string",
+            "title": "Max Bytes Billed Guard",
+            "default": "1073741824"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2757,7 +7659,35 @@
       "category": "integration",
       "provider": "google_cloud_storage",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "prefix": {
+            "type": "string",
+            "title": "Bucket Name Prefix (optional)"
+          },
+          "maxResults": {
+            "type": "integer",
+            "title": "Max Results",
+            "default": 50,
+            "minimum": 1,
+            "maximum": 500
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "google_cloud_storage.list_objects",
@@ -2768,6 +7698,40 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "bucket"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "bucket"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "bucket": {
+            "type": "string",
+            "title": "Bucket Name"
+          },
+          "prefix": {
+            "type": "string",
+            "title": "Object Prefix / Folder"
+          },
+          "maxResults": {
+            "type": "integer",
+            "title": "Max Results",
+            "default": 100,
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2780,6 +7744,39 @@
       "requiredFields": [
         "bucket",
         "objectName"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "bucket",
+          "objectName"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "bucket": {
+            "type": "string",
+            "title": "Bucket Name"
+          },
+          "objectName": {
+            "type": "string",
+            "title": "Object Path / Name"
+          },
+          "asText": {
+            "type": "boolean",
+            "title": "Download Content as Text",
+            "default": true
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2793,6 +7790,44 @@
         "bucket",
         "objectName",
         "content"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "bucket",
+          "objectName",
+          "content"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "bucket": {
+            "type": "string",
+            "title": "Bucket Name"
+          },
+          "objectName": {
+            "type": "string",
+            "title": "Object Path / Name"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "contentType": {
+            "type": "string",
+            "title": "Content Type",
+            "default": "text/plain; charset=utf-8"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2802,7 +7837,29 @@
       "category": "integration",
       "provider": "tally",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 25
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "tally.list_submissions",
@@ -2813,6 +7870,34 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "formId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "formId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "formId": {
+            "type": "string",
+            "title": "Tally Form ID"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2825,6 +7910,34 @@
       "requiredFields": [
         "formId",
         "submissionId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "formId",
+          "submissionId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "formId": {
+            "type": "string",
+            "title": "Tally Form ID"
+          },
+          "submissionId": {
+            "type": "string",
+            "title": "Submission ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2834,7 +7947,24 @@
       "category": "integration",
       "provider": "zoho_books",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "zoho_books.list_contacts",
@@ -2843,7 +7973,38 @@
       "category": "integration",
       "provider": "zoho_books",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "organizationId": {
+            "type": "string",
+            "title": "Organization ID"
+          },
+          "contactType": {
+            "type": "string",
+            "title": "Contact Type",
+            "enum": [
+              "customer",
+              "vendor",
+              "all"
+            ],
+            "default": "customer"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "zoho_books.list_invoices",
@@ -2852,7 +8013,32 @@
       "category": "integration",
       "provider": "zoho_books",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "organizationId": {
+            "type": "string",
+            "title": "Organization ID"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status Filter (optional)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "zoho_books.get_invoice",
@@ -2863,6 +8049,33 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "invoiceId"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "invoiceId"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "organizationId": {
+            "type": "string",
+            "title": "Organization ID"
+          },
+          "invoiceId": {
+            "type": "string",
+            "title": "Invoice ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2872,7 +8085,28 @@
       "category": "integration",
       "provider": "zoho_books",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "organizationId": {
+            "type": "string",
+            "title": "Organization ID"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "zoho_books.create_invoice",
@@ -2884,6 +8118,46 @@
       "requiredFields": [
         "customerId",
         "lineItems"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "customerId",
+          "lineItems"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "organizationId": {
+            "type": "string",
+            "title": "Organization ID"
+          },
+          "customerId": {
+            "type": "string",
+            "title": "Customer ID"
+          },
+          "lineItems": {
+            "type": "array",
+            "title": "Line Items Array"
+          },
+          "date": {
+            "type": "string",
+            "title": "Invoice Date (YYYY-MM-DD)"
+          },
+          "dueDate": {
+            "type": "string",
+            "title": "Due Date (YYYY-MM-DD)"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2896,6 +8170,38 @@
       "requiredFields": [
         "invoiceId",
         "payload"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "invoiceId",
+          "payload"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "organizationId": {
+            "type": "string",
+            "title": "Organization ID"
+          },
+          "invoiceId": {
+            "type": "string",
+            "title": "Invoice ID"
+          },
+          "payload": {
+            "type": "object",
+            "title": "Invoice Update Fields JSON"
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2905,7 +8211,24 @@
       "category": "integration",
       "provider": "google_gemini",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "google_gemini.generate_text",
@@ -2916,6 +8239,50 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "prompt"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "gemini-2.5-flash"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "systemInstruction": {
+            "type": "string",
+            "title": "System Instruction"
+          },
+          "temperature": {
+            "type": "number",
+            "title": "Temperature",
+            "default": 0.2,
+            "minimum": 0,
+            "maximum": 2
+          },
+          "maxOutputTokens": {
+            "type": "integer",
+            "title": "Max Output Tokens",
+            "default": 2048
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2928,6 +8295,44 @@
       "requiredFields": [
         "prompt",
         "responseSchema"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "responseSchema"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "gemini-2.5-flash"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "responseSchema": {
+            "type": "object",
+            "title": "JSON Response Schema"
+          },
+          "temperature": {
+            "type": "number",
+            "title": "Temperature",
+            "default": 0.1
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2937,7 +8342,24 @@
       "category": "integration",
       "provider": "groq",
       "riskCategory": "read_only",
-      "requiredFields": []
+      "requiredFields": [],
+      "configSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
+      ]
     },
     {
       "type": "groq.generate_text",
@@ -2948,6 +8370,50 @@
       "riskCategory": "read_only",
       "requiredFields": [
         "prompt"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "llama-3.3-70b-versatile"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "systemPrompt": {
+            "type": "string",
+            "title": "System Prompt"
+          },
+          "temperature": {
+            "type": "number",
+            "title": "Temperature",
+            "default": 0.2,
+            "minimum": 0,
+            "maximum": 2
+          },
+          "maxTokens": {
+            "type": "integer",
+            "title": "Max Tokens",
+            "default": 2048
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     },
     {
@@ -2960,6 +8426,44 @@
       "requiredFields": [
         "prompt",
         "responseSchema"
+      ],
+      "configSchema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "responseSchema"
+        ],
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "title": "Connection",
+            "description": "Optional workspace integration connection ID (defaults to active workspace connection)."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "llama-3.3-70b-versatile"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "responseSchema": {
+            "type": "object",
+            "title": "JSON Response Schema"
+          },
+          "temperature": {
+            "type": "number",
+            "title": "Temperature",
+            "default": 0.1
+          }
+        }
+      },
+      "outputPorts": [
+        "output"
+      ],
+      "inputPorts": [
+        "input"
       ]
     }
   ]

@@ -37,6 +37,7 @@ def _normalize_workflow(wf: Dict[str, Any]) -> Dict[str, Any]:
         "approvalPolicy": "workspace_default",
     })
     nodes = wf.get("nodes", [])
+    nodes_catalog = {n["type"]: n for n in load_catalog_snapshot().get("nodes", [])}
     list_email_id = next((n.get("id") for n in nodes if n.get("type") == "gmail.list_messages" and n.get("id")), None)
     email_trigger_id = next((n.get("id") for n in nodes if n.get("type") == "trigger.email_event" and n.get("id")), None)
 
@@ -44,6 +45,27 @@ def _normalize_workflow(wf: Dict[str, Any]) -> Dict[str, Any]:
         node.setdefault("version", 1)
         cfg = node.setdefault("config", {})
         ntype = node.get("type")
+        props = nodes_catalog.get(ntype, {}).get("configSchema", {}).get("properties", {})
+        if isinstance(cfg, dict) and isinstance(props, dict):
+            for key, pschema in props.items():
+                if key not in cfg or cfg[key] is None or not isinstance(pschema, dict):
+                    continue
+                ptype = pschema.get("type")
+                if ptype in ("integer", "number") and not isinstance(cfg[key], bool):
+                    val = cfg[key]
+                    if isinstance(val, str) and val.strip() and not val.strip().startswith("{{"):
+                        try:
+                            val = int(float(val)) if ptype == "integer" else float(val)
+                        except ValueError:
+                            continue
+                    if isinstance(val, (int, float)):
+                        if ptype == "integer":
+                            val = int(round(val))
+                        if "minimum" in pschema and val < pschema["minimum"]:
+                            val = pschema["minimum"]
+                        if "maximum" in pschema and val > pschema["maximum"]:
+                            val = pschema["maximum"]
+                        cfg[key] = val
         if ntype == "data.transform" and "mapping" not in cfg:
             node["config"] = {"mapping": dict(cfg) if cfg else {"data": "{{nodes.prev.output}}"}}
         elif ntype == "ai.summarize" and "instruction" not in cfg:
