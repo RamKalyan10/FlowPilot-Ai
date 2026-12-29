@@ -1,6 +1,6 @@
 import { VOICE_STATES } from '@/hooks/useSpeechRecognition';
 
-export function VoiceVisualizer({ voiceState, interimTranscript }) {
+export function VoiceVisualizer({ voiceState, interimTranscript, mode }) {
   const active =
     voiceState === VOICE_STATES.LISTENING || voiceState === VOICE_STATES.TRANSCRIBING;
   if (!active && voiceState !== VOICE_STATES.REQUESTING_PERMISSION) {
@@ -27,14 +27,22 @@ export function VoiceVisualizer({ voiceState, interimTranscript }) {
           {voiceState === VOICE_STATES.REQUESTING_PERMISSION
             ? 'Requesting microphone...'
             : voiceState === VOICE_STATES.TRANSCRIBING
-              ? 'Transcribing...'
+              ? mode === 'recorder'
+                ? 'Transcribing audio...'
+                : 'Transcribing...'
               : 'Listening...'}
         </span>
         {interimTranscript && (
           <span className="truncate text-muted-foreground italic">{interimTranscript}</span>
         )}
       </div>
-      <span className="font-mono text-[10px] text-muted-foreground">Speak now</span>
+      <span className="font-mono text-[10px] text-muted-foreground">
+        {voiceState === VOICE_STATES.TRANSCRIBING
+          ? 'Please wait'
+          : mode === 'recorder'
+            ? 'Tap Stop when done'
+            : 'Speak now'}
+      </span>
     </div>
   );
 }

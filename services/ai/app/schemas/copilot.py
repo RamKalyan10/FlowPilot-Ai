@@ -49,3 +49,9 @@ class ExplainRequest(BaseModel):
     topic: str
     context: Dict[str, Any] = Field(default_factory=dict)
     workspaceSnapshot: Dict[str, Any] = Field(default_factory=dict)
+
+
+class AudioTranscribeRequest(BaseModel):
+    audioBase64: str = Field(..., min_length=1, max_length=2_000_000)
+    mimeType: str = "audio/webm"
+    language: str = "en"

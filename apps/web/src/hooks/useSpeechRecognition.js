@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { transcribeCopilotAudio } from '@/services/copilotApi';
 
 export const VOICE_STATES = {
   IDLE: 'idle',
@@ -18,22 +19,49 @@ export const SUPPORTED_VOICE_LANGUAGES = [
   { code: 'te-IN', label: 'Telugu (India — experimental)' },
 ];
 
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read recorded audio'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function pickRecorderMimeType() {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return 'audio/webm';
+  }
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+  return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+}
+
 /**
- * Provider-abstracted browser SpeechRecognition hook.
- * Only activates microphone on explicit user interaction and cleans up cleanly on unmount.
+ * Hybrid Speech Recognition hook:
+ * Uses built-in MediaRecorder + FlowPilot Whisper transcription on Brave/Firefox or whenever
+ * browser cloud SpeechRecognition is blocked/returns no-speech, ensuring reliable voice input everywhere.
  */
 export function useSpeechRecognition({ language = 'en-IN', timeoutMs = 45000, onFinalTranscript } = {}) {
   const RecognitionCtor =
     typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
-  const supported = Boolean(RecognitionCtor);
+  const hasMediaRecorder =
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof MediaRecorder !== 'undefined';
+  const supported = Boolean(RecognitionCtor) || hasMediaRecorder;
 
   const [voiceState, setVoiceState] = useState(VOICE_STATES.IDLE);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
   const [error, setError] = useState('');
+  const [mode, setMode] = useState('auto'); // 'auto' | 'recorder' | 'browser'
 
   const recognitionRef = useRef(null);
+  const recorderRef = useRef(null);
+  const streamRef = useRef(null);
+  const chunksRef = useRef([]);
+  const preferRecorderRef = useRef(false);
   const timeoutRef = useRef(null);
   const finalRef = useRef('');
   const onFinalRef = useRef(onFinalTranscript);
@@ -46,17 +74,35 @@ export function useSpeechRecognition({ language = 'en-IN', timeoutMs = 45000, on
     }
   }, []);
 
+  const releaseStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+  }, []);
+
   const stopListening = useCallback(() => {
     clearTimers();
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      try {
+        setVoiceState(VOICE_STATES.TRANSCRIBING);
+        setListening(false);
+        recorderRef.current.stop();
+        return;
+      } catch {
+        releaseStream();
+      }
+    }
     try {
       recognitionRef.current?.stop();
     } catch {
       // ignore stop errors when already stopped
     }
+    releaseStream();
     setListening(false);
     setInterimTranscript('');
     setVoiceState((prev) => (prev === VOICE_STATES.ERROR ? prev : VOICE_STATES.IDLE));
-  }, [clearTimers]);
+  }, [clearTimers, releaseStream]);
 
   const resetTranscript = useCallback(() => {
     finalRef.current = '';
@@ -65,22 +111,21 @@ export function useSpeechRecognition({ language = 'en-IN', timeoutMs = 45000, on
     setError('');
   }, []);
 
-  const startListening = useCallback(async () => {
-    if (!supported) {
-      setError('Voice recognition is not supported in this browser. Please type your message instead.');
+  const startMediaRecorder = useCallback(async () => {
+    if (!hasMediaRecorder) {
+      setError('Microphone recording is unavailable in this browser.');
       setVoiceState(VOICE_STATES.ERROR);
       return;
     }
-
     setError('');
     setVoiceState(VOICE_STATES.REQUESTING_PERMISSION);
 
+    let stream;
     try {
-      // Explicitly verify microphone access when getUserMedia is available
-      if (navigator?.mediaDevices?.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach((t) => t.stop());
-      }
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      });
+      streamRef.current = stream;
     } catch (permErr) {
       const msg =
         permErr?.name === 'NotAllowedError' || permErr?.name === 'PermissionDeniedError'
@@ -93,11 +138,104 @@ export function useSpeechRecognition({ language = 'en-IN', timeoutMs = 45000, on
     }
 
     try {
+      chunksRef.current = [];
+      const mimeType = pickRecorderMimeType();
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      setMode('recorder');
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        clearTimers();
+        releaseStream();
+        setListening(false);
+        const actualMime = recorder.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type: actualMime });
+        chunksRef.current = [];
+        recorderRef.current = null;
+
+        if (blob.size < 128) {
+          setError('No audio captured. Hold/record a short phrase before stopping.');
+          setVoiceState(VOICE_STATES.ERROR);
+          return;
+        }
+
+        setVoiceState(VOICE_STATES.TRANSCRIBING);
+        try {
+          const dataUrl = await blobToBase64(blob);
+          const audioBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+          const res = await transcribeCopilotAudio({
+            audioBase64,
+            mimeType: actualMime,
+            language: language || 'en-IN',
+          });
+          const text = String(res?.text || '').trim();
+          if (!text) {
+            setError('No speech detected in recording. Please speak clearly and try again.');
+            setVoiceState(VOICE_STATES.ERROR);
+            return;
+          }
+          const combined = `${finalRef.current} ${text}`.trim();
+          finalRef.current = combined;
+          setTranscript(combined);
+          if (onFinalRef.current) onFinalRef.current(combined);
+          setVoiceState(VOICE_STATES.IDLE);
+        } catch (err) {
+          setError(err.message || 'Audio transcription failed. Check your network and try again.');
+          setVoiceState(VOICE_STATES.ERROR);
+        }
+      };
+
+      recorder.start(250);
+      setListening(true);
+      setVoiceState(VOICE_STATES.LISTENING);
+
+      timeoutRef.current = setTimeout(() => {
+        if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+          recorderRef.current.stop();
+        }
+      }, timeoutMs);
+    } catch (recErr) {
+      releaseStream();
+      setError(recErr.message || 'Unable to start audio recording.');
+      setListening(false);
+      setVoiceState(VOICE_STATES.ERROR);
+    }
+  }, [clearTimers, hasMediaRecorder, language, releaseStream, timeoutMs]);
+
+  const startListening = useCallback(async () => {
+    if (!supported) {
+      setError('Voice recognition is not supported in this browser. Please type your message instead.');
+      setVoiceState(VOICE_STATES.ERROR);
+      return;
+    }
+
+    let isBrave = false;
+    try {
+      isBrave = Boolean(navigator?.brave && (await navigator.brave.isBrave()));
+    } catch {
+      isBrave = false;
+    }
+
+    // Prefer MediaRecorder + Whisper on Brave/Firefox or after browser Web Speech failure
+    if ((preferRecorderRef.current || isBrave || !RecognitionCtor) && hasMediaRecorder) {
+      await startMediaRecorder();
+      return;
+    }
+
+    setError('');
+    setVoiceState(VOICE_STATES.REQUESTING_PERMISSION);
+
+    try {
       const recognition = new RecognitionCtor();
       recognition.lang = language || 'en-IN';
       recognition.interimResults = true;
       recognition.continuous = true;
       recognition.maxAlternatives = 1;
+      setMode('browser');
 
       finalRef.current = '';
       setTranscript('');
@@ -138,6 +276,16 @@ export function useSpeechRecognition({ language = 'en-IN', timeoutMs = 45000, on
       recognition.onerror = (event) => {
         clearTimers();
         const code = event?.error;
+        if ((code === 'no-speech' || code === 'network' || code === 'service-not-allowed') && hasMediaRecorder) {
+          preferRecorderRef.current = true;
+          setListening(false);
+          setInterimTranscript('');
+          if (!finalRef.current) {
+            setError('Browser cloud speech unavailable here — switched to built-in Whisper audio capture. Tap the mic to record, then tap Stop.');
+            setVoiceState(VOICE_STATES.ERROR);
+            return;
+          }
+        }
         const msg =
           code === 'not-allowed' || code === 'service-not-allowed'
             ? 'Microphone permission denied. Please allow microphone access in browser settings.'
@@ -162,7 +310,9 @@ export function useSpeechRecognition({ language = 'en-IN', timeoutMs = 45000, on
         clearTimers();
         setListening(false);
         setInterimTranscript('');
-        setVoiceState((prev) => (prev === VOICE_STATES.ERROR ? prev : VOICE_STATES.IDLE));
+        setVoiceState((prev) =>
+          prev === VOICE_STATES.ERROR || prev === VOICE_STATES.TRANSCRIBING ? prev : VOICE_STATES.IDLE
+        );
       };
 
       recognitionRef.current = recognition;
@@ -172,25 +322,39 @@ export function useSpeechRecognition({ language = 'en-IN', timeoutMs = 45000, on
         stopListening();
       }, timeoutMs);
     } catch (startErr) {
+      if (hasMediaRecorder) {
+        preferRecorderRef.current = true;
+        await startMediaRecorder();
+        return;
+      }
       setError(startErr.message || 'Could not start speech recognition.');
       setListening(false);
       setVoiceState(VOICE_STATES.ERROR);
     }
-  }, [RecognitionCtor, clearTimers, language, stopListening, supported, timeoutMs]);
+  }, [RecognitionCtor, clearTimers, hasMediaRecorder, language, startMediaRecorder, stopListening, supported, timeoutMs]);
 
   useEffect(() => {
     return () => {
       clearTimers();
+      releaseStream();
+      try {
+        if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+          recorderRef.current.stop();
+        }
+      } catch {
+        // ignore cleanup
+      }
       try {
         recognitionRef.current?.abort();
       } catch {
         // ignore cleanup error
       }
     };
-  }, [clearTimers]);
+  }, [clearTimers, releaseStream]);
 
   return {
     supported,
+    mode,
     listening,
     voiceState,
     transcript,

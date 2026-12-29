@@ -28,11 +28,11 @@ export function CopilotInput({
 
   return (
     <div className="border-t bg-surface/95 px-3.5 py-3">
-      <VoiceVisualizer voiceState={voice.voiceState} interimTranscript={voice.interimTranscript} />
+      <VoiceVisualizer voiceState={voice.voiceState} interimTranscript={voice.interimTranscript} mode={voice.mode} />
 
-      {voice.error && (
+      {(voice.error || speechSynthesis?.error) && (
         <p role="alert" className="mb-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-400">
-          {voice.error}
+          {voice.error || speechSynthesis?.error}
         </p>
       )}
 

@@ -96,6 +96,13 @@ test('Copilot HTTP routes require Firebase authentication (401 when unauthentica
 
     const r4 = await fetch(`${baseUrl}/sessions/s1/actions/a1/confirm`, { method: 'POST' });
     assert.equal(r4.status, 401);
+
+    const r5 = await fetch(`${baseUrl}/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioBase64: 'AAAA', mimeType: 'audio/webm' }),
+    });
+    assert.equal(r5.status, 401);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

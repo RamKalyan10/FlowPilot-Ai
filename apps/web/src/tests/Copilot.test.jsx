@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { resolveNavigationAction } from '../features/copilot/copilotRoutes';
@@ -82,5 +82,74 @@ describe('FlowPilot Copilot Frontend', () => {
     expect(useCopilotStore.getState().mode).toBe('auto');
     expect(screen.getByText(/Create my first automation/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Voice unsupported in this browser/i)).toBeInTheDocument();
+  });
+
+  it('uses MediaRecorder + Whisper transcription fallback cleanly when getUserMedia & MediaRecorder exist', async () => {
+    const mockTrack = { stop: () => {} };
+    const origMediaDevices = navigator.mediaDevices;
+    const origRecorder = globalThis.MediaRecorder;
+    const origFileReader = globalThis.FileReader;
+    const origFetch = globalThis.fetch;
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => [mockTrack] }) },
+    });
+
+    globalThis.MediaRecorder = class MockRecorder {
+      static isTypeSupported() {
+        return true;
+      }
+      constructor(_stream, opts) {
+        this.mimeType = opts?.mimeType || 'audio/webm';
+        this.state = 'inactive';
+      }
+      start() {
+        this.state = 'recording';
+        this.ondataavailable?.({ data: new Blob(['a'.repeat(256)], { type: 'audio/webm' }) });
+      }
+      stop() {
+        this.state = 'inactive';
+        this.onstop?.();
+      }
+    };
+
+    globalThis.FileReader = class MockFileReader {
+      readAsDataURL() {
+        this.result = 'data:audio/webm;base64,' + btoa('a'.repeat(256));
+        this.onloadend?.();
+      }
+    };
+
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('/copilot/transcribe')) {
+        return new Response(JSON.stringify({ text: 'Build a Slack standup workflow', provider: 'whisper-large-v3-turbo' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+
+    try {
+      useCopilotStore.setState({ isOpen: true });
+      renderWithProviders(<CopilotPanel />);
+      const micBtn = screen.getByRole('button', { name: /Start voice input/i });
+      expect(micBtn).not.toBeDisabled();
+      fireEvent.click(micBtn);
+
+      const stopBtn = await screen.findByRole('button', { name: /Stop voice recording/i });
+      fireEvent.click(stopBtn);
+
+      const textarea = screen.getByLabelText(/Kernel message input/i);
+      await vi.waitFor(() => {
+        expect(textarea.value).toBe('Build a Slack standup workflow');
+      });
+    } finally {
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: origMediaDevices });
+      globalThis.MediaRecorder = origRecorder;
+      globalThis.FileReader = origFileReader;
+      globalThis.fetch = origFetch;
+    }
   });
 });

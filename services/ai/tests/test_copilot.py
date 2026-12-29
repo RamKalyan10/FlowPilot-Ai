@@ -253,3 +253,23 @@ def test_internal_copilot_endpoint_requires_service_token():
         json={"workspaceId": "ws-1", "userId": "u-1", "sessionId": "s-1", "message": "hi"},
     )
     assert resp.status_code == 401
+
+
+def test_internal_audio_transcribe_enforces_token_and_validates_payload():
+    import base64
+    from app.config import settings
+
+    client = TestClient(app)
+    unauth = client.post(
+        "/internal/v1/audio/transcribe",
+        json={"audioBase64": base64.b64encode(b"x" * 128).decode("ascii"), "mimeType": "audio/webm"},
+    )
+    assert unauth.status_code == 401
+
+    if settings.internal_service_token:
+        bad_b64 = client.post(
+            "/internal/v1/audio/transcribe",
+            headers={"X-Internal-Service-Token": settings.internal_service_token},
+            json={"audioBase64": "!!!not-base64!!!", "mimeType": "audio/webm"},
+        )
+        assert bad_b64.status_code == 400

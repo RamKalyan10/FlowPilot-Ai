@@ -238,4 +238,33 @@ router.delete('/memory', requireWorkspaceRole('viewer'), async (req, res, next) 
   }
 });
 
+router.post('/transcribe', requireWorkspaceRole('viewer'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        audioBase64: z.string().min(1).max(2_000_000),
+        mimeType: z.string().max(64).default('audio/webm'),
+        language: z.string().max(32).default('en-IN'),
+      })
+      .parse(req.body || {});
+
+    const aiRes = await fetch(`${config.aiServiceUrl}/internal/v1/audio/transcribe`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Service-Token': config.internalServiceToken,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(35000),
+    });
+    const data = await aiRes.json().catch(() => ({}));
+    if (!aiRes.ok) {
+      throw new AppError(ERROR_CODES.EXTERNAL_API_ERROR, data.detail || `Audio transcription failed (${aiRes.status})`, aiRes.status >= 500 ? 502 : aiRes.status);
+    }
+    res.json({ text: data.text || '', provider: data.provider || 'whisper' });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;

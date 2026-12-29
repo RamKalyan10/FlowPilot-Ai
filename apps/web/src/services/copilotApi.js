@@ -42,6 +42,13 @@ export function clearCopilotMemory() {
   return apiRequest('/copilot/memory', { method: 'DELETE' });
 }
 
+export function transcribeCopilotAudio({ audioBase64, mimeType, language }) {
+  return apiRequest('/copilot/transcribe', {
+    method: 'POST',
+    body: { audioBase64, mimeType, language },
+  });
+}
+
 /**
  * Sends a Copilot message using SSE streaming over fetch (with JSON fallback).
  */

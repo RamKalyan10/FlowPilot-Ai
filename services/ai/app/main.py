@@ -1,3 +1,4 @@
+import base64
 import hmac
 import time
 from fastapi import FastAPI, Header, HTTPException, Depends
@@ -25,6 +26,7 @@ from app.schemas.copilot import (
     ClarifyRequest,
     PlanActionsRequest,
     ExplainRequest,
+    AudioTranscribeRequest,
 )
 from app.copilot.orchestrator import build_copilot_graph, classify_intent
 from app.copilot.knowledge import build_knowledge_summary
@@ -356,6 +358,65 @@ async def copilot_explain(req: ExplainRequest):
         return {"explanation": text, "usage": llm.get_usage()}
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/internal/v1/audio/transcribe", dependencies=[Depends(verify_internal_token)])
+async def transcribe_audio(req: AudioTranscribeRequest):
+    raw_b64 = req.audioBase64.split(",", 1)[-1].strip()
+    try:
+        audio_bytes = base64.b64decode(raw_b64, validate=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid base64 audio payload")
+    if len(audio_bytes) < 64:
+        raise HTTPException(status_code=400, detail="Recorded audio clip is empty")
+
+    clean_mime = (req.mimeType or "audio/webm").split(";")[0].strip() or "audio/webm"
+    ext = "mp4" if "mp4" in clean_mime else "ogg" if "ogg" in clean_mime else "wav" if "wav" in clean_mime else "webm"
+    lang_iso = (req.language or "en").split("-")[0].strip().lower() or "en"
+
+    api_key = settings.llm_api_key or settings.openai_api_key
+    base_url = (settings.llm_base_url or "https://api.openai.com/v1").rstrip("/")
+
+    if api_key and ("groq.com" in base_url or settings.llm_provider.lower() in ("openai", "groq")):
+        model = "whisper-large-v3-turbo" if "groq.com" in base_url else "whisper-1"
+        async with _httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                f"{base_url}/audio/transcriptions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                files={"file": (f"recording.{ext}", audio_bytes, clean_mime)},
+                data={"model": model, "language": lang_iso, "response_format": "json"},
+            )
+            if resp.status_code >= 400:
+                raise HTTPException(status_code=502, detail=f"Transcription provider error ({resp.status_code}): {resp.text[:200]}")
+            payload = resp.json()
+            text = str(payload.get("text", "")).strip()
+            return {"text": text, "provider": model}
+
+    gemini_key = settings.gemini_api_key or (settings.llm_api_key if settings.llm_provider.lower() == "gemini" else "")
+    if gemini_key:
+        async with _httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key}",
+                json={
+                    "contents": [
+                        {
+                            "role": "user",
+                            "parts": [
+                                {"text": f"Transcribe the spoken audio accurately into plain text in language '{req.language}'. Return only the transcript without commentary."},
+                                {"inlineData": {"mimeType": clean_mime, "data": base64.b64encode(audio_bytes).decode("ascii")}},
+                            ],
+                        }
+                    ]
+                },
+            )
+            if resp.status_code >= 400:
+                raise HTTPException(status_code=502, detail=f"Gemini audio transcription failed ({resp.status_code})")
+            cands = resp.json().get("candidates") or []
+            parts = (cands[0].get("content") or {}).get("parts") or [] if cands else []
+            text = "".join(p.get("text", "") for p in parts).strip()
+            return {"text": text, "provider": "gemini-2.5-flash"}
+
+    raise HTTPException(status_code=503, detail="No speech transcription provider key is configured on the AI service.")
 
 
 import httpx as _httpx
