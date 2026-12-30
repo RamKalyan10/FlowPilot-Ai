@@ -580,8 +580,10 @@ export function WorkflowEditorPage() {
   }
 
   function buildDefinitionFromCanvas() {
-    const flowNodes = nodes.filter((n) => n.type !== 'stickyNote');
-    const noteNodes = nodes.filter((n) => n.type === 'stickyNote');
+    const currentNodes = nodesRef.current?.length ? nodesRef.current : nodes;
+    const currentEdges = edgesRef.current?.length ? edgesRef.current : edges;
+    const flowNodes = currentNodes.filter((n) => n.type !== 'stickyNote');
+    const noteNodes = currentNodes.filter((n) => n.type === 'stickyNote');
     const triggerNode = flowNodes.find((n) => n.data?.nodeType?.startsWith('trigger.')) || flowNodes[0];
     return {
       schemaVersion: '1.0',
@@ -610,7 +612,7 @@ export function WorkflowEditorPage() {
         position: n.position,
         text: n.data?.text || '',
       })),
-      edges: edges.map((e) => ({
+      edges: currentEdges.map((e) => ({
         id: e.id,
         source: e.source,
         sourcePort: e.sourceHandle || 'output',
@@ -779,6 +781,10 @@ export function WorkflowEditorPage() {
   }
 
   function handleValidate() {
+    if (!isNew && !loadedData?.workflow) {
+      pushLog('Workflow is still loading...', 'info');
+      return;
+    }
     const def = buildDefinitionFromCanvas();
     const res = validateWorkflowDefinition(def);
     setValidationResult(res);

@@ -97,7 +97,10 @@ export function ExecutionsPage({ defaultTab = 'runs' }) {
     setDiagnosing(true);
     try {
       const res = await apiRequest(`/runs/${runId}/diagnose`, { method: 'POST' });
-      setDiagnosis(res.diagnosis);
+      const resolved = res?.diagnosis?.diagnosis && typeof res.diagnosis.diagnosis === 'object'
+        ? res.diagnosis.diagnosis
+        : res?.diagnosis;
+      setDiagnosis(resolved || null);
     } finally {
       setDiagnosing(false);
     }
@@ -363,10 +366,14 @@ export function ExecutionsPage({ defaultTab = 'runs' }) {
                   <div className="rounded-xl border border-accent/25 bg-accent/[0.06] p-4 text-xs">
                     <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-accent">
                       <Sparkles className="h-3.5 w-3.5" />
-                      AI Diagnosis ({diagnosis.category})
+                      AI Diagnosis{diagnosis.category ? ` (${diagnosis.category})` : ''}
                     </div>
-                    <p className="mt-2 leading-relaxed text-foreground">{diagnosis.root_cause_hypothesis}</p>
-                    <p className="mt-1.5 text-muted-foreground">Recommended: {diagnosis.recommended_action}</p>
+                    <p className="mt-2 leading-relaxed text-foreground">
+                      {diagnosis.root_cause_hypothesis || diagnosis.failure_summary || selectedRun.error_summary}
+                    </p>
+                    {diagnosis.recommended_action && (
+                      <p className="mt-1.5 text-muted-foreground">Recommended: {diagnosis.recommended_action}</p>
+                    )}
                   </div>
                 )}
 

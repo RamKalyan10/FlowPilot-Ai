@@ -244,6 +244,7 @@ router.get('/:provider/callback', async (req, res) => {
       },
       connectedBy: stateData.userId,
       tokenExpiresAt: tokenData.expiresAt || null,
+      syncPermissionsOnReconnect: true,
     });
 
     return res.redirect(`${appUrl}/integrations?connected=${encodeURIComponent(stateData.provider)}`);

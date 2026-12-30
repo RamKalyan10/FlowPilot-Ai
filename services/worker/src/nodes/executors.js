@@ -1,3 +1,4 @@
+import zlib from 'node:zlib';
 import { AppError, ERROR_CODES, getNodeDefinition, isNodeAllowedByPermissions } from '@flowpilot/contracts';
 import { getMongoDb, getTidbPool, decryptCredentialDoc, encryptCredentialDoc, workerConfig, logger } from '../config.js';
 import { interpolateTemplates, evaluateCondition, resolvePath } from '../engine/expression.js';
@@ -58,24 +59,110 @@ export function normalizeEmailRecipients(input, context = null) {
 }
 
 /**
+ * Extracts plain text from a .docx (OOXML ZIP) buffer by parsing word/document.xml
+ * via Node's built-in zlib without third-party ZIP dependencies.
+ */
+export function extractTextFromDocxZip(buffer) {
+  const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+  let eocdOffset = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) throw new Error('Invalid DOCX archive (missing ZIP directory)');
+
+  const cdCount = buf.readUInt16LE(eocdOffset + 10);
+  let cdOffset = buf.readUInt32LE(eocdOffset + 16);
+  let xmlBuf = null;
+
+  for (let i = 0; i < cdCount && cdOffset + 46 <= buf.length; i++) {
+    if (buf.readUInt32LE(cdOffset) !== 0x02014b50) break;
+    const method = buf.readUInt16LE(cdOffset + 10);
+    const compSize = buf.readUInt32LE(cdOffset + 20);
+    const nameLen = buf.readUInt16LE(cdOffset + 28);
+    const extraLen = buf.readUInt16LE(cdOffset + 30);
+    const commentLen = buf.readUInt16LE(cdOffset + 32);
+    const localOffset = buf.readUInt32LE(cdOffset + 42);
+    const fileName = buf.toString('utf8', cdOffset + 46, cdOffset + 46 + nameLen);
+
+    if (fileName === 'word/document.xml') {
+      const lfhNameLen = buf.readUInt16LE(localOffset + 26);
+      const lfhExtraLen = buf.readUInt16LE(localOffset + 28);
+      const dataStart = localOffset + 30 + lfhNameLen + lfhExtraLen;
+      const slice = buf.subarray(dataStart, dataStart + compSize);
+      xmlBuf = method === 0 ? slice : zlib.inflateRawSync(slice);
+      break;
+    }
+    cdOffset += 46 + nameLen + extraLen + commentLen;
+  }
+
+  if (!xmlBuf) throw new Error('DOCX archive missing word/document.xml');
+
+  const xml = xmlBuf.toString('utf8');
+  return xml
+    .replace(/<\/w:p>/g, '\n')
+    .replace(/<\/w:tr>/g, '\n')
+    .replace(/<w:br[^>]*\/>/g, '\n')
+    .replace(/<w:tab[^>]*\/>/g, '\t')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+/**
+ * Resolves a Google Doc or Drive file descriptor ({ id, name, mimeType })
+ * from a raw ID, Docs/Drive URL, or file title (including .docx uploads).
+ */
+export async function resolveGoogleDocFile(docRef, accessToken) {
+  const raw = String(docRef || '').trim();
+  if (!raw) throw new Error('Google Doc documentId is required');
+  const urlMatch = raw.match(/\/(?:document|file)\/d\/([a-zA-Z0-9_-]+)/);
+  if (urlMatch) return { id: urlMatch[1], name: raw, mimeType: 'application/vnd.google-apps.document' };
+  if (/^[a-zA-Z0-9_-]{25,}$/.test(raw) && !raw.includes(' ')) {
+    return { id: raw, name: raw, mimeType: 'application/vnd.google-apps.document' };
+  }
+
+  const stripped = raw.replace(/\.(docx?|txt)$/i, '');
+  const escapedRaw = raw.replace(/'/g, "\\'");
+  const escapedStripped = stripped.replace(/'/g, "\\'");
+  const nameClause =
+    stripped && stripped !== raw
+      ? `(name='${escapedRaw}' or name='${escapedStripped}' or name contains '${escapedStripped}')`
+      : `(name='${escapedRaw}' or name contains '${escapedRaw}')`;
+  const q = encodeURIComponent(
+    `${nameClause} and (mimeType='application/vnd.google-apps.document' or mimeType='application/vnd.openxmlformats-officedocument.wordprocessingml.document' or mimeType='text/plain' or mimeType='text/csv') and trashed=false`
+  );
+  const found = await callGoogleApi(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType)&pageSize=10`,
+    accessToken
+  );
+  const files = found.files || [];
+  if (files.length === 0) {
+    throw new AppError(
+      ERROR_CODES.NOT_FOUND,
+      `Google Doc or Drive file "${raw}" was not found. Paste the Google Doc URL/ID, or reconnect Google in Integrations to refresh Drive read access.`,
+      404
+    );
+  }
+  const exact =
+    files.find((f) => f.name?.toLowerCase() === raw.toLowerCase()) ||
+    files.find((f) => f.name?.toLowerCase() === stripped.toLowerCase()) ||
+    files.find((f) => f.mimeType === 'application/vnd.google-apps.document') ||
+    files[0];
+  return exact;
+}
+
+/**
  * Resolves a Google Doc ID from a raw ID, Docs URL, or document title via Drive search.
  */
 export async function resolveGoogleDocId(docRef, accessToken) {
-  const raw = String(docRef || '').trim();
-  if (!raw) throw new Error('Google Doc documentId is required');
-  const urlMatch = raw.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
-  if (urlMatch) return urlMatch[1];
-  if (/^[a-zA-Z0-9_-]{25,}$/.test(raw) && !raw.includes(' ')) return raw;
-
-  const q = encodeURIComponent(
-    `name='${raw.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.document' and trashed=false`
-  );
-  const found = await callGoogleApi(
-    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`,
-    accessToken
-  );
-  if (found.files?.length > 0) return found.files[0].id;
-  return raw;
+  const file = await resolveGoogleDocFile(docRef, accessToken);
+  return file.id;
 }
 
 /**
@@ -1045,7 +1132,46 @@ async function executeIntegrationNodeAction({ node, config, context, workspaceId
 
   if (node.type === 'docs.get_document') {
     const creds = await resolveIntegrationToken(workspaceId, 'google', node.integrationId, node.type, config);
-    const docId = await resolveGoogleDocId(config.documentId, creds.accessToken);
+    const file = await resolveGoogleDocFile(config.documentId, creds.accessToken);
+    const docId = file.id;
+
+    if (
+      file.mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+      file.mimeType === 'text/plain' ||
+      file.mimeType === 'text/csv'
+    ) {
+      const dlRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(docId)}?alt=media`,
+        {
+          headers: { Authorization: `Bearer ${creds.accessToken}` },
+          signal: AbortSignal.timeout(25000),
+        }
+      );
+      if (!dlRes.ok) {
+        const errTxt = await dlRes.text().catch(() => '');
+        throw new Error(`Google Drive download failed (${dlRes.status}): ${errTxt.slice(0, 200)}`);
+      }
+      const buf = Buffer.from(await dlRes.arrayBuffer());
+      const text =
+        file.mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          ? extractTextFromDocxZip(buf)
+          : buf.toString('utf8');
+      const emails = normalizeEmailRecipients(text);
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      return {
+        output: {
+          documentId: docId,
+          title: file.name || config.documentId,
+          mimeType: file.mimeType,
+          text,
+          content: text,
+          emails,
+          lines,
+        },
+        selectedPort: 'output',
+      };
+    }
+
     const doc = await callGoogleApi(
       `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}`,
       creds.accessToken

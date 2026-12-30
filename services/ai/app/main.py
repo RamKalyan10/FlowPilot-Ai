@@ -140,9 +140,10 @@ async def diagnose_run(req: DiagnoseRunRequest):
     llm = get_llm_provider()
     start = time.perf_counter()
     try:
-        diagnosis = await llm.generate_structured(
+        raw_diag = await llm.generate_structured(
             f"Diagnose failed workflow run {req.runId}.\nStatus: {req.status}\n"
-            f"Error: {req.errorCode} - {req.errorSummary}\nNodes: {req.nodeRuns}",
+            f"Error: {req.errorCode} - {req.errorSummary}\nNodes: {req.nodeRuns}\n"
+            "Return JSON with keys: category, failure_summary, root_cause_hypothesis, recommended_action.",
             schema={
                 "type": "object",
                 "properties": {
@@ -154,6 +155,25 @@ async def diagnose_run(req: DiagnoseRunRequest):
                 "required": ["category", "failure_summary", "root_cause_hypothesis", "recommended_action"],
             },
         )
+        if not isinstance(raw_diag, dict):
+            raw_diag = {}
+        err_msg = req.errorSummary or f"Run ended with status {req.status}"
+        diagnosis = {
+            "category": str(raw_diag.get("category") or req.errorCode or "execution_error").strip() or "execution_error",
+            "failure_summary": str(raw_diag.get("failure_summary") or raw_diag.get("failureSummary") or err_msg).strip() or err_msg,
+            "root_cause_hypothesis": str(
+                raw_diag.get("root_cause_hypothesis")
+                or raw_diag.get("rootCauseHypothesis")
+                or err_msg
+            ).strip()
+            or err_msg,
+            "recommended_action": str(
+                raw_diag.get("recommended_action")
+                or raw_diag.get("recommendedAction")
+                or "Inspect the failing node configuration and integration permissions, then retry the run."
+            ).strip()
+            or "Inspect the failing node configuration and integration permissions, then retry the run.",
+        }
         AI_REPAIR_DIAGNOSIS_TOTAL.labels(operation="diagnose", result="success").inc()
         AI_AGENT_DURATION_SECONDS.labels(agent="diagnosis").observe(time.perf_counter() - start)
         return {"diagnosis": diagnosis, "usage": llm.get_usage()}

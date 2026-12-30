@@ -142,7 +142,7 @@ router.post('/:runId/diagnose', requireWorkspaceRole('editor'), async (req, res,
     const run = await getRunById(req.workspaceId, req.params.runId);
     if (!run) throw new AppError(ERROR_CODES.NOT_FOUND, 'Run not found', 404);
     const nodes = await listRunNodes(req.workspaceId, req.params.runId);
-    const diagnosis = await diagnoseRunWithAi(
+    const rawDiagnosis = await diagnoseRunWithAi(
       {
         runId: run.id,
         workflowId: run.workflow_id,
@@ -154,7 +154,11 @@ router.post('/:runId/diagnose', requireWorkspaceRole('editor'), async (req, res,
       },
       req.correlationId
     );
-    res.json({ diagnosis });
+    const diagnosis =
+      rawDiagnosis?.diagnosis && typeof rawDiagnosis.diagnosis === 'object'
+        ? rawDiagnosis.diagnosis
+        : rawDiagnosis;
+    res.json({ diagnosis, usage: rawDiagnosis?.usage || null });
   } catch (err) {
     next(err);
   }

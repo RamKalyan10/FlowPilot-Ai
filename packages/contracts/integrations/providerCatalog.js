@@ -55,6 +55,7 @@ export const PROVIDER_CATALOG = [
       'https://www.googleapis.com/auth/forms.responses.readonly',
       'https://www.googleapis.com/auth/calendar',
       'https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/drive.readonly',
     ],
     credentialFields: [],
     triggers: [

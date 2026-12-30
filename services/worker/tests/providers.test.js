@@ -320,3 +320,64 @@ test('normalizeEmailRecipients, resolvePath brackets, buildGmailRawMessage Cc/Bc
   assert.equal(resolvePath(ctx, 'nodes.doc1.output.emails[1]'), 'bob@acme.io');
   assert.deepEqual(resolveLoopItems(ctx, 'nodes.doc1.output'), ['alice@acme.io', 'bob@acme.io']);
 });
+
+test('extractTextFromDocxZip extracts emails from compressed DOCX XML and resolveGoogleDocFile matches stripped names', async () => {
+  const zlib = await import('node:zlib');
+  const { extractTextFromDocxZip, resolveGoogleDocFile } = await import('../src/nodes/executors.js');
+
+  const xml = Buffer.from(
+    '<?xml version="1.0"?><w:document><w:body><w:p><w:r><w:t>pavankumarsiga088@gmail.com</w:t></w:r></w:p><w:p><w:r><w:t>tramsai09@gmail.com</w:t></w:r></w:p></w:body></w:document>',
+    'utf8'
+  );
+  const compressed = zlib.deflateRawSync(xml);
+  const nameBuf = Buffer.from('word/document.xml', 'utf8');
+
+  const lfh = Buffer.alloc(30 + nameBuf.length);
+  lfh.writeUInt32LE(0x04034b50, 0);
+  lfh.writeUInt16LE(20, 4);
+  lfh.writeUInt16LE(8, 8);
+  lfh.writeUInt32LE(compressed.length, 18);
+  lfh.writeUInt32LE(xml.length, 22);
+  lfh.writeUInt16LE(nameBuf.length, 26);
+  nameBuf.copy(lfh, 30);
+
+  const cdOffset = lfh.length + compressed.length;
+  const cdh = Buffer.alloc(46 + nameBuf.length);
+  cdh.writeUInt32LE(0x02014b50, 0);
+  cdh.writeUInt16LE(20, 4);
+  cdh.writeUInt16LE(20, 6);
+  cdh.writeUInt16LE(8, 10);
+  cdh.writeUInt32LE(compressed.length, 20);
+  cdh.writeUInt32LE(xml.length, 24);
+  cdh.writeUInt16LE(nameBuf.length, 28);
+  cdh.writeUInt32LE(0, 42);
+  nameBuf.copy(cdh, 46);
+
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(cdh.length, 12);
+  eocd.writeUInt32LE(cdOffset, 16);
+
+  const zipBuf = Buffer.concat([lfh, compressed, cdh, eocd]);
+  const text = extractTextFromDocxZip(zipBuf);
+  assert.match(text, /pavankumarsiga088@gmail\.com/);
+  assert.match(text, /tramsai09@gmail\.com/);
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        files: [{ id: 'file-123', name: 'named-emails.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  try {
+    const resolved = await resolveGoogleDocFile('named-emails.docx', 'tok-abc');
+    assert.equal(resolved.id, 'file-123');
+    assert.match(resolved.mimeType, /wordprocessingml/);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

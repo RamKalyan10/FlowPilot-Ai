@@ -33,12 +33,13 @@ export async function upsertIntegrationWithCredentials({
   connectedBy,
   tokenExpiresAt = null,
   accessMode = null,
+  syncPermissionsOnReconnect = false,
 }) {
   const pool = getTidbPool();
   const db = await getMongoDb();
 
   const [existing] = await pool.query(
-    'SELECT id, credential_doc_id FROM integrations WHERE workspace_id = ? AND provider = ? AND provider_account_id = ? LIMIT 1',
+    'SELECT id, credential_doc_id, access_mode, allowed_permissions_json FROM integrations WHERE workspace_id = ? AND provider = ? AND provider_account_id = ? LIMIT 1',
     [workspaceId, provider, providerAccountId || 'default']
   );
 
@@ -63,12 +64,32 @@ export async function upsertIntegrationWithCredentials({
   const credentialDocId = vaultRes._id.toString();
 
   if (existing.length > 0) {
-    if (accessMode) {
+    const effectiveAccessMode = accessMode || existing[0].access_mode || 'read_write';
+    const shouldSyncPerms = syncPermissionsOnReconnect && effectiveAccessMode !== 'disabled';
+    const syncedPermissions = shouldSyncPerms
+      ? JSON.stringify(computePermissionsForAccessMode(provider, effectiveAccessMode))
+      : null;
+
+    if (accessMode && syncedPermissions) {
+      await pool.query(
+        `UPDATE integrations
+         SET account_label = ?, connection_status = 'connected', access_mode = ?, allowed_permissions_json = ?, scopes_json = ?, credential_doc_id = ?, connected_by = ?, token_expires_at = ?, last_synced_at = UTC_TIMESTAMP(3), last_error = NULL, updated_at = UTC_TIMESTAMP(3)
+         WHERE id = ?`,
+        [accountLabel || '', accessMode, syncedPermissions, JSON.stringify(scopes || []), credentialDocId, connectedBy, tokenExpiresAt, integrationId]
+      );
+    } else if (accessMode) {
       await pool.query(
         `UPDATE integrations
          SET account_label = ?, connection_status = 'connected', access_mode = ?, scopes_json = ?, credential_doc_id = ?, connected_by = ?, token_expires_at = ?, last_synced_at = UTC_TIMESTAMP(3), last_error = NULL, updated_at = UTC_TIMESTAMP(3)
          WHERE id = ?`,
         [accountLabel || '', accessMode, JSON.stringify(scopes || []), credentialDocId, connectedBy, tokenExpiresAt, integrationId]
+      );
+    } else if (syncedPermissions) {
+      await pool.query(
+        `UPDATE integrations
+         SET account_label = ?, connection_status = 'connected', allowed_permissions_json = ?, scopes_json = ?, credential_doc_id = ?, connected_by = ?, token_expires_at = ?, last_synced_at = UTC_TIMESTAMP(3), last_error = NULL, updated_at = UTC_TIMESTAMP(3)
+         WHERE id = ?`,
+        [accountLabel || '', syncedPermissions, JSON.stringify(scopes || []), credentialDocId, connectedBy, tokenExpiresAt, integrationId]
       );
     } else {
       await pool.query(
